@@ -14,21 +14,21 @@
     },
     {
       "id": "S03",
-      "description": "States the caps",
+      "description": "States the Base rules",
       "check": "contains",
-      "text": "## The caps"
+      "text": "## Base rules"
     },
     {
       "id": "S04",
-      "description": "Lists the banned shapes",
+      "description": "States the rules for chat replies",
       "check": "contains",
-      "text": "## Banned shapes"
+      "text": "## Chat replies"
     },
     {
       "id": "S05",
-      "description": "Teaches readable sentences",
+      "description": "States the rules for written content",
       "check": "contains",
-      "text": "## Readable sentences"
+      "text": "## Written content"
     },
     {
       "id": "S06",
@@ -44,16 +44,28 @@
     },
     {
       "id": "S08",
-      "description": "The caps come before the banned shapes",
+      "description": "The Base rules come before the Technical rules",
       "check": "order",
-      "first": "## The caps",
-      "second": "## Banned shapes"
+      "first": "## Base rules",
+      "second": "## Technical rules"
     },
     {
       "id": "S09",
       "description": "Skill file is at most 150 lines",
       "check": "max_lines",
       "limit": 150
+    },
+    {
+      "id": "S10",
+      "description": "States the Technical rules",
+      "check": "contains",
+      "text": "## Technical rules"
+    },
+    {
+      "id": "S11",
+      "description": "Has the Rewrite flow",
+      "check": "contains",
+      "text": "## Rewrite"
     }
   ]
 }
