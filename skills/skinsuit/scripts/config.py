@@ -23,9 +23,9 @@ GATES = ("remind", "block")
 
 def files(cwd):
     base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
-    found = [pathlib.Path(base) / "skinsuit" / "config.json"]
-    found += [d / ".skinsuit.json" for d in (cwd, *cwd.parents) if (d / ".skinsuit.json").is_file()][:1]
-    return [p for p in found if p.is_file()]
+    user = pathlib.Path(base) / "skinsuit" / "config.json"
+    found = [user] if user.is_file() else []
+    return found + [d / ".skinsuit.json" for d in (cwd, *cwd.parents) if (d / ".skinsuit.json").is_file()][:1]
 
 
 def inside(path, name):
@@ -48,7 +48,10 @@ def load(cwd):
     for path in files(pathlib.Path(cwd)):
         def fail(problem):
             raise ValueError(f"{path}: {problem}")
-        data = json.loads(path.read_text(encoding="utf-8"))
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError as e:
+            fail(f"not valid JSON: {e}")
         if not isinstance(data, dict):
             fail("the settings must be a JSON object")
         for key in sorted(data):
@@ -59,7 +62,10 @@ def load(cwd):
         for name in data.get("bans", []):
             target = inside(path, name)
             try:
-                bans.load(target)
+                for family in bans.load(target):
+                    missing = [key for key in ("name", "lang", "phrasing") if key not in family]
+                    if missing:
+                        raise ValueError(f"a family lacks {', '.join(missing)}")
                 bans.stopwords(target)
             except (OSError, ValueError, KeyError, TypeError, re.error) as e:
                 fail(f"bans file {name}: {type(e).__name__}: {e}")

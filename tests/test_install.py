@@ -19,7 +19,8 @@ class InstallTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.home = pathlib.Path(tmp.name)
         self.env = {**os.environ, "HOME": str(self.home), "USERPROFILE": str(self.home), "CODEX_HOME": str(self.home / "codex"),
-                    "XDG_STATE_HOME": str(self.home / "state"), "COPILOT_HOME": str(self.home / "copilot")}
+                    "XDG_STATE_HOME": str(self.home / "state"), "COPILOT_HOME": str(self.home / "copilot"),
+                    "XDG_CONFIG_HOME": str(self.home / "config")}
         self.project = self.home / "project"
         self.project.mkdir()
         self.files = {"codex": self.home / "codex" / "hooks.json", "gemini": self.home / ".gemini" / "settings.json",

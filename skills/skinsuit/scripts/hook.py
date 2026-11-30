@@ -1,7 +1,8 @@
 """The hooks of skinsuit for agent hosts.
 
 hook.py HOST EVENT           read the JSON of the host on stdin, print its JSON
-hook.py replay HOST EVENT    the same, and print the log entry to stderr
+hook.py replay HOST EVENT    the same, and print the log entry to stderr;
+                             the last payload of each event is in the state folder
 hook.py doctor HOST          print what the hooks of HOST did
 
 Events: `session-start` prints the Digest; `reply` checks the reply and
@@ -32,24 +33,22 @@ SESSION_ID = re.compile(r"[A-Za-z0-9-]+")
 MARK = "skills/skinsuit/scripts/hook.py"
 MAX_AGE = 7 * 24 * 3600
 DIGEST = HERE.parent / "digest.md"
+# The hosts move a longer additionalContext to a file and show a preview of it.
+DIGEST_LIMIT = 10_000
 OFF_PHRASES = ("stop skinsuit", "normal mode")
 ON_PHRASE = "skinsuit"
 
+# Codex CLI uses the events and fields of Claude Code.
+CLAUDE = {
+    "reply": "last_assistant_message",
+    "prompt": "prompt",
+    "active": "stop_hook_active",
+    "decision": "block",
+    "events": {"session-start": "SessionStart", "reply": "Stop", "prompt": "UserPromptSubmit"},
+}
 HOSTS = {
-    "claude": {
-        "reply": "last_assistant_message",
-        "prompt": "prompt",
-        "active": "stop_hook_active",
-        "decision": "block",
-        "events": {"session-start": "SessionStart", "reply": "Stop", "prompt": "UserPromptSubmit"},
-    },
-    "codex": {
-        "reply": "last_assistant_message",
-        "prompt": "prompt",
-        "active": "stop_hook_active",
-        "decision": "block",
-        "events": {"session-start": "SessionStart", "reply": "Stop", "prompt": "UserPromptSubmit"},
-    },
+    "claude": CLAUDE,
+    "codex": CLAUDE,
     # Gemini CLI reads the Digest from GEMINI.md, so it has no session-start.
     "gemini": {
         "reply": "prompt_response",
@@ -108,7 +107,11 @@ def context(host, event, text):
 
 
 def digest(settings):
-    return "\n".join(p.read_text(encoding="utf-8") for p in (DIGEST, *settings["digest"]))
+    """The digest files of the settings, then the Digest, whose last sentence is the off switch."""
+    text = "\n".join(p.read_text(encoding="utf-8") for p in (*settings["digest"], DIGEST))
+    if len(text) > DIGEST_LIMIT:
+        raise ValueError(f"the Digest with the digest files of the settings has {len(text)} characters, over {DIGEST_LIMIT}")
+    return text
 
 
 def listing(hits):
@@ -136,8 +139,8 @@ def on_reply(host, payload, path, entry, settings):
     hits = bans.check(text, families)
     entry["lang"] = language
     entry["hits"] = len(hits)
-    blocking = [f["name"] for f in families if f["action"] == "block"]
-    blocked = [h for h in hits if h["family"] in blocking]
+    actions = {f["name"]: f["action"] for f in families}
+    blocked = [h for h in hits if actions[h["family"]] == "block"]
     # After a block, the host sets the active flag on the rewrite, which then only reminds.
     if settings["gate"] == "block" and blocked and not payload.get(HOSTS[host]["active"]):
         state["pending"] = []
@@ -177,7 +180,10 @@ EVENTS = {"session-start": on_session_start, "reply": on_reply, "prompt": on_pro
 def run(host, event, raw):
     entry = {"time": datetime.datetime.now().isoformat(timespec="seconds"), "host": host, "event": event}
     try:
-        payload = json.loads(raw)
+        # replay reads the last payload of each host and event from this file.
+        (state_dir() / host).mkdir(parents=True, exist_ok=True)
+        (state_dir() / host / f"last-{event}.payload").write_bytes(raw)
+        payload = json.loads(raw.decode("utf-8"))
         entry["keys"] = sorted(payload)
         clean(host)
         path = state_file(host, payload.get("session_id"))
@@ -197,7 +203,11 @@ def doctor(host):
     print(f"python: {platform.python_version()} ({sys.executable})")
     print(f"state folder: {state_dir()}")
     path = wiring(host)
-    hooks = json.loads(path.read_text(encoding="utf-8")).get("hooks", {}) if path.is_file() else {}
+    try:
+        hooks = json.loads(path.read_text(encoding="utf-8")).get("hooks", {}) if path.is_file() else {}
+    except ValueError:
+        print(f"{path} is not plain JSON, so doctor cannot read its hooks")
+        hooks = {}
     for event in HOSTS[host]["events"].values():
         commands = [h.get("command", "") for g in hooks.get(event, []) for h in g.get("hooks", [])]
         print(f"{event}: {'declared' if any(MARK in c for c in commands) else 'MISSING'} in {path}")
@@ -208,6 +218,8 @@ def doctor(host):
         print(f"  {line}")
     states = sorted((state_dir() / host).glob("*.json"), key=lambda p: p.stat().st_mtime)
     print(f"newest state: {states[-1].name} {states[-1].read_text(encoding='utf-8')}" if states else "newest state: none")
+    for last in sorted((state_dir() / host).glob("last-*.payload")):
+        print(f"last payload: {last}")
 
 
 def main(argv):
@@ -219,7 +231,7 @@ def main(argv):
     if len(args) != 2 or args[0] not in HOSTS or args[1] not in HOSTS[args[0]]["events"]:
         print(__doc__, file=sys.stderr)
         return 2
-    out, entry = run(args[0], args[1], sys.stdin.buffer.read().decode("utf-8"))
+    out, entry = run(args[0], args[1], sys.stdin.buffer.read())
     if out:
         sys.stdout.buffer.write(json.dumps(out).encode("utf-8"))
     if replay:

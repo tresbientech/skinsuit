@@ -9,7 +9,7 @@ skinsuit has four parts:
 - the skill: the rules, a catalog of the patterns that mark text as written by
   a model, and a flow to rewrite a text that exists
 - the Digest: a short form of the rules, in the context of every chat
-- the Gate: a hook that checks each chat reply and lists its hits with the next
+- the Gate: a check of each chat reply, which lists the hits with the next
   prompt, so that the model fixes them in the next reply
 - the checker: a script that checks Markdown files
 
@@ -115,7 +115,8 @@ python3 skills/skinsuit/scripts/hook.py doctor claude
 python3 skills/skinsuit/scripts/hook.py replay claude reply < payload.json
 ```
 
-The hooks write their state and log in `~/.local/state/skinsuit`.
+The hooks write their state, their log and the last payload of each event in
+`${XDG_STATE_HOME:-~/.local/state}/skinsuit`.
 
 ## Settings
 
@@ -135,7 +136,9 @@ skinsuit reads `~/.config/skinsuit/config.json`, then the first
 - `bans`: more ban files. A ban file with `lang` and `stopwords` adds a
   language.
 - `families`: the action of a family: `remind`, `block` or `off`.
-- `digest`: a Markdown file to add to the Digest.
+- `digest`: a Markdown file to add before the Digest, in Claude Code, Codex CLI,
+  and the installs for Cursor and Copilot CLI. Gemini CLI reads the Digest from
+  the extension, without this file.
 - `gate`: `remind` or `block`.
 
 An error in a settings file shows as a message in the session. A

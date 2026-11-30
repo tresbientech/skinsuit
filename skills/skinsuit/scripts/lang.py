@@ -21,7 +21,7 @@ def detect(text, stopwords):
     words = [w.casefold() for w in WORD.findall(bans.strip(text))]
     counts = collections.Counter({lang: sum(w in stop for w in words) for lang, stop in stopwords.items()})
     ranked = counts.most_common(2)
-    if ranked[0][1] < MIN_STOPWORDS or (len(ranked) == 2 and ranked[1][1] == ranked[0][1]):
+    if ranked[0][1] < MIN_STOPWORDS or ranked[1][1] == ranked[0][1]:
         return None
     return ranked[0][0]
 

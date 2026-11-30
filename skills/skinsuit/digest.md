@@ -1,7 +1,8 @@
 # skinsuit
 
 Apply these rules to every reply in this chat, in the language of the reply.
-Text that you write for a file or for other readers follows the full skill skinsuit.
+Text that you write for a file or for other readers follows the full skill skinsuit,
+when it is installed.
 
 ## Base rules
 

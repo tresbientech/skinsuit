@@ -65,10 +65,20 @@ class ConfigTest(unittest.TestCase):
                               ({"families": {"nope": "off"}}, "unknown family 'nope'"), ({"bans": "x.json"}, "bans must be a JSON list"),
                               ({"bans": ["missing.json"]}, "bans file missing.json"), ("[1]", "JSON object"),
                               ({"digest": "../../config/skinsuit/config.json"}, "outside the folder"),
-                              ({"bans": ["/etc/passwd"]}, "outside the folder")):
-            with self.subTest(message):
+                              ({"bans": ["/etc/passwd"]}, "outside the folder"),
+                              ({"digest": "/etc/passwd"}, "outside the folder"),
+                              ({"bans": ["../config/skinsuit/config.json"]}, "outside the folder")):
+            with self.subTest(data):
                 self.write(self.project / ".skinsuit.json", data)
                 self.assertIn(message, self.hook("prompt", prompt="next")["systemMessage"])
+
+    def test_symlink_out_of_the_project_is_refused(self):
+        secret = self.root / "secret.md"
+        self.write(secret, "token")
+        (self.project / "rules.md").symlink_to(secret)
+        self.write(self.project / ".skinsuit.json", {"digest": "rules.md"})
+        self.assertIn("outside the folder", self.hook("prompt", prompt="next")["systemMessage"])
+        self.assertNotIn("token", json.dumps(self.hook("session-start")))
 
     def test_block_once_then_remind(self):
         self.write(self.user / "config.json", {"gate": "block"})
@@ -96,7 +106,20 @@ class ConfigTest(unittest.TestCase):
         self.write(self.project / ".skinsuit.json", {"bans": ["de.json"], "digest": "rules.md"})
         self.assertIn("basis-de", self.reminder(GERMAN))
         context = self.hook("session-start", source="startup")["hookSpecificOutput"]["additionalContext"]
-        self.assertTrue(context.endswith("Write every date in ISO format.\n"))
+        self.assertTrue(context.startswith("Write every date in ISO format.\n"))
+        self.assertTrue(context.rstrip().endswith('until the user sends "skinsuit".'))
+
+    def test_bad_user_family_names_its_file(self):
+        self.write(self.project / "mine.json", {"families": [{"name": "x", "patterns": ["x"]}]})
+        self.write(self.project / ".skinsuit.json", {"bans": ["mine.json"]})
+        message = self.hook("prompt", prompt="next")["systemMessage"]
+        self.assertIn("mine.json", message)
+        self.assertIn("lacks lang, phrasing", message)
+
+    def test_long_digest_file_is_refused(self):
+        (self.project / "rules.md").write_text("x" * 9000, encoding="utf-8")
+        self.write(self.project / ".skinsuit.json", {"digest": "rules.md"})
+        self.assertIn("over 10000", self.hook("session-start", source="startup")["systemMessage"])
 
 
 if __name__ == "__main__":

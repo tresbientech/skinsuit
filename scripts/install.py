@@ -19,9 +19,10 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "skills" / "skinsuit" / "scripts"))
+import config  # noqa: E402
 import hook  # noqa: E402
 
-HOOK = ROOT / "skills" / "skinsuit" / "scripts" / "hook.py"
+HOOK = hook.HERE / "hook.py"
 TIMEOUT = {"codex": 10, "gemini": 10_000}  # seconds for Codex, milliseconds for Gemini
 BEGIN, END = b"<!-- skinsuit:begin -->\n", b"<!-- skinsuit:end -->\n"
 CURSOR_RULE = b"---\ndescription: Plain text without AI tells\nalwaysApply: true\n---\n\n"
@@ -80,8 +81,8 @@ def settings_file(host):
 
 
 def cursor(project):
-    return {"path": project / ".cursor" / "rules" / "skinsuit.mdc",
-            "build": lambda raw: CURSOR_RULE + hook.DIGEST.read_bytes(), "strip": lambda raw: None, "whole": True}
+    text = hook.digest(config.load(project)).encode("utf-8")
+    return {"path": project / ".cursor" / "rules" / "skinsuit.mdc", "build": lambda raw: CURSOR_RULE + text, "whole": True}
 
 
 def copilot():
@@ -97,7 +98,7 @@ def copilot():
 
     def build(raw):
         base = strip(raw)
-        block = BEGIN + hook.DIGEST.read_bytes() + END
+        block = BEGIN + hook.digest(config.load(pathlib.Path.cwd())).encode("utf-8") + END
         return block if base is None else base + (b"\n" if base.endswith(b"\n") else b"\n\n") + block
 
     home = pathlib.Path(os.environ.get("COPILOT_HOME") or pathlib.Path(os.path.expanduser("~")) / ".copilot")

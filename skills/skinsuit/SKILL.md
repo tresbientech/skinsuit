@@ -116,7 +116,7 @@ notes or an upgrade guide.
 4. Order blocks by what the reader decides, in that order. A caveat comes after
    the thing that it limits.
 5. Write each heading as the topic of its section.
-6. After the second edit of a document, read all of it before a third edit.
+6. After the second edit of a text, read all of it before a third edit.
 
 ### Code comments
 

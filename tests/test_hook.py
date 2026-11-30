@@ -107,7 +107,8 @@ class HookTest(unittest.TestCase):
         out = json.loads(self.reply(HIT, session="../x").stdout)
         self.assertIn("bad session id", out["systemMessage"])
         self.assertFalse((pathlib.Path(self.tmp.name) / "x.json").exists())
-        self.assertEqual(sorted(p.name for p in (self.state).iterdir()), ["hook.log"])
+        written = sorted(str(p.relative_to(self.tmp.name)) for p in pathlib.Path(self.tmp.name).rglob("*") if p.is_file())
+        self.assertEqual(written, ["skinsuit/claude/last-reply.payload", "skinsuit/hook.log"])
 
     def test_missing_reply_field_is_logged(self):
         result = self.hook("claude", "reply", payload={"session_id": "s1", "other": 1})
@@ -139,6 +140,13 @@ class HookTest(unittest.TestCase):
         self.assertIn("Stop: declared", doctor)
         self.assertIn("UserPromptSubmit: declared", doctor)
         self.assertIn('"event": "prompt"', doctor)
+
+    def test_replay_reads_the_last_payload(self):
+        self.reply(HIT)
+        last = self.state / "claude" / "last-reply.payload"
+        self.assertIn("serves as", last.read_text())
+        replay = subprocess.run([sys.executable, str(HOOK), "replay", "claude", "reply"], stdin=last.open("rb"), capture_output=True, env=self.env, cwd=self.tmp.name)
+        self.assertIn(b'"hits": 1', replay.stderr)
 
     def test_usage_error(self):
         result = subprocess.run([sys.executable, str(HOOK), "nohost", "reply"], capture_output=True, text=True, env=self.env)

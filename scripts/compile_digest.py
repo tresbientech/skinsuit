@@ -13,7 +13,6 @@ sys.path.insert(0, str(SKILL / "scripts"))
 import bans  # noqa: E402
 import hook  # noqa: E402
 
-LIMIT = 10_000
 START, END = "<!-- digest -->\n", "<!-- /digest -->\n"
 
 
@@ -26,7 +25,8 @@ def build():
     return (
         "# skinsuit\n\n"
         "Apply these rules to every reply in this chat, in the language of the reply.\n"
-        "Text that you write for a file or for other readers follows the full skill skinsuit.\n\n"
+        "Text that you write for a file or for other readers follows the full skill skinsuit,\n"
+        "when it is installed.\n\n"
         f"{marked}"
         f"## Fixes per family\n\n{fixes}\n"
         f"When the user sends {off}, stop applying these\n"
@@ -36,12 +36,11 @@ def build():
 
 def main(argv):
     digest = build()
-    if len(digest) > LIMIT:
-        print(f"digest has {len(digest)} characters, over {LIMIT}", file=sys.stderr)
+    if len(digest) > hook.DIGEST_LIMIT:
+        print(f"digest has {len(digest)} characters, over {hook.DIGEST_LIMIT}", file=sys.stderr)
         return 1
     if argv == ["--check"]:
-        current = hook.DIGEST.read_text(encoding="utf-8") if hook.DIGEST.is_file() else None
-        if current != digest:
+        if hook.DIGEST.read_text(encoding="utf-8") != digest:
             print(f"{hook.DIGEST} is stale: run scripts/compile_digest.py", file=sys.stderr)
             return 1
         return 0
