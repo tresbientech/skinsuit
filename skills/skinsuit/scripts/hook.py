@@ -86,7 +86,8 @@ def digest(settings):
 
 
 def listing(hits):
-    return "\n".join(f'  {h["family"]}: "{h["found"]}" -> {h["phrasing"]}' for h in hits)
+    # A ban file of the project can set the phrasing, so its length is capped.
+    return "\n".join(f'  {h["family"]}: "{h["found"]}" -> {h["phrasing"][:200]}' for h in hits)
 
 
 def on_session_start(host, payload, path, entry, settings):

@@ -63,7 +63,9 @@ class ConfigTest(unittest.TestCase):
     def test_bad_values_are_reported(self):
         for data, message in (({"gate": "stop"}, "gate 'stop'"), ({"families": {"em-dash": "never"}}, "action 'never'"),
                               ({"families": {"nope": "off"}}, "unknown family 'nope'"), ({"bans": "x.json"}, "bans must be a JSON list"),
-                              ({"bans": ["missing.json"]}, "bans file missing.json"), ("[1]", "JSON object")):
+                              ({"bans": ["missing.json"]}, "bans file missing.json"), ("[1]", "JSON object"),
+                              ({"digest": "../../config/skinsuit/config.json"}, "outside the folder"),
+                              ({"bans": ["/etc/passwd"]}, "outside the folder")):
             with self.subTest(message):
                 self.write(self.project / ".skinsuit.json", data)
                 self.assertIn(message, self.hook("prompt", prompt="next")["systemMessage"])

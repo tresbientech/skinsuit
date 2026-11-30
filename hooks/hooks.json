@@ -5,7 +5,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" claude session-start || python \"${CLAUDE_PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" claude session-start"
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" claude session-start || python \"${CLAUDE_PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" claude session-start",
+            "timeout": 10
           }
         ]
       }
@@ -15,7 +16,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" claude reply || python \"${CLAUDE_PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" claude reply"
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" claude reply || python \"${CLAUDE_PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" claude reply",
+            "timeout": 10
           }
         ]
       }
@@ -25,7 +27,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" claude prompt || python \"${CLAUDE_PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" claude prompt"
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" claude prompt || python \"${CLAUDE_PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" claude prompt",
+            "timeout": 10
           }
         ]
       }

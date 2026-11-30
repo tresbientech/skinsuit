@@ -28,6 +28,15 @@ def files(cwd):
     return [p for p in found if p.is_file()]
 
 
+def inside(path, name):
+    """The file that a settings file names. A cloned project can carry a
+    settings file, so a path must stay in the folder of that file."""
+    target = (path.parent / name).resolve()
+    if pathlib.PurePath(name).is_absolute() or not target.is_relative_to(path.parent.resolve()):
+        raise ValueError(f"{path}: {name} is outside the folder of the settings file")
+    return target
+
+
 def load(cwd):
     """The families that are not off, each with its action, the stopwords of
     each language, the files to append to the Digest, and the gate mode.
@@ -48,20 +57,22 @@ def load(cwd):
             if not isinstance(data[key], TYPES[key]):
                 fail(f"{key} must be a JSON {TYPES[key].__name__}")
         for name in data.get("bans", []):
+            target = inside(path, name)
             try:
-                bans.load(path.parent / name)
-                bans.stopwords(path.parent / name)
+                bans.load(target)
+                bans.stopwords(target)
             except (OSError, ValueError, KeyError, TypeError, re.error) as e:
                 fail(f"bans file {name}: {type(e).__name__}: {e}")
-            extra.append(path.parent / name)
+            extra.append(target)
         for name, action in data.get("families", {}).items():
             if action not in ACTIONS:
                 fail(f"family {name!r}: action {action!r} is not one of {', '.join(ACTIONS)}")
             choices.append((path, name, action))
         if "digest" in data:
-            if not (path.parent / data["digest"]).is_file():
+            target = inside(path, data["digest"])
+            if not target.is_file():
                 fail(f"digest file {data['digest']} does not exist")
-            digest.append(path.parent / data["digest"])
+            digest.append(target)
         if "gate" in data:
             if data["gate"] not in GATES:
                 fail(f"gate {data['gate']!r} is not one of {', '.join(GATES)}")
