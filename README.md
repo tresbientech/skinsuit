@@ -76,4 +76,4 @@ license. The parser checks follow Clark, Martin and Mahowald (arXiv
 
 ## License
 
-GPL-2.0-or-later. See `LICENSE.txt`.
+MIT. See `LICENSE.txt`.

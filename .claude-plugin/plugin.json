@@ -7,6 +7,6 @@
   },
   "homepage": "https://github.com/tresbientech/skinsuit",
   "repository": "https://github.com/tresbientech/skinsuit",
-  "license": "GPL-2.0-or-later",
+  "license": "MIT",
   "keywords": ["writing", "prose", "style"]
 }

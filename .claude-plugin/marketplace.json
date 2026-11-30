@@ -11,7 +11,7 @@
       "name": "skinsuit",
       "source": "./",
       "description": "Rules and a checker for plain, factual English.",
-      "license": "GPL-2.0-or-later",
+      "license": "MIT",
       "keywords": ["writing", "prose", "style"]
     }
   ]
