@@ -32,9 +32,9 @@
     },
     {
       "id": "S06",
-      "description": "Points to the guidance for forges",
+      "description": "Points to the catalog of tells",
       "check": "contains",
-      "text": "references/surfaces.md"
+      "text": "references/tells.md"
     },
     {
       "id": "S07",

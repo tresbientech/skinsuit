@@ -32,8 +32,7 @@ outlives the session. Sort it by its purpose:
 A text can mix both. A release announcement is Voiced writing, and its
 migration steps are Technical writing. A draft that you show in the chat
 follows the rules of the draft. Apply the rules in the language of the text.
-Read `references/surfaces.md` before text on an issue tracker or a code forge,
-and `references/tells.md` for examples of the banned shapes.
+Read `references/tells.md` for examples of the banned shapes.
 
 <!-- digest -->
 ## Base rules
@@ -117,6 +116,8 @@ notes or an upgrade guide.
    the thing that it limits.
 5. Write each heading as the topic of its section.
 6. After the second edit of a text, read all of it before a third edit.
+7. In a comment, add only what the issue and the earlier comments lack.
+8. In the description of a change, say what changed and how you tested it.
 
 ### Code comments
 
