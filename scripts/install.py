@@ -1,13 +1,15 @@
 """Wire skinsuit into a host that no plugin manifest can wire.
 
-install.py codex|gemini             add the hooks of skinsuit to the settings of the host
-install.py codex|gemini --remove    take them out again
+install.py codex|gemini [--remove]                 the hooks, in the settings of the host
+install.py cursor [--project PATH] [--remove]      the Digest, as a rule of the project
+install.py copilot [--remove]                      the Digest, in the personal instructions
 
 The first install keeps the original bytes of the file. --remove puts them back
-when nobody changed the file since; otherwise it removes only the hooks of
-skinsuit.
+when nobody changed the file since; otherwise it removes only the part of
+skinsuit. The Digest is copied, so run the install again after an update.
 """
 
+import argparse
 import base64
 import hashlib
 import json
@@ -21,27 +23,21 @@ import hook  # noqa: E402
 
 HOOK = ROOT / "skills" / "skinsuit" / "scripts" / "hook.py"
 TIMEOUT = {"codex": 10, "gemini": 10_000}  # seconds for Codex, milliseconds for Gemini
+BEGIN, END = b"<!-- skinsuit:begin -->\n", b"<!-- skinsuit:end -->\n"
+CURSOR_RULE = b"---\ndescription: Plain text without AI tells\nalwaysApply: true\n---\n\n"
 NOTES = {
     "codex": "Codex runs a new hook only after you review and trust it: open Codex and accept the hooks of skinsuit.",
     "gemini": "Install the extension for the Digest: gemini extensions install https://github.com/tresbientech/skinsuit",
+    "cursor": "Cursor applies the rule to every chat of this project.",
+    "copilot": "Copilot CLI reads the instructions when a session starts.",
 }
 
 
-def digest(data):
+def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def parse(raw, path, snippet):
-    if raw is None:
-        return {}
-    try:
-        return json.loads(raw)
-    except ValueError:
-        # The settings of Gemini CLI may have comments, which this script cannot keep.
-        sys.exit(f"{path} is not plain JSON, so it stays as it is. Add these hooks by hand:\n{snippet}")
-
-
-def strip(data):
+def strip_hooks(data):
     """The settings without the hooks of skinsuit."""
     hooks = data.get("hooks", {})
     for event in list(hooks):
@@ -54,55 +50,116 @@ def strip(data):
     return data
 
 
-def ours(host):
+def settings_file(host):
     python, script = pathlib.Path(sys.executable).as_posix(), HOOK.as_posix()
-    return {event: [{"hooks": [{"type": "command", "command": f'"{python}" "{script}" {host} {key}', "timeout": TIMEOUT[host]}]}]
+    ours = {event: [{"hooks": [{"type": "command", "command": f'"{python}" "{script}" {host} {key}', "timeout": TIMEOUT[host]}]}]
             for key, event in hook.HOSTS[host]["events"].items()}
+
+    def parse(raw):
+        try:
+            return json.loads(raw) if raw is not None else {}
+        except ValueError:
+            # The settings of Gemini CLI may have comments, which this script cannot keep.
+            sys.exit(f"{hook.wiring(host)} is not plain JSON, so it stays as it is. Add these hooks by hand:\n"
+                     + json.dumps({"hooks": ours}, indent=2))
+
+    def dump(data):
+        return (json.dumps(data, indent=2) + "\n").encode("utf-8")
+
+    def build(raw):
+        wanted = strip_hooks(parse(raw))
+        for event, groups in ours.items():
+            wanted.setdefault("hooks", {}).setdefault(event, []).extend(groups)
+        return raw if wanted == parse(raw) else dump(wanted)
+
+    def strip(raw):
+        stripped = strip_hooks(parse(raw))
+        return raw if stripped == parse(raw) else dump(stripped)
+
+    return {"path": hook.wiring(host), "build": build, "strip": strip, "whole": False}
+
+
+def cursor(project):
+    return {"path": project / ".cursor" / "rules" / "skinsuit.mdc",
+            "build": lambda raw: CURSOR_RULE + hook.DIGEST.read_bytes(), "strip": lambda raw: None, "whole": True}
+
+
+def copilot():
+    def strip(raw):
+        if raw is None:
+            return None
+        start, end = raw.find(BEGIN), raw.find(END)
+        if start < 0 or end < start:
+            return raw
+        before = raw[:start]
+        rest = (before[:-1] if before.endswith(b"\n\n") else before) + raw[end + len(END):]
+        return rest or None
+
+    def build(raw):
+        base = strip(raw)
+        block = BEGIN + hook.DIGEST.read_bytes() + END
+        return block if base is None else base + (b"\n" if base.endswith(b"\n") else b"\n\n") + block
+
+    home = pathlib.Path(os.environ.get("COPILOT_HOME") or pathlib.Path(os.path.expanduser("~")) / ".copilot")
+    return {"path": home / "copilot-instructions.md", "build": build, "strip": strip, "whole": False}
 
 
 def write(path, data):
+    if data is None:
+        path.unlink(missing_ok=True)
+        return
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".skinsuit-tmp")
     tmp.write_bytes(data)
     os.replace(tmp, path)
 
 
+def encode(data):
+    return base64.b64encode(data).decode() if data is not None else None
+
+
 def main(argv):
-    if len(argv) not in (1, 2) or argv[0] not in TIMEOUT or argv[1:] not in ([], ["--remove"]):
-        print(__doc__, file=sys.stderr)
-        return 2
-    host, remove = argv[0], argv[1:] == ["--remove"]
-    path = hook.wiring(host).resolve()
-    record = hook.state_dir() / "install" / f"{digest(str(path).encode())[:16]}.json"
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("host", choices=("codex", "gemini", "cursor", "copilot"))
+    ap.add_argument("--remove", action="store_true")
+    ap.add_argument("--project", type=pathlib.Path, default=pathlib.Path.cwd(), help="the project of a Cursor rule")
+    args = ap.parse_args(argv)
+    handler = {"cursor": lambda: cursor(args.project), "copilot": copilot}.get(args.host, lambda: settings_file(args.host))()
+    path = handler["path"].resolve()
+    record = hook.state_dir() / "install" / f"{sha(str(path).encode())[:16]}.json"
     raw = path.read_bytes() if path.is_file() else None
-    snippet = json.dumps({"hooks": ours(host)}, indent=2)
-    current = parse(raw, path, snippet)
     saved = json.loads(record.read_text(encoding="utf-8")) if record.is_file() else None
+    untouched = saved is not None and raw is not None and sha(raw) == saved["written"]
 
-    if remove:
-        if saved and raw is not None and digest(raw) == saved["written"]:
-            if saved["original"] is None:
-                path.unlink()
-            else:
-                write(path, base64.b64decode(saved["original"]))
-        elif raw is not None and strip(json.loads(raw)) != current:
-            write(path, (json.dumps(strip(current), indent=2) + "\n").encode("utf-8"))
+    if args.remove:
+        if untouched:
+            original = saved["original"]
+            write(path, base64.b64decode(original) if original is not None else None)
+        elif raw is not None and handler["whole"]:
+            sys.exit(f"{path} changed since skinsuit wrote it, so it stays. Delete it by hand.")
+        elif raw is not None:
+            stripped = handler["strip"](raw)
+            if stripped != raw:
+                write(path, stripped)
         record.unlink(missing_ok=True)
-        print(f"removed the hooks of skinsuit from {path}")
+        print(f"removed skinsuit from {path}")
         return 0
 
-    wanted = strip(json.loads(raw)) if raw is not None else {}
-    for event, groups in ours(host).items():
-        wanted.setdefault("hooks", {}).setdefault(event, []).extend(groups)
-    if wanted == current:
-        print(f"{path} already has the hooks of skinsuit")
+    wanted = handler["build"](raw)
+    if wanted == raw:
+        print(f"{path} already has skinsuit")
         return 0
-    text = (json.dumps(wanted, indent=2) + "\n").encode("utf-8")
-    saved = saved or {"path": str(path), "original": base64.b64encode(raw).decode() if raw is not None else None}
+    if handler["whole"] and raw is not None and not untouched:
+        sys.exit(f"{path} exists and skinsuit did not write it, so it stays.")
+    if saved is None:
+        saved = {"path": str(path), "original": encode(raw)}
+    elif not untouched:
+        # The file changed since the last install: its new state is the one to give back.
+        saved["original"] = encode(handler["strip"](raw)) if raw is not None else None
     record.parent.mkdir(parents=True, exist_ok=True)
-    record.write_text(json.dumps({**saved, "written": digest(text)}), encoding="utf-8")
-    write(path, text)
-    print(f"wrote the hooks of skinsuit to {path}\n{NOTES[host]}")
+    record.write_text(json.dumps({**saved, "written": sha(wanted)}), encoding="utf-8")
+    write(path, wanted)
+    print(f"wrote skinsuit to {path}\n{NOTES[args.host]}")
     return 0
 
 

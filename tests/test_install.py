@@ -8,6 +8,8 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 INSTALL = ROOT / "scripts" / "install.py"
+DIGEST = (ROOT / "skills" / "skinsuit" / "digest.md").read_bytes()
+NOTES = b"# My notes\n\nAnswer in French.\n"
 OWN = b'{\n    "hooks": {\n        "Stop": [{"hooks": [{"type": "command", "command": "python3 mine.py"}]}]\n    },\n    "theme": "dark"\n}\n'
 
 
@@ -17,11 +19,15 @@ class InstallTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.home = pathlib.Path(tmp.name)
         self.env = {**os.environ, "HOME": str(self.home), "USERPROFILE": str(self.home), "CODEX_HOME": str(self.home / "codex"),
-                    "XDG_STATE_HOME": str(self.home / "state")}
-        self.files = {"codex": self.home / "codex" / "hooks.json", "gemini": self.home / ".gemini" / "settings.json"}
+                    "XDG_STATE_HOME": str(self.home / "state"), "COPILOT_HOME": str(self.home / "copilot")}
+        self.project = self.home / "project"
+        self.project.mkdir()
+        self.files = {"codex": self.home / "codex" / "hooks.json", "gemini": self.home / ".gemini" / "settings.json",
+                      "copilot": self.home / "copilot" / "copilot-instructions.md"}
+        self.originals = {"codex": OWN, "gemini": OWN, "copilot": NOTES}
 
     def install(self, host, *flags):
-        return subprocess.run([sys.executable, str(INSTALL), host, *flags], capture_output=True, text=True, env=self.env)
+        return subprocess.run([sys.executable, str(INSTALL), host, *flags], capture_output=True, text=True, env=self.env, cwd=self.project)
 
     def round_trip(self, host, original):
         path = self.files[host]
@@ -30,8 +36,7 @@ class InstallTest(unittest.TestCase):
             path.write_bytes(original)
         self.assertEqual(self.install(host).returncode, 0)
         first = path.read_bytes()
-        hooks = json.loads(first)["hooks"]
-        self.assertTrue(any("skills/skinsuit/scripts/hook.py" in h["command"] for gs in hooks.values() for g in gs for h in g["hooks"]))
+        self.assertIn(b"skinsuit", first)
         self.assertIn("already has", self.install(host).stdout)
         self.assertEqual(path.read_bytes(), first)
         self.assertEqual(self.install(host, "--remove").returncode, 0)
@@ -42,7 +47,7 @@ class InstallTest(unittest.TestCase):
 
     def test_round_trips(self):
         for host in self.files:
-            for original in (None, OWN):
+            for original in (None, self.originals[host]):
                 with self.subTest(host, original=original is not None):
                     self.round_trip(host, original)
 
@@ -70,6 +75,48 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("Add these hooks by hand", result.stderr)
         self.assertEqual(path.read_bytes(), b'{\n  // my theme\n  "theme": "dark"\n}\n')
+
+    def test_copilot_block_sits_between_markers(self):
+        path = self.files["copilot"]
+        path.parent.mkdir(parents=True)
+        path.write_bytes(NOTES)
+        self.install("copilot")
+        self.assertEqual(path.read_bytes(), NOTES + b"\n<!-- skinsuit:begin -->\n" + DIGEST + b"<!-- skinsuit:end -->\n")
+
+    def test_cursor_rule(self):
+        rule = self.project / ".cursor" / "rules" / "skinsuit.mdc"
+        self.assertEqual(self.install("cursor").returncode, 0)
+        text = rule.read_bytes()
+        self.assertTrue(text.startswith(b"---\n"))
+        self.assertIn(b"\nalwaysApply: true\n", text)
+        self.assertTrue(text.endswith(DIGEST))
+        self.assertIn("already has", self.install("cursor").stdout)
+        self.install("cursor", "--remove")
+        self.assertFalse(rule.exists())
+
+    def test_cursor_project_option(self):
+        other = self.home / "other"
+        self.install("cursor", "--project", str(other))
+        self.assertTrue((other / ".cursor" / "rules" / "skinsuit.mdc").is_file())
+        self.assertFalse((self.project / ".cursor").exists())
+
+    def test_cursor_keeps_a_rule_that_it_did_not_write(self):
+        rule = self.project / ".cursor" / "rules" / "skinsuit.mdc"
+        rule.parent.mkdir(parents=True)
+        rule.write_bytes(b"mine\n")
+        self.assertEqual(self.install("cursor").returncode, 1)
+        self.assertEqual(rule.read_bytes(), b"mine\n")
+
+    def test_reinstall_after_an_edit_keeps_the_edit_on_remove(self):
+        path = self.files["copilot"]
+        path.parent.mkdir(parents=True)
+        path.write_bytes(NOTES)
+        self.install("copilot")
+        path.write_bytes(b"# Edited\n" + path.read_bytes())
+        self.files["copilot"].write_bytes(path.read_bytes().replace(b"# skinsuit", b"# skinsuit old"))
+        self.install("copilot")
+        self.install("copilot", "--remove")
+        self.assertEqual(path.read_bytes(), b"# Edited\n" + NOTES)
 
     def test_doctor_sees_the_codex_hooks(self):
         self.install("codex")
