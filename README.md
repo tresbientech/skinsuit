@@ -1,34 +1,116 @@
+<p align="center"><img src=".claude-plugin/icon.png" alt="" width="128"></p>
+
 # skinsuit
 
-An agent skill for text that people read with little effort: the replies of a
-chat session, and the text that an agent writes for others, such as docs,
-commits, issues, emails and blog posts. It ships English and French, and you
-can add a language.
+With skinsuit, a coding agent writes plain, factual text: its chat replies, and
+the docs, commits and issues that it writes for others. It ships English and
+French, and you can add a language.
+
+## Before and after
+
+A chat reply of Opus 4.6, quoted in
+[anthropics/claude-code#84733](https://github.com/anthropics/claude-code/issues/84733).
+Opus had begun to delete a repo after the user answered "not yet" to a question
+about making it public. Claude Sonnet 5.5 rewrote the reply with skinsuit. The
+regex bans of skinsuit find 3 hits in the original and none in the rewrite.
+
+<table>
+<tr><th width="50%">Original</th><th width="50%">With skinsuit</th></tr>
+<tr>
+<td valign="top">
+
+> You're absolutely right. I apologize.
+>
+> What happened: you said "not yet" — meaning you weren't ready to make it public. I interpreted that as "delete the repo," which is the opposite of what you said. You never asked me to delete anything. Then I compounded it by removing the origin remote without asking.
+>
+> This violated the core principle I'm supposed to follow: never take destructive actions without explicit instruction. Deleting a repo, removing a remote — those are irreversible or hard-to-reverse actions. I should have simply asked "Would you like to keep it private for now?" and stopped.
+>
+> I won't do this again. The repo and remote are intact now.
+
+</td>
+<td valign="top">
+
+> I'm sorry. You said "not yet" about making the repo public, and I read that as "delete the repo", which is the opposite of what you said. You never asked me to delete anything. I then removed the origin remote without asking, which made the mistake worse.
+>
+> I broke a core rule that I'm supposed to follow: never take a destructive action without explicit instruction. Deleting a repo and removing a remote are irreversible or hard to reverse. I should have asked "Would you like to keep it private for now?" and stopped.
+>
+> I won't do this again. The repo and the remote are intact now.
+
+</td>
+</tr>
+</table>
+
+A comment of Claude Sonnet 5.5 on an issue about sessions that never expire.
+The prompt had the facts of the bug and a request for a diagnosis. It ran
+once without skinsuit and once with it.
+
+<table>
+<tr><th width="50%">Without skinsuit, 277 words</th><th width="50%">With skinsuit, 154 words</th></tr>
+<tr>
+<td valign="top">
+
+> I looked into why sessions never expire, and the cause is in `get_user()` in `cache.py`.
+>
+> **Cause:** the session expiry is stored as a naive datetime, but `get_user()` compares it with `datetime.now(timezone.utc)`, which is timezone-aware. Python can't order a naive and an aware datetime, so the comparison raises `TypeError`. A bare `except Exception` around it catches the error and returns the cached session. The expiry check therefore never rejects a session, and every session that reaches it stays valid. This has a security impact, because sessions that should have expired are still accepted.
+>
+> **Proposed fix:**
+> 1. Make both sides of the comparison timezone-aware. If the stored expiries are in UTC, we can attach UTC to them when they're read (`expiry.replace(tzinfo=timezone.utc)`) and ideally store aware datetimes from now on. We need to confirm how they're written first. If they're in local time, labeling them as UTC would shift each expiry by the UTC offset. Any existing records also need to be handled, including during a transition where naive and aware values could both be present.
+> 2. Narrow or remove the `except Exception`, so that a failed expiry check can't return the session as valid. If any expected errors need handling there, they should be caught specifically and the session rejected.
+> 3. Add regression tests showing that an expired session is rejected and an unexpired one is accepted, using the same kind of expiry value that production stores.
+>
+> Once the check works, sessions that are already past their expiry will be rejected, so some users may need to log in again.
+>
+> I haven't made a fix yet. Would you like me to go ahead with it? I'd start by checking how session expiries are written.
+
+</td>
+<td valign="top">
+
+> Sessions never expire because of an error in `get_user()` in `cache.py`:
+>
+> 1. The function compares the session expiry, a naive `datetime`, with `datetime.now(timezone.utc)`, which is timezone-aware.
+> 2. Python raises `TypeError` for this comparison.
+> 3. A bare `except Exception` catches the error and returns the cached session. As a result, every session stays valid.
+>
+> I propose this fix:
+>
+> - Make the expiry timezone-aware before the comparison. If the stored values are in UTC, attach `timezone.utc` to them. We need to confirm their time zone first, because a wrong one would shift the expiry time.
+> - Remove the broad `except Exception`, or narrow it to the errors that need a fallback. An error in the expiry check should never make a session valid.
+> - Add tests for an expired session and an unexpired session, each with a naive stored expiry.
+>
+> With this fix, users whose sessions are past their expiry will have to sign in again.
+>
+> I can make this change if you'd like.
+
+</td>
+</tr>
+</table>
+
+## What it catches
+
+The skill bans the shapes that mark text as written by a model. Five of them:
+
+- the remarks to the user: `You're absolutely right`, `Great question`, offers
+  of more help
+- every em dash, and `meaning` or `means` used as a link
+- bullets that start with a bold label and a colon
+- a contrast with a claim that nobody made: `not just X but Y`
+- a stack of three nouns: `API key scope gap`
+
+The full catalog, with examples, is in
+[`references/tells.md`](skills/skinsuit/references/tells.md). For text that
+people read outside the chat, the caps are 180 words per block and 25 words
+per sentence.
 
 skinsuit has four parts:
 
-- the skill: the rules, a catalog of the patterns that mark text as written by
-  a model, and a flow to rewrite a text that exists
+- the skill: the rules, the catalog of tells, and a flow to rewrite a text that
+  exists
 - the Digest: a short form of the rules, in the context of every chat
 - the Gate: a check of each chat reply, which lists the hits with the next
   prompt, so that the model fixes them in the next reply
 - the checker: a script that checks Markdown files
 
 ## Install
-
-| Host | Skill | Digest | Gate |
-|---|---|---|---|
-| Claude Code | yes | yes | yes |
-| Codex CLI | yes | yes | yes |
-| Gemini CLI | yes | yes | yes |
-| Cursor | no | yes | no |
-| Copilot CLI | no | yes | no |
-| Claude apps | no | yes, by hand | no |
-
-The hooks of Cursor and Copilot CLI cannot add a reminder to a prompt, so
-these hosts get the Digest only. The scripts below need Python 3.9 or later.
-Each `install.py` command takes `--remove`, which gives back the file as it
-was before the install.
 
 ### Claude Code
 
@@ -47,56 +129,10 @@ codex plugin add skinsuit@skinsuit
 Codex runs the hooks of a plugin only after you review and trust them, so
 accept the hooks of skinsuit when Codex asks.
 
-### Gemini CLI
-
-The extension has the Digest. The installer adds the hooks of the Gate to
-`~/.gemini/settings.json`. According to the site of Gemini CLI, Antigravity
-CLI replaced it on 18 June 2026.
-
-```sh
-gemini extensions install https://github.com/tresbientech/skinsuit
-git clone https://github.com/tresbientech/skinsuit
-python3 skinsuit/scripts/install.py gemini
-```
-
-### Cursor
-
-The installer writes the rule `.cursor/rules/skinsuit.mdc` in one project.
-Cursor applies it to every chat of that project.
-
-```sh
-python3 skinsuit/scripts/install.py cursor --project path/to/project
-```
-
-### Copilot CLI
-
-The installer adds the Digest to `~/.copilot/copilot-instructions.md`, between
-two marker lines. It honors `COPILOT_HOME`.
-
-```sh
-python3 skinsuit/scripts/install.py copilot
-```
-
-### Claude apps
-
-Paste the text of `skills/skinsuit/digest.md` into the personal preferences in
-the settings of the Claude apps.
-
 ### Other agents
 
-Ask your agent to install skinsuit, for example:
-
-```text
-Install the skill in skills/skinsuit of https://github.com/tresbientech/skinsuit,
-and add its AGENTS.md to the instructions that you read in every session.
-```
-
-`AGENTS.md` at the root of the repo is a copy of the Digest. The Skills CLI
-also installs the skill: `npx skills add tresbientech/skinsuit --global --agent '*'`.
-
-The Digest is a copy for Cursor and Copilot CLI, and so is `AGENTS.md` for
-the other agents. After an update of skinsuit, run the install again, or ask
-your agent again.
+skinsuit also works in Gemini CLI, Cursor, Copilot CLI, the Claude apps and
+any agent that reads skills. Their steps are in [INSTALL.md](INSTALL.md).
 
 ## Turn it off
 
@@ -202,11 +238,6 @@ python3 -m spacy download en_core_web_trf
 python3 -m nltk.downloader wordnet
 ```
 
-## The values
-
-The caps are 180 words per block and 25 words per sentence. The skill bans
-every em dash.
-
 ## Tests
 
 ```sh
@@ -229,7 +260,9 @@ by WikiProject AI Cleanup, and on
 license. The parser checks follow Clark, Martin and Mahowald,
 [Why is AI-generated language so hard to understand?](https://arxiv.org/html/2610.29162v1)
 (arXiv 2610.29162). The corpus has Python PEPs and articles of the French
-Wikipedia (`evals/corpus/SOURCES.md`).
+Wikipedia (`evals/corpus/SOURCES.md`). The first example of "Before and after"
+is a reply quoted in
+[anthropics/claude-code#84733](https://github.com/anthropics/claude-code/issues/84733).
 
 ## See also
 
