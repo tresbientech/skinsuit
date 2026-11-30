@@ -22,6 +22,7 @@ import time
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import bans  # noqa: E402
+import config  # noqa: E402
 import lang  # noqa: E402
 
 PLUGIN_ROOT = HERE.parents[2]
@@ -36,6 +37,8 @@ HOSTS = {
     "claude": {
         "reply": "last_assistant_message",
         "prompt": "prompt",
+        "active": "stop_hook_active",
+        "decision": "block",
         "events": {"session-start": "SessionStart", "reply": "Stop", "prompt": "UserPromptSubmit"},
         "wiring": PLUGIN_ROOT / "hooks" / "hooks.json",
     },
@@ -78,13 +81,21 @@ def context(host, event, text):
     return {"hookSpecificOutput": {"hookEventName": HOSTS[host]["events"][event], "additionalContext": text}}
 
 
-def on_session_start(host, payload, path, entry):
+def digest(settings):
+    return "\n".join(p.read_text(encoding="utf-8") for p in (DIGEST, *settings["digest"]))
+
+
+def listing(hits):
+    return "\n".join(f'  {h["family"]}: "{h["found"]}" -> {h["phrasing"]}' for h in hits)
+
+
+def on_session_start(host, payload, path, entry, settings):
     if read_state(path)["off"]:
         return None
-    return context(host, "session-start", DIGEST.read_text(encoding="utf-8"))
+    return context(host, "session-start", digest(settings))
 
 
-def on_reply(host, payload, path, entry):
+def on_reply(host, payload, path, entry, settings):
     state = read_state(path)
     if state["off"]:
         entry["off"] = True
@@ -93,17 +104,26 @@ def on_reply(host, payload, path, entry):
     if text is None:
         entry["reply"] = "missing"
         return None
-    language = lang.detect(text, bans.stopwords(*bans.FILES))
-    families = [f for f in bans.load(*bans.FILES) if f["lang"] in (language, "any")]
+    language = lang.detect(text, settings["stopwords"])
+    families = [f for f in settings["families"] if f["lang"] in (language, "any")]
     hits = bans.check(text, families)
     entry["lang"] = language
     entry["hits"] = len(hits)
+    blocking = [f["name"] for f in families if f["action"] == "block"]
+    blocked = [h for h in hits if h["family"] in blocking]
+    # After a block, the host sets the active flag on the rewrite, which then only reminds.
+    if settings["gate"] == "block" and blocked and not payload.get(HOSTS[host]["active"]):
+        state["pending"] = []
+        write_state(path, state)
+        entry["block"] = len(blocked)
+        reason = "skinsuit: this reply broke these rules. Rewrite it without them:\n" + listing(blocked)
+        return {"decision": HOSTS[host]["decision"], "reason": reason}
     state["pending"] = hits
     write_state(path, state)
     return None
 
 
-def on_prompt(host, payload, path, entry):
+def on_prompt(host, payload, path, entry, settings):
     state = read_state(path)
     command = payload.get(HOSTS[host]["prompt"], "").strip().casefold()
     if command in OFF_PHRASES or command == ON_PHRASE:
@@ -111,7 +131,7 @@ def on_prompt(host, payload, path, entry):
         state["pending"] = []
         write_state(path, state)
         entry["off"] = state["off"]
-        return None if state["off"] else context(host, "prompt", DIGEST.read_text(encoding="utf-8"))
+        return None if state["off"] else context(host, "prompt", digest(settings))
     if state["off"]:
         return None
     hits = state["pending"]
@@ -120,8 +140,7 @@ def on_prompt(host, payload, path, entry):
         return None
     state["pending"] = []
     write_state(path, state)
-    lines = [f'  {h["family"]}: "{h["found"]}" -> {h["phrasing"]}' for h in hits]
-    text = "skinsuit: your last reply broke these rules. Fix them in this reply:\n" + "\n".join(lines)
+    text = "skinsuit: your last reply broke these rules. Fix them in this reply:\n" + listing(hits)
     return context(host, "prompt", text)
 
 
@@ -134,7 +153,10 @@ def run(host, event, raw):
         payload = json.loads(raw)
         entry["keys"] = sorted(payload)
         clean(host)
-        out = EVENTS[event](host, payload, state_file(host, payload.get("session_id")), entry)
+        path = state_file(host, payload.get("session_id"))
+        # The host runs the hook in the project folder; the payload has it too.
+        settings = config.load(payload.get("cwd") or os.getcwd())
+        out = EVENTS[event](host, payload, path, entry, settings)
     except Exception as e:  # the session goes on; the log and the message carry the error
         entry["error"] = f"{type(e).__name__}: {e}"
         out = {"systemMessage": f"skinsuit hook error: {e}. Log: {state_dir() / 'hook.log'}"}

@@ -1,0 +1,87 @@
+"""The settings of skinsuit.
+
+The files are read in this order: ${XDG_CONFIG_HOME:-~/.config}/skinsuit/config.json,
+then the first .skinsuit.json from the working folder upward. A later file
+overrides `families` and `gate`; `bans` and `digest` add up.
+
+{"bans": ["my-bans.json"], "families": {"em-dash": "off"}, "digest": "my-rules.md", "gate": "block"}
+"""
+
+import json
+import os
+import pathlib
+import re
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import bans  # noqa: E402
+
+TYPES = {"bans": list, "families": dict, "digest": str, "gate": str}
+ACTIONS = ("remind", "block", "off")
+GATES = ("remind", "block")
+
+
+def files(cwd):
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
+    found = [pathlib.Path(base) / "skinsuit" / "config.json"]
+    found += [d / ".skinsuit.json" for d in (cwd, *cwd.parents) if (d / ".skinsuit.json").is_file()][:1]
+    return [p for p in found if p.is_file()]
+
+
+def load(cwd):
+    """The families that are not off, each with its action, the stopwords of
+    each language, the files to append to the Digest, and the gate mode.
+
+    A person writes these files, so each value is checked, and an error names
+    its file.
+    """
+    extra, digest, gate, choices = [], [], "remind", []
+    for path in files(pathlib.Path(cwd)):
+        def fail(problem):
+            raise ValueError(f"{path}: {problem}")
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            fail("the settings must be a JSON object")
+        for key in sorted(data):
+            if key not in TYPES:
+                fail(f"unknown key {key!r}")
+            if not isinstance(data[key], TYPES[key]):
+                fail(f"{key} must be a JSON {TYPES[key].__name__}")
+        for name in data.get("bans", []):
+            try:
+                bans.load(path.parent / name)
+                bans.stopwords(path.parent / name)
+            except (OSError, ValueError, KeyError, TypeError, re.error) as e:
+                fail(f"bans file {name}: {type(e).__name__}: {e}")
+            extra.append(path.parent / name)
+        for name, action in data.get("families", {}).items():
+            if action not in ACTIONS:
+                fail(f"family {name!r}: action {action!r} is not one of {', '.join(ACTIONS)}")
+            choices.append((path, name, action))
+        if "digest" in data:
+            if not (path.parent / data["digest"]).is_file():
+                fail(f"digest file {data['digest']} does not exist")
+            digest.append(path.parent / data["digest"])
+        if "gate" in data:
+            if data["gate"] not in GATES:
+                fail(f"gate {data['gate']!r} is not one of {', '.join(GATES)}")
+            gate = data["gate"]
+
+    loaded = bans.load(*bans.FILES, *extra)
+    by_name = {f["name"]: f for f in loaded}
+    actions = {}
+    for path, name, action in choices:
+        if name not in by_name:
+            raise ValueError(f"{path}: unknown family {name!r}")
+        # "block" is optional in a ban file; a family without it only reminds.
+        if action == "block" and not by_name[name].get("block"):
+            raise ValueError(f"{path}: family {name!r} cannot block: its ban file does not set block to true."
+                             " A family blocks only at 1 hit per 10,000 words or less: run evals/run.py corpus.")
+        actions[name] = action
+    families = [{**f, "action": actions.get(f["name"], "block" if f.get("block") else "remind")} for f in loaded]
+    return {
+        "families": [f for f in families if f["action"] != "off"],
+        "stopwords": bans.stopwords(*bans.FILES, *extra),
+        "digest": digest,
+        "gate": gate,
+    }

@@ -60,7 +60,8 @@
         "If it is not cached, it is fetched from disk.",
         "If this is not the primary replica, it is safe to restart it.",
         "It is not ready, so the build waits."
-      ]
+      ],
+      "block": true
     },
     {
       "name": "dramatic-reveal",
@@ -89,7 +90,8 @@
       "clean": [
         "The thing that failed is the cache.",
         "Here is the log of the run."
-      ]
+      ],
+      "block": true
     },
     {
       "name": "one-line-closer",
@@ -109,7 +111,8 @@
       "clean": [
         "The run was short, so it works.",
         "In the short run, the cache wins."
-      ]
+      ],
+      "block": true
     },
     {
       "name": "straw-argument",
@@ -129,7 +132,8 @@
       "clean": [
         "The output is clear.",
         "Make the error message clear."
-      ]
+      ],
+      "block": true
     },
     {
       "name": "vague-connection",
@@ -145,7 +149,8 @@
       "clean": [
         "Account linked to Google.",
         "The association has three members."
-      ]
+      ],
+      "block": true
     },
     {
       "name": "trailing-ing-analysis",
@@ -160,7 +165,8 @@
       "clean": [
         "Highlighting the line shows the error.",
         "The parser runs before marking the file."
-      ]
+      ],
+      "block": true
     },
     {
       "name": "copula-substitute",
@@ -177,7 +183,8 @@
       "clean": [
         "The cookie acts as the account.",
         "The server serves the page."
-      ]
+      ],
+      "block": true
     },
     {
       "name": "x-means-y",
@@ -193,7 +200,8 @@
       "clean": [
         "Send it by means of a pipe.",
         "The flag was meant to be removed."
-      ]
+      ],
+      "block": false
     },
     {
       "name": "bold-header-bullet",
@@ -208,7 +216,8 @@
       "clean": [
         "- **Speed** is the first goal.",
         "**Note:** the run is slow."
-      ]
+      ],
+      "block": true
     },
     {
       "name": "em-dash",
@@ -226,7 +235,8 @@
       "clean": [
         "Ranges 7.4 – 8.5 stay.",
         "Run it with --force."
-      ]
+      ],
+      "block": false
     },
     {
       "name": "banned-vocab",
@@ -241,7 +251,8 @@
       ],
       "clean": [
         "A stable cache."
-      ]
+      ],
+      "block": false
     },
     {
       "name": "cleft-emphasis",
@@ -257,7 +268,8 @@
       ],
       "clean": [
         "Tell me what users want."
-      ]
+      ],
+      "block": true
     },
     {
       "name": "vague-quantifier",
@@ -272,7 +284,8 @@
       ],
       "clean": [
         "The cache costs 3 ms."
-      ]
+      ],
+      "block": true
     }
   ]
 }

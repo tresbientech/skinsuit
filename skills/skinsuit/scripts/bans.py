@@ -26,11 +26,13 @@ def load(*paths):
 
 @functools.lru_cache(maxsize=None)
 def stopwords(*paths):
-    """The stopwords of each language, from the ban files that define one."""
+    """The stopwords of each language. A ban file that only adds families to a
+    language has no stopwords."""
     languages = {}
     for path in paths:
         data = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
-        languages[data["lang"]] = frozenset(data["stopwords"])
+        if "stopwords" in data:
+            languages[data["lang"]] = languages.get(data["lang"], frozenset()) | frozenset(data["stopwords"])
     return languages
 
 

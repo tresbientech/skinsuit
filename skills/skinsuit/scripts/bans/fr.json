@@ -55,7 +55,8 @@
       ],
       "clean": [
         "Ce n'est pas prêt."
-      ]
+      ],
+      "block": true
     },
     {
       "name": "dramatic-reveal-fr",
@@ -72,7 +73,8 @@
       ],
       "clean": [
         "Le problème vient du cache."
-      ]
+      ],
+      "block": true
     },
     {
       "name": "trailing-participle-fr",
@@ -86,7 +88,8 @@
       ],
       "clean": [
         "En soulignant la ligne, on voit l'erreur."
-      ]
+      ],
+      "block": true
     },
     {
       "name": "copula-substitute-fr",
@@ -102,7 +105,8 @@
       ],
       "clean": [
         "La classe est la base."
-      ]
+      ],
+      "block": true
     },
     {
       "name": "x-means-y-fr",
@@ -117,7 +121,8 @@
       ],
       "clean": [
         "Un échec cause un rechargement."
-      ]
+      ],
+      "block": true
     },
     {
       "name": "banned-vocab-fr",
@@ -135,7 +140,8 @@
       ],
       "clean": [
         "Un cache stable."
-      ]
+      ],
+      "block": false
     }
   ]
 }

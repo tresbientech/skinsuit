@@ -17,12 +17,12 @@ class HookTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.env = {**os.environ, "XDG_STATE_HOME": self.tmp.name}
+        self.env = {**os.environ, "XDG_STATE_HOME": self.tmp.name, "XDG_CONFIG_HOME": os.path.join(self.tmp.name, "config")}
         self.state = pathlib.Path(self.tmp.name) / "skinsuit"
 
     def hook(self, *args, payload=None):
         stdin = json.dumps(payload) if isinstance(payload, dict) else (payload or "")
-        result = subprocess.run([sys.executable, str(HOOK), *args], input=stdin, capture_output=True, text=True, env=self.env)
+        result = subprocess.run([sys.executable, str(HOOK), *args], input=stdin, capture_output=True, text=True, env=self.env, cwd=self.tmp.name)
         self.assertEqual(result.returncode, 0, result.stderr)
         return result
 
