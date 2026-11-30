@@ -1,28 +1,147 @@
 # skinsuit
 
-An agent skill for plain, factual English. It has the
-rules, a catalog of the patterns that mark text as written by a model, and a
-checker for Markdown.
+An agent skill for text that people read with little effort: the replies of a
+chat session, and the text that an agent writes for others, such as docs,
+commits, issues, emails and blog posts. It ships English and French.
 
-The skill covers issue summaries and comments, the descriptions of merge
-requests, change records, commit messages, docs and code comments.
+skinsuit has four parts:
+
+- the skill: the rules, a catalog of the patterns that mark text as written by
+  a model, and a flow to rewrite a text that exists
+- the Digest: a short form of the rules, in the context of every chat
+- the Gate: a hook that checks each chat reply and lists its hits with the next
+  prompt, so that the model fixes them in the next reply
+- the checker: a script that checks Markdown files
 
 ## Install
 
-In Claude Code:
+| Host | Skill | Digest | Gate |
+|---|---|---|---|
+| Claude Code | yes | yes | yes |
+| Codex CLI | yes | yes | yes |
+| Gemini CLI | yes | yes | yes |
+| Cursor | no | yes | no |
+| Copilot CLI | no | yes | no |
+| Claude apps | no | yes, by hand | no |
+
+The hooks of Cursor and Copilot CLI cannot add a reminder to a prompt, so
+these hosts get the Digest only. The scripts below need Python 3.9 or later.
+Each `install.py` command takes `--remove`, which gives back the file as it
+was before the install.
+
+### Claude Code
 
 ```text
 /plugin marketplace add tresbientech/skinsuit
 /plugin install skinsuit@skinsuit
 ```
 
-For Codex, Gemini CLI and other agents, use the Skills CLI:
+### Codex CLI
+
+Clone the repo, then run the installer from it. Codex runs a new hook only
+after you review and trust it in Codex.
+
+```sh
+git clone https://github.com/tresbientech/skinsuit
+python3 skinsuit/scripts/install.py codex
+npx skills add tresbientech/skinsuit --global --agent codex
+```
+
+### Gemini CLI
+
+The extension has the Digest. The installer adds the hooks of the Gate to
+`~/.gemini/settings.json`. According to the site of Gemini CLI, Antigravity
+CLI replaced it on 18 June 2026.
+
+```sh
+gemini extensions install https://github.com/tresbientech/skinsuit
+git clone https://github.com/tresbientech/skinsuit
+python3 skinsuit/scripts/install.py gemini
+```
+
+### Cursor
+
+The installer writes the rule `.cursor/rules/skinsuit.mdc` in one project.
+Cursor applies it to every chat of that project.
+
+```sh
+python3 skinsuit/scripts/install.py cursor --project path/to/project
+```
+
+### Copilot CLI
+
+The installer adds the Digest to `~/.copilot/copilot-instructions.md`, between
+two marker lines. It honors `COPILOT_HOME`.
+
+```sh
+python3 skinsuit/scripts/install.py copilot
+```
+
+### Claude apps
+
+Paste the text of `skills/skinsuit/digest.md` into the personal preferences in
+the settings of the Claude apps.
+
+### Other agents
 
 ```sh
 npx skills add tresbientech/skinsuit --global --agent '*'
 ```
 
-For any other agent, copy `skills/skinsuit` into its folder of skills.
+The Digest is a copy for Cursor and Copilot CLI, so run their install again
+after an update of skinsuit.
+
+## Turn it off
+
+Send `stop skinsuit` or `normal mode` as a whole prompt. The Gate stops for the
+session, and the model drops the rules. Send `skinsuit` to turn it on again.
+
+## The Gate
+
+By default, the Gate reminds: it lists the hits of a reply with the next
+prompt. With `"gate": "block"` in the settings, a reply with a hit of a
+blocking family is rewritten at once. The rewrite only gets reminders, so a
+reply is never blocked twice.
+
+A family can block only when `block` is true in its ban file. The shipped
+families set it when they hit people's text once per 10,000 words or less
+(`python3 evals/run.py corpus`).
+
+To see what the hooks did, run `doctor` with the name of the host. To run one
+payload again, use `replay`:
+
+```sh
+python3 skills/skinsuit/scripts/hook.py doctor claude
+python3 skills/skinsuit/scripts/hook.py replay claude reply < payload.json
+```
+
+The hooks write their state and log in `~/.local/state/skinsuit`.
+
+## Settings
+
+skinsuit reads `~/.config/skinsuit/config.json`, then the first
+`.skinsuit.json` from the working folder upward. A later file overrides
+`families` and `gate`. The values of `bans` and `digest` add up.
+
+```json
+{
+  "bans": ["my-bans.json"],
+  "families": {"em-dash": "off", "copula-substitute": "remind"},
+  "digest": "my-rules.md",
+  "gate": "block"
+}
+```
+
+- `bans`: more ban files. A ban file with `lang` and `stopwords` adds a
+  language.
+- `families`: the action of a family: `remind`, `block` or `off`.
+- `digest`: a Markdown file to add to the Digest.
+- `gate`: `remind` or `block`.
+
+An error in a settings file shows as a message in the session. A
+`.skinsuit.json` in a project can add text to the context of the model, like
+the `CLAUDE.md` of the project. Its paths must stay in its folder, so read the
+file before you open a project that you do not trust.
 
 ## Check a draft
 
@@ -35,9 +154,9 @@ The first form checks files. The second checks the tracked Markdown of a git
 repo, limited to the paths after it. The command prints each hit with its line,
 and it exits 1 on a hit. Run it with `--help` for the other options.
 
-The regex bans need Python 3.9 or later and nothing else. The parser checks for
-readable sentences also need spaCy, its `en_core_web_trf` model, NLTK WordNet
-and markdown-it-py:
+The regex bans need nothing but Python. The parser checks for readable
+sentences also need spaCy, its `en_core_web_trf` model, NLTK WordNet and
+markdown-it-py:
 
 ```sh
 pip install -r skills/skinsuit/scripts/requirements-parser.txt
@@ -55,15 +174,13 @@ every em dash.
 ```sh
 python3 -m unittest discover -s tests
 python3 evals/run.py static
+python3 scripts/compile_digest.py --check
+python3 evals/run.py corpus
 ```
 
-The static evals check the shape of `SKILL.md`. The behavioral evals ask the
-claude CLI to write five texts with the skill loaded, then grade the answers.
-They spend tokens, so run them by hand, and CI never runs them:
-
-```sh
-python3 evals/run.py behavioral --out /tmp/skinsuit-answers
-```
+CI runs these four. The behavioral evals and the build of the Reading test
+call the claude CLI, so they spend tokens, and they refuse to run in CI. See
+`evals/README.md`.
 
 ## Credits
 
@@ -72,8 +189,10 @@ The catalog of tells draws on
 by WikiProject AI Cleanup, and on
 [blader/humanizer](https://github.com/blader/humanizer) v4.0.0, under the MIT
 license. The parser checks follow Clark, Martin and Mahowald (arXiv
-2610.29162).
+2610.29162). The corpus has Python PEPs and articles of the French Wikipedia
+(`evals/corpus/SOURCES.md`).
 
 ## License
 
-MIT. See `LICENSE.txt`.
+MIT. See `LICENSE.txt`. The French files of `evals/corpus/` are under CC BY-SA
+3.0.

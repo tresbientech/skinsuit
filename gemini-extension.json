@@ -1,6 +1,6 @@
 {
   "name": "skinsuit",
   "version": "1.0.0",
-  "description": "Rules and a checker for plain, factual English.",
+  "description": "Rules, a digest, a reply gate and a checker for plain text, in English and French.",
   "contextFileName": "GEMINI.md"
 }

@@ -23,6 +23,12 @@ jobs:
       - name: Run the static evals
         run: python3 evals/run.py static
 
+      - name: Check that the Digest is fresh
+        run: python3 scripts/compile_digest.py --check
+
+      - name: Check the rates of the families on the corpus
+        run: python3 evals/run.py corpus
+
   parser:
     runs-on: ubuntu-latest
     timeout-minutes: 20
