@@ -98,7 +98,8 @@ def copilot():
 
     def build(raw):
         base = strip(raw)
-        block = BEGIN + hook.digest(config.load(pathlib.Path.cwd())).encode("utf-8") + END
+        # The file applies to every repository, so a project's settings stay out of it.
+        block = BEGIN + hook.digest(config.load(None)).encode("utf-8") + END
         return block if base is None else base + (b"\n" if base.endswith(b"\n") else b"\n\n") + block
 
     home = pathlib.Path(os.environ.get("COPILOT_HOME") or pathlib.Path(os.path.expanduser("~")) / ".copilot")

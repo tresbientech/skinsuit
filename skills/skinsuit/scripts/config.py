@@ -22,9 +22,12 @@ GATES = ("remind", "block")
 
 
 def files(cwd):
+    """The settings files; with cwd None, the user file only."""
     base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
     user = pathlib.Path(base) / "skinsuit" / "config.json"
     found = [user] if user.is_file() else []
+    if cwd is None:
+        return found
     return found + [d / ".skinsuit.json" for d in (cwd, *cwd.parents) if (d / ".skinsuit.json").is_file()][:1]
 
 
@@ -45,7 +48,7 @@ def load(cwd):
     its file.
     """
     extra, digest, gate, choices = [], [], "remind", []
-    for path in files(pathlib.Path(cwd)):
+    for path in files(None if cwd is None else pathlib.Path(cwd)):
         def fail(problem):
             raise ValueError(f"{path}: {problem}")
         try:

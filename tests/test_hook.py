@@ -145,6 +145,7 @@ class HookTest(unittest.TestCase):
         self.reply(HIT)
         last = self.state / "claude" / "last-reply.payload"
         self.assertIn("serves as", last.read_text())
+        self.assertEqual(last.stat().st_mode & 0o777, 0o600)
         replay = subprocess.run([sys.executable, str(HOOK), "replay", "claude", "reply"], stdin=last.open("rb"), capture_output=True, env=self.env, cwd=self.tmp.name)
         self.assertIn(b'"hits": 1', replay.stderr)
 

@@ -97,7 +97,7 @@ def write_state(path, state):
 
 def clean(host):
     cutoff = time.time() - MAX_AGE
-    for path in (state_dir() / host).glob("*.json"):
+    for path in [*(state_dir() / host).glob("*.json"), *(state_dir() / host).glob("*.payload")]:
         if path.stat().st_mtime < cutoff:
             path.unlink()
 
@@ -181,8 +181,11 @@ def run(host, event, raw):
     entry = {"time": datetime.datetime.now().isoformat(timespec="seconds"), "host": host, "event": event}
     try:
         # replay reads the last payload of each host and event from this file.
-        (state_dir() / host).mkdir(parents=True, exist_ok=True)
-        (state_dir() / host / f"last-{event}.payload").write_bytes(raw)
+        # The payload has the prompt or the reply, so only the owner may read it.
+        (state_dir() / host).mkdir(parents=True, exist_ok=True, mode=0o700)
+        last = state_dir() / host / f"last-{event}.payload"
+        with os.fdopen(os.open(last, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
+            f.write(raw)
         payload = json.loads(raw.decode("utf-8"))
         entry["keys"] = sorted(payload)
         clean(host)
