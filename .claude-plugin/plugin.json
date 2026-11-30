@@ -1,0 +1,12 @@
+{
+  "name": "skinsuit",
+  "description": "Rules and a checker for plain, factual English.",
+  "author": {
+    "name": "tresbientech",
+    "url": "https://github.com/tresbientech"
+  },
+  "homepage": "https://github.com/tresbientech/skinsuit",
+  "repository": "https://github.com/tresbientech/skinsuit",
+  "license": "GPL-2.0-or-later",
+  "keywords": ["writing", "prose", "style"]
+}

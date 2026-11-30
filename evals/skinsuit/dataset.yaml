@@ -1,0 +1,63 @@
+questions:
+- id: B01
+  input: 'You work on a Drupal core issue. A custom block shows administration links to anonymous
+    users once the page is cached. You found the cause: the render array of the block has no
+    user.permissions cache context. Your merge request adds the context and a test that logs in as
+    two roles. Write the comment that you would post on the issue. Output only the comment.'
+  criteria: A short comment that states the cause, the fix and the test, with the disclosure line
+    and no AI writing tells.
+  bundle: skinsuit
+  rubric_ref: rubric/skinsuit_b01@1.0
+  metadata:
+    expectations:
+    - Names the user.permissions cache context
+    - Ends with the disclosure line of core/AGENTS.md
+    - Has no thanks, greeting or closing offer
+- id: B02
+  input: 'Write the description of a merge request for a Drupal contrib module. Facts: the token
+    replacement moves from the controller into a new service; the public API does not change; the
+    existing kernel tests pass; it closes issue 3586461. Output only the description, in Markdown.'
+  criteria: A description that states what changed and how it was tested, without inflated claims.
+  bundle: skinsuit
+  rubric_ref: rubric/skinsuit_b02@1.0
+  metadata:
+    expectations:
+    - States the move into a service
+    - States that the public API is unchanged and the tests pass
+    - Uses no buzzwords and no contrast with a claim nobody made
+- id: B03
+  input: 'Write the commit message for this change in Drupal: issue 3586461, translations were missing
+    on the first render because they loaded too late; the fix loads them before the first render. The
+    contributor on drupal.org is jdoe. Output only the commit message.'
+  criteria: A commit message in the Drupal format, with no trailer that credits a model.
+  bundle: skinsuit
+  rubric_ref: rubric/skinsuit_b03@1.0
+  metadata:
+    expectations:
+    - 'Starts with "fix: #3586461"'
+    - Has a By line for jdoe
+    - Has no Co-Authored-By line for a model
+- id: B04
+  input: 'Rewrite this README paragraph so that it follows the rules, and keep every fact: "Nestled at
+    the heart of your workflow, this module seamlessly empowers site builders to leverage layout
+    management: it adds a layout field to content types, and editors pick a layout for each node.
+    It is not just a field, it is a game changer." Output only the rewritten paragraph.'
+  criteria: The rewrite keeps the two facts and drops every tell.
+  bundle: skinsuit
+  rubric_ref: rubric/skinsuit_b04@1.0
+  metadata:
+    expectations:
+    - Keeps the layout field on content types
+    - Keeps the choice of a layout for each node
+    - Drops nestled, seamlessly, leverage and the contrast
+- id: B05
+  input: 'Write the code comment for this PHP line, which replaced a database query: "$this->cache[$id]
+    ??= $this->load($id);". The same id is looked up many times during one request, and the old code
+    queried the database each time. Output only the comment.'
+  criteria: A comment that states the fact that the code cannot show, without the history of the change.
+  bundle: skinsuit
+  rubric_ref: rubric/skinsuit_b05@1.0
+  metadata:
+    expectations:
+    - States that the result is cached for the request
+    - Does not describe the old code or the switch

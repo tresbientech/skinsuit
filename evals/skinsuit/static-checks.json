@@ -1,0 +1,59 @@
+{
+  "skill_file": "skills/skinsuit/SKILL.md",
+  "assertions": [
+    {
+      "id": "S01",
+      "description": "Skill file exists",
+      "check": "file_exists",
+      "path": "skills/skinsuit/SKILL.md"
+    },
+    {
+      "id": "S02",
+      "description": "Agent Skills frontmatter is valid",
+      "check": "agent_skill_frontmatter"
+    },
+    {
+      "id": "S03",
+      "description": "States the caps",
+      "check": "contains",
+      "text": "## The caps"
+    },
+    {
+      "id": "S04",
+      "description": "Lists the banned shapes",
+      "check": "contains",
+      "text": "## Banned shapes"
+    },
+    {
+      "id": "S05",
+      "description": "Teaches readable sentences",
+      "check": "contains",
+      "text": "## Readable sentences"
+    },
+    {
+      "id": "S06",
+      "description": "Points to the Drupal guidance",
+      "check": "contains",
+      "text": "references/drupal-surfaces.md"
+    },
+    {
+      "id": "S07",
+      "description": "Points to the checker",
+      "check": "contains",
+      "text": "scripts/check.py"
+    },
+    {
+      "id": "S08",
+      "description": "The caps come before the banned shapes",
+      "check": "order",
+      "first": "## The caps",
+      "second": "## Banned shapes"
+    },
+    {
+      "id": "S09",
+      "description": "Skill file is at most 150 lines",
+      "check": "max_lines",
+      "limit": 150
+    }
+  ]
+}

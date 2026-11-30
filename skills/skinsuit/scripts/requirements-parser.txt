@@ -1,0 +1,7 @@
+# Optional: the parser checks of check.py. Without these, only the regex bans run.
+# After install, also run:
+#   python3 -m spacy download en_core_web_trf
+#   python3 -m nltk.downloader wordnet
+spacy>=3.7
+nltk>=3.8
+markdown-it-py>=3.0

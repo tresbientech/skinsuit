@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "skinsuit",
+  "owner": {
+    "name": "tresbientech",
+    "url": "https://github.com/tresbientech"
+  },
+  "description": "Install skinsuit as a Claude Code plugin.",
+  "plugins": [
+    {
+      "name": "skinsuit",
+      "source": "./",
+      "description": "Rules and a checker for plain, factual English.",
+      "license": "GPL-2.0-or-later",
+      "keywords": ["writing", "prose", "style"]
+    }
+  ]
+}

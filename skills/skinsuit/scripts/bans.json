@@ -1,0 +1,132 @@
+{
+  "families": [
+    {
+      "name": "negative-parallelism",
+      "phrasing": "Say what the thing is. Drop the contrast frame.",
+      "patterns": [
+        "(?i)\\b(?:isn|aren|wasn|weren|don|doesn|didn|won|wouldn|hasn|haven|hadn|can|couldn|shouldn)'?t\\s+(?:just|only|merely|simply)\\b",
+        "(?i)\\b(?:is|are|was|were)\\s+not\\s+(?:just|only|merely|simply)\\b",
+        "(?i)\\bnot\\s+(?:just|only|merely|simply)\\s+\\S+[^.!?\\n]{0,80}?\\bbut\\b",
+        "(?i)\\bit'?s\\s+not\\s+[^.!?\\n]{1,60},\\s*it'?s\\b",
+        "(?i)\\bno\\s+\\w+,\\s*no\\s+\\w+",
+        "(?i),\\s+no\\s+\\w+ing(?=[.;!?]|$)"
+      ]
+    },
+    {
+      "name": "dramatic-reveal",
+      "phrasing": "Open with the fact, not a reveal.",
+      "patterns": [
+        "(?i)\\bhere'?s\\s+the\\s+(?:thing|kicker|catch|rub|twist|problem)\\b",
+        "(?i)\\bfound\\s+the\\s+(?:real|actual)\\b",
+        "(?i)\\bthe\\s+real\\s+(?:gap|problem|issue|question|answer|story|reason)\\s+(?:is|was)\\b",
+        "(?im)(?:^|(?<=[.!?] ))turns out\\b",
+        "(?i)\\blet'?s (?:dive|break (?:this|it) down|unpack)\\b",
+        "(?i)\\b(?:without further ado|here'?s what you need to know)\\b",
+        "(?m)(?:^|(?<=[.!?] ))(?:Honestly\\?|Look,|Real talk|Let'?s be honest)",
+        "(?i)\\bthe thing is\\b",
+        "(?i)\\bat its core\\b",
+        "(?i)\\bfundamentally\\b",
+        "(?i)\\bthe (?:heart|crux) of the (?:matter|issue|problem)\\b",
+        "(?i)\\bthe deeper (?:issue|problem|question)\\b",
+        "(?i)\\bthe (?:hard|tricky|interesting|new|key|important|real|subtle|surprising) part (?:is|was)\\b",
+        "(?i)\\bthe part (?:that matters|that counts|worth)\\b"
+      ]
+    },
+    {
+      "name": "one-line-closer",
+      "phrasing": "Cut the closer. End on the last fact.",
+      "patterns": [
+        "(?m)(?:^|(?<=[.!?] ))(?:Ultimately|Overall|In short|In the end|All in all|Bottom line),",
+        "(?i)\\b(?:that|this) (?:distinction|difference|detail|nuance) matters\\b",
+        "(?i)\\b(?:that|this) is the (?:real )?(?:win|lesson|takeaway)\\b",
+        "(?i)\\b(?:let that sink in|read that again)\\b",
+        "(?i)\\bthe (?:message|lesson|takeaway) (?:was|is) clear\\b"
+      ]
+    },
+    {
+      "name": "straw-argument",
+      "phrasing": "Cut the objection or option that nobody raised. State the claim.",
+      "patterns": [
+        "(?i)\\bto be clear\\b",
+        "(?i)\\bI'?m not (?:saying|arguing|suggesting)\\b",
+        "(?i)\\b(?:don'?t get me wrong|this is not to say)\\b",
+        "(?i)\\b(?:a|an|the) (?:tempting|obvious|naive|natural) (?:approach|option|fix|move|choice) (?:would be|is to)\\b",
+        "(?i)\\b(?:one|you) might (?:be tempted|think)\\b",
+        "(?i)\\bit would be (?:easy|tempting) to\\b"
+      ]
+    },
+    {
+      "name": "vague-connection",
+      "phrasing": "Name the relation with a verb: founded, calls, owns, causes.",
+      "patterns": [
+        "(?i)\\bassociated with\\b",
+        "(?i)\\bin (?:connection|association) with\\b"
+      ]
+    },
+    {
+      "name": "trailing-ing-analysis",
+      "phrasing": "Cut the trailing clause. It adds no fact.",
+      "patterns": [
+        "(?i),\\s+(?:highlighting|underscoring|reflecting|showcasing|emphasizing|demonstrating|contributing to|marking|signaling|cementing|ensuring|fostering|symbolizing|encompassing|cultivating)\\b"
+      ]
+    },
+    {
+      "name": "copula-substitute",
+      "phrasing": "Use is or has.",
+      "patterns": [
+        "(?i)\\b(?:serves|serve|served)\\s+as\\b",
+        "(?i)\\b(?:stands|stand|stood)\\s+as\\b",
+        "(?i)\\b(?:functions|function|functioned|operates|operate|operated)\\s+as\\b"
+      ]
+    },
+    {
+      "name": "x-means-y",
+      "phrasing": "Write an imperative, is, or the link itself: so, because, which causes.",
+      "patterns": [
+        "(?i)(?<!\\bby )\\bmeans\\b",
+        "(?i)\\bmeant\\b(?!\\s+to\\b)"
+      ]
+    },
+    {
+      "name": "bold-header-bullet",
+      "phrasing": "Use prose, a plain list, or a table.",
+      "patterns": [
+        "(?m)^\\s*[-*+]\\s+\\*\\*[^*\\n]{1,60}:\\*\\*"
+      ]
+    },
+    {
+      "name": "em-dash",
+      "phrasing": "Comma, colon, parentheses, or a period.",
+      "patterns": [
+        "—",
+        "(?<=[A-Za-z,)]) – (?=[A-Za-z(])",
+        " -- "
+      ]
+    },
+    {
+      "name": "banned-vocab",
+      "phrasing": "Name the concrete thing instead.",
+      "patterns": [
+        "(?i)\\b(?:robust|seamless(?:ly)?|comprehensive(?:ly)?|leverag(?:e|es|ed|ing)|streamlin(?:e|es|ed|ing)|delv(?:e|es|ed|ing)|tapestry|testament|vibrant|meticulous(?:ly)?|pivotal|crucial(?:ly)?|intricate|intricacies|underscor(?:e|es|ed|ing)|showcas(?:e|es|ed|ing)|foster(?:s|ed|ing)?|garner(?:s|ed|ing)?|nestled|groundbreaking|renowned|exemplif(?:y|ies|ied)|profound(?:ly)?|boasts|cutting-edge|additionally|enhanc(?:e|es|ed|ing|ement)|interplay|bolster(?:s|ed|ing)?|enduring|valuable|quietly)\\b",
+        "(?m)(?:^|(?<=[.!?] ))Actually,"
+      ]
+    },
+    {
+      "name": "cleft-emphasis",
+      "phrasing": "Subject first. Say who does what.",
+      "patterns": [
+        "(?i)\\b(?!here\\b|there\\b|that\\b|this\\b|it\\b|which\\b|what\\b)[a-z]+ (?:is|are|was|were) what\\b",
+        "(?i)(?:^|(?<=[.!?] ))what [a-z][^.!?\\n]{0,45}? (?:is|are) \\b",
+        "(?i)\\bit (?:is|was) (?:the|this|that) [a-z]+ that\\b"
+      ]
+    },
+    {
+      "name": "vague-quantifier",
+      "phrasing": "State the consequence, not how much it is worth.",
+      "patterns": [
+        "(?i)\\b(?:does|do|did|buys|buy|bought|gains|gain|adds|add|costs|cost|proves|prove) (?:little|less)\\b",
+        "(?i)\\bworth (?:little|less|more) than\\b"
+      ]
+    }
+  ]
+}
