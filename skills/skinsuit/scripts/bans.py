@@ -5,7 +5,8 @@ import json
 import pathlib
 import re
 
-BANS_FILE = pathlib.Path(__file__).resolve().with_name("bans.json")
+BANS_DIR = pathlib.Path(__file__).resolve().with_name("bans")
+FILES = (BANS_DIR / "en.json", BANS_DIR / "fr.json")
 
 FENCE = re.compile(r"(?ms)^[ \t]*(?:```|~~~).*?^[ \t]*(?:```|~~~)[ \t]*$")
 INLINE_CODE = re.compile(r"`[^`\n]*`")
@@ -21,6 +22,16 @@ def load(*paths):
         for family in json.loads(pathlib.Path(path).read_text(encoding="utf-8"))["families"]:
             families.append({**family, "compiled": [re.compile(p) for p in family["patterns"]]})
     return tuple(families)
+
+
+@functools.lru_cache(maxsize=None)
+def stopwords(*paths):
+    """The stopwords of each language, from the ban files that define one."""
+    languages = {}
+    for path in paths:
+        data = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+        languages[data["lang"]] = frozenset(data["stopwords"])
+    return languages
 
 
 def strip(text, keep_lines=False):

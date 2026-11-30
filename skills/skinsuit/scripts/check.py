@@ -149,7 +149,7 @@ def parser_hits(units, readability, nlp):
 
 
 def main(argv):
-    families = bans.load(bans.BANS_FILE)
+    families = bans.load(*bans.FILES)
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--skip", action="append", default=[], metavar="GLOB", help="repo paths to leave out")
     ap.add_argument("--skip-family", action="append", default=[], choices=[f["name"] for f in families], metavar="NAME")

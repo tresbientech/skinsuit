@@ -1,0 +1,141 @@
+{
+  "lang": "fr",
+  "stopwords": [
+    "le",
+    "la",
+    "les",
+    "un",
+    "une",
+    "des",
+    "du",
+    "de",
+    "en",
+    "au",
+    "aux",
+    "dans",
+    "et",
+    "est",
+    "sont",
+    "était",
+    "être",
+    "été",
+    "que",
+    "qui",
+    "dont",
+    "où",
+    "ce",
+    "ces",
+    "cette",
+    "pour",
+    "par",
+    "avec",
+    "ne",
+    "pas",
+    "se",
+    "mais",
+    "nous",
+    "vous",
+    "leur"
+  ],
+  "families": [
+    {
+      "name": "negative-parallelism-fr",
+      "lang": "fr",
+      "phrasing": "Dis ce que la chose est. Retire le cadre d'opposition.",
+      "patterns": [
+        "(?i)\\bne\\s+fait\\s+pas\\s+que\\b",
+        "(?i)\\bnon\\s+seulement\\b[^.!?\\n]{0,80}?\\bmais\\b",
+        "(?i)\\bpas\\s+seulement\\b[^.!?\\n]{0,80}?\\bmais\\b",
+        "(?i)\\bce\\s+n['’]est\\s+pas\\b[^.!?\\n]{1,60},\\s*c['’]est\\b",
+        "(?i)\\bil\\s+ne\\s+s['’]agit\\s+pas\\s+(?:de|d['’])\\b[^.!?\\n]{0,60},?\\s*mais\\b"
+      ],
+      "match": [
+        "Ce n'est pas un bug, c'est le comportement attendu.",
+        "Il ne fait pas que lire le fichier."
+      ],
+      "clean": [
+        "Ce n'est pas prêt."
+      ]
+    },
+    {
+      "name": "dramatic-reveal-fr",
+      "lang": "fr",
+      "phrasing": "Commence par le fait, pas par la revelation.",
+      "patterns": [
+        "(?i)\\bil\\s+s['’]avère\\s+que\\b",
+        "(?i)\\ble\\s+(?:vrai|véritable)\\s+(?:problème|souci|enjeu|point|sujet)\\b",
+        "(?i)\\bvoil[àa]\\s+le\\s+(?:truc|hic|point)\\b",
+        "(?i)\\ble\\s+fond\\s+du\\s+(?:problème|sujet)\\b"
+      ],
+      "match": [
+        "Il s'avère que le cache est vide."
+      ],
+      "clean": [
+        "Le problème vient du cache."
+      ]
+    },
+    {
+      "name": "trailing-participle-fr",
+      "lang": "fr",
+      "phrasing": "Coupe la proposition finale. Elle n'ajoute aucun fait.",
+      "patterns": [
+        "(?i),\\s+(?:soulignant|reflétant|démontrant|illustrant|témoignant|marquant|consacrant|mettant\\s+en\\s+(?:évidence|lumière|avant))\\b"
+      ],
+      "match": [
+        "Le cache a été ajouté, soulignant son importance."
+      ],
+      "clean": [
+        "En soulignant la ligne, on voit l'erreur."
+      ]
+    },
+    {
+      "name": "copula-substitute-fr",
+      "lang": "fr",
+      "phrasing": "Utilise est ou a.",
+      "patterns": [
+        "(?i)\\b(?:fait|font)\\s+office\\s+de\\b",
+        "(?i)\\bs['’](?:impose|imposent)\\s+comme\\b",
+        "(?i)\\bse\\s+(?:présente|présentent|veut|veulent)\\s+comme\\b"
+      ],
+      "match": [
+        "La classe fait office de base."
+      ],
+      "clean": [
+        "La classe est la base."
+      ]
+    },
+    {
+      "name": "x-means-y-fr",
+      "lang": "fr",
+      "phrasing": "Ecris un imperatif, est, ou le lien lui-meme : donc, parce que, ce qui entraine.",
+      "patterns": [
+        "(?i)\\bsignifi(?:e|ent)\\b",
+        "(?i)\\b(?:veut|veulent)\\s+dire\\b"
+      ],
+      "match": [
+        "Un échec signifie un rechargement."
+      ],
+      "clean": [
+        "Un échec cause un rechargement."
+      ]
+    },
+    {
+      "name": "banned-vocab-fr",
+      "lang": "fr",
+      "phrasing": "Nomme la chose concrete.",
+      "patterns": [
+        "(?i)\\b(?:incontournable|primordial(?:e|es|aux)?|robuste|rationalis(?:er|ation|é|ée)|fleuron|pilier|révolutionnaire|renommé(?:e|s|es)?|harmonieux|sur-mesure|cruciale?s?|de\\s+pointe)\\b",
+        "(?i)\\bau\\s+c(?:œ|oe)ur\\s+de\\b",
+        "(?i)\\bs['’]inscri(?:t|vent)\\s+dans\\b",
+        "(?i)\\btémoigne\\s+(?:de|d['’])",
+        "(?i)\\bmet(?:tent)?\\s+en\\s+(?:lumière|avant)\\b"
+      ],
+      "match": [
+        "Un cache robuste."
+      ],
+      "clean": [
+        "Un cache stable."
+      ]
+    }
+  ]
+}

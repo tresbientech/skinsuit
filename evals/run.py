@@ -90,7 +90,7 @@ def prompt(case):
 
 def grade(answer, case):
     """The problems of an answer: hits of the bans, missing facts, forbidden words."""
-    problems = [f"{h['family']}: {h['found']}" for h in bans.check(answer, bans.load(bans.BANS_FILE))]
+    problems = [f"{h['family']}: {h['found']}" for h in bans.check(answer, bans.load(*bans.FILES))]
     lower = answer.lower()
     for options in case["facts"]:
         if not any(o.lower() in lower for o in options):

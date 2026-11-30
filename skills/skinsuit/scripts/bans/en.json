@@ -1,7 +1,46 @@
 {
+  "lang": "en",
+  "stopwords": [
+    "the",
+    "and",
+    "of",
+    "to",
+    "in",
+    "is",
+    "it",
+    "that",
+    "for",
+    "with",
+    "you",
+    "are",
+    "was",
+    "were",
+    "be",
+    "been",
+    "have",
+    "has",
+    "had",
+    "this",
+    "these",
+    "those",
+    "from",
+    "by",
+    "if",
+    "when",
+    "where",
+    "which",
+    "who",
+    "what",
+    "not",
+    "but",
+    "can",
+    "could",
+    "should"
+  ],
   "families": [
     {
       "name": "negative-parallelism",
+      "lang": "en",
       "phrasing": "State the claim. Drop the contrast frame.",
       "patterns": [
         "(?i)\\b(?:isn|aren|wasn|weren|don|doesn|didn|won|wouldn|hasn|haven|hadn|can|couldn|shouldn)'?t\\s+(?:just|only|merely|simply)\\b",
@@ -9,11 +48,23 @@
         "(?i)\\bnot\\s+(?:just|only|merely|simply)\\s+\\S+[^.!?\\n]{0,80}?\\bbut\\b",
         "(?i)\\bit'?s\\s+not\\s+[^.!?\\n]{1,60},\\s*it'?s\\b",
         "(?i)\\bno\\s+\\w+,\\s*no\\s+\\w+",
-        "(?i),\\s+no\\s+\\w+ing(?=[.;!?]|$)"
+        "(?i),\\s+no\\s+\\w+ing(?=[.;!?]|$)",
+        "(?m)(?:^|(?<=[.!?] ))(?i:it|this|that)(?:['’]s|\\s+is|\\s+was)\\s+not\\s+[^.!?\\n]{1,60},\\s*(?i:it|this|that)(?:['’]s|\\s+is|\\s+was)\\b"
+      ],
+      "match": [
+        "It is not just a cache but a store.",
+        "It is not a bug, it is the expected order.",
+        "No retries, no backoff."
+      ],
+      "clean": [
+        "If it is not cached, it is fetched from disk.",
+        "If this is not the primary replica, it is safe to restart it.",
+        "It is not ready, so the build waits."
       ]
     },
     {
       "name": "dramatic-reveal",
+      "lang": "en",
       "phrasing": "Open with the fact, not a reveal.",
       "patterns": [
         "(?i)\\bhere'?s\\s+the\\s+(?:thing|kicker|catch|rub|twist|problem)\\b",
@@ -30,10 +81,19 @@
         "(?i)\\bthe deeper (?:issue|problem|question)\\b",
         "(?i)\\bthe (?:hard|tricky|interesting|new|key|important|real|subtle|surprising) part (?:is|was)\\b",
         "(?i)\\bthe part (?:that matters|that counts|worth)\\b"
+      ],
+      "match": [
+        "Here's the thing about caches.",
+        "The hard part is the cache."
+      ],
+      "clean": [
+        "The thing that failed is the cache.",
+        "Here is the log of the run."
       ]
     },
     {
       "name": "one-line-closer",
+      "lang": "en",
       "phrasing": "Cut the closer. End on the last fact.",
       "patterns": [
         "(?m)(?:^|(?<=[.!?] ))(?:Ultimately|Overall|In short|In the end|All in all|Bottom line),",
@@ -41,10 +101,19 @@
         "(?i)\\b(?:that|this) is the (?:real )?(?:win|lesson|takeaway)\\b",
         "(?i)\\b(?:let that sink in|read that again)\\b",
         "(?i)\\bthe (?:message|lesson|takeaway) (?:was|is) clear\\b"
+      ],
+      "match": [
+        "In short, it works.",
+        "That distinction matters."
+      ],
+      "clean": [
+        "The run was short, so it works.",
+        "In the short run, the cache wins."
       ]
     },
     {
       "name": "straw-argument",
+      "lang": "en",
       "phrasing": "Cut the objection or option that nobody raised. State the claim.",
       "patterns": [
         "(?i)\\bto be clear\\b",
@@ -53,79 +122,156 @@
         "(?i)\\b(?:a|an|the) (?:tempting|obvious|naive|natural) (?:approach|option|fix|move|choice) (?:would be|is to)\\b",
         "(?i)\\b(?:one|you) might (?:be tempted|think)\\b",
         "(?i)\\bit would be (?:easy|tempting) to\\b"
+      ],
+      "match": [
+        "To be clear, this is fine."
+      ],
+      "clean": [
+        "The output is clear.",
+        "Make the error message clear."
       ]
     },
     {
       "name": "vague-connection",
+      "lang": "en",
       "phrasing": "Name the relation with a verb: founded, calls, owns, causes.",
       "patterns": [
         "(?i)\\bassociated with\\b",
         "(?i)\\bin (?:connection|association) with\\b"
+      ],
+      "match": [
+        "He is associated with the project."
+      ],
+      "clean": [
+        "Account linked to Google.",
+        "The association has three members."
       ]
     },
     {
       "name": "trailing-ing-analysis",
+      "lang": "en",
       "phrasing": "Cut the trailing clause. It adds no fact.",
       "patterns": [
         "(?i),\\s+(?:highlighting|underscoring|reflecting|showcasing|emphasizing|demonstrating|contributing to|marking|signaling|cementing|ensuring|fostering|symbolizing|encompassing|cultivating)\\b"
+      ],
+      "match": [
+        "The cache was added, highlighting its importance."
+      ],
+      "clean": [
+        "Highlighting the line shows the error.",
+        "The parser runs before marking the file."
       ]
     },
     {
       "name": "copula-substitute",
+      "lang": "en",
       "phrasing": "Use is or has.",
       "patterns": [
         "(?i)\\b(?:serves|serve|served)\\s+as\\b",
         "(?i)\\b(?:stands|stand|stood)\\s+as\\b",
         "(?i)\\b(?:functions|function|functioned|operates|operate|operated)\\s+as\\b"
+      ],
+      "match": [
+        "The class serves as a base."
+      ],
+      "clean": [
+        "The cookie acts as the account.",
+        "The server serves the page."
       ]
     },
     {
       "name": "x-means-y",
+      "lang": "en",
       "phrasing": "Write an imperative, is, or the link itself: so, because, which causes.",
       "patterns": [
         "(?i)(?<!\\bby )\\bmeans\\b",
         "(?i)\\bmeant\\b(?!\\s+to\\b)"
+      ],
+      "match": [
+        "A miss means a reload."
+      ],
+      "clean": [
+        "Send it by means of a pipe.",
+        "The flag was meant to be removed."
       ]
     },
     {
       "name": "bold-header-bullet",
+      "lang": "any",
       "phrasing": "Use prose, a plain list, or a table.",
       "patterns": [
         "(?m)^\\s*[-*+]\\s+\\*\\*[^*\\n]{1,60}:\\*\\*"
+      ],
+      "match": [
+        "- **Speed:** fast"
+      ],
+      "clean": [
+        "- **Speed** is the first goal.",
+        "**Note:** the run is slow."
       ]
     },
     {
       "name": "em-dash",
+      "lang": "any",
       "phrasing": "Comma, colon, parentheses, or a period.",
       "patterns": [
         "—",
         "(?<=[A-Za-z,)]) – (?=[A-Za-z(])",
         " -- "
+      ],
+      "match": [
+        "Fast — and cheap.",
+        "Fast -- and cheap."
+      ],
+      "clean": [
+        "Ranges 7.4 – 8.5 stay.",
+        "Run it with --force."
       ]
     },
     {
       "name": "banned-vocab",
+      "lang": "en",
       "phrasing": "Name the concrete thing instead.",
       "patterns": [
         "(?i)\\b(?:robust|seamless(?:ly)?|comprehensive(?:ly)?|leverag(?:e|es|ed|ing)|streamlin(?:e|es|ed|ing)|delv(?:e|es|ed|ing)|tapestry|testament|vibrant|meticulous(?:ly)?|pivotal|crucial(?:ly)?|intricate|intricacies|underscor(?:e|es|ed|ing)|showcas(?:e|es|ed|ing)|foster(?:s|ed|ing)?|garner(?:s|ed|ing)?|nestled|groundbreaking|renowned|exemplif(?:y|ies|ied)|profound(?:ly)?|boasts|cutting-edge|additionally|enhanc(?:e|es|ed|ing|ement)|interplay|bolster(?:s|ed|ing)?|enduring|valuable|quietly)\\b",
         "(?m)(?:^|(?<=[.!?] ))Actually,"
+      ],
+      "match": [
+        "A robust cache."
+      ],
+      "clean": [
+        "A stable cache."
       ]
     },
     {
       "name": "cleft-emphasis",
+      "lang": "en",
       "phrasing": "Subject first. Say who does what.",
       "patterns": [
         "(?i)\\b(?!here\\b|there\\b|that\\b|this\\b|it\\b|which\\b|what\\b)[a-z]+ (?:is|are|was|were) what\\b",
         "(?i)(?:^|(?<=[.!?] ))what [a-z][^.!?\\n]{0,45}? (?:is|are) \\b",
         "(?i)\\bit (?:is|was) (?:the|this|that) [a-z]+ that\\b"
+      ],
+      "match": [
+        "Speed is what users want."
+      ],
+      "clean": [
+        "Tell me what users want."
       ]
     },
     {
       "name": "vague-quantifier",
+      "lang": "en",
       "phrasing": "State the consequence, not how much it is worth.",
       "patterns": [
         "(?i)\\b(?:does|do|did|buys|buy|bought|gains|gain|adds|add|costs|cost|proves|prove) (?:little|less)\\b",
         "(?i)\\bworth (?:little|less|more) than\\b"
+      ],
+      "match": [
+        "The cache does little."
+      ],
+      "clean": [
+        "The cache costs 3 ms."
       ]
     }
   ]

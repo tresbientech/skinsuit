@@ -70,6 +70,12 @@ These shapes mark text by a model.
 - `banned-vocab`: Name the concrete thing instead.
 - `cleft-emphasis`: Subject first. Say who does what.
 - `vague-quantifier`: State the consequence, not how much it is worth.
+- `negative-parallelism-fr`: Dis ce que la chose est. Retire le cadre d'opposition.
+- `dramatic-reveal-fr`: Commence par le fait, pas par la revelation.
+- `trailing-participle-fr`: Coupe la proposition finale. Elle n'ajoute aucun fait.
+- `copula-substitute-fr`: Utilise est ou a.
+- `x-means-y-fr`: Ecris un imperatif, est, ou le lien lui-meme : donc, parce que, ce qui entraine.
+- `banned-vocab-fr`: Nomme la chose concrete.
 
 When the user sends "stop skinsuit" or "normal mode", stop applying these
 rules and the reminders of skinsuit, until the user sends "skinsuit".

@@ -7,50 +7,47 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "skills" / "skinsuit" / "scripts"))
 import bans  # noqa: E402
 
-FAMILIES = bans.load(bans.BANS_FILE)
-
-HITS = {
-    "negative-parallelism": "It is not just a cache but a store.",
-    "dramatic-reveal": "Here's the thing about caches.",
-    "one-line-closer": "In short, it works.",
-    "straw-argument": "To be clear, this is fine.",
-    "vague-connection": "He is associated with the project.",
-    "trailing-ing-analysis": "The cache was added, highlighting its importance.",
-    "copula-substitute": "The class serves as a base.",
-    "x-means-y": "A miss means a reload.",
-    "bold-header-bullet": "- **Speed:** fast",
-    "em-dash": "Fast — and cheap.",
-    "banned-vocab": "A robust cache.",
-    "cleft-emphasis": "Speed is what users want.",
-    "vague-quantifier": "The cache does little.",
-}
+FAMILIES = bans.load(*bans.FILES)
 
 PASSES = [
     "The script reads the file and prints the result.",
-    "The cookie acts as the account.",
-    "Ranges 7.4 – 8.5 stay.",
-    "Account linked to Google.",
     "The `serves as` phrase is quoted as code.",
     "> The class serves as a base.",
 ]
 
 
 class BansTest(unittest.TestCase):
-    def test_every_family_has_a_sample(self):
-        self.assertEqual(set(HITS), {f["name"] for f in FAMILIES})
+    def test_every_family_has_fixtures_and_a_language(self):
+        languages = set(bans.stopwords(*bans.FILES)) | {"any"}
+        for family in FAMILIES:
+            with self.subTest(family["name"]):
+                self.assertTrue(family["match"])
+                self.assertTrue(family["clean"])
+                self.assertIn(family["lang"], languages)
 
-    def test_each_sample_hits_its_family(self):
-        for family, text in HITS.items():
-            with self.subTest(family):
-                self.assertIn(family, [h["family"] for h in bans.check(text, FAMILIES)])
+    def test_each_match_hits_its_family(self):
+        for family in FAMILIES:
+            for text in family["match"]:
+                with self.subTest(family["name"], text=text):
+                    self.assertTrue(bans.check(text, [family]))
 
-    def test_literal_uses_pass(self):
+    def test_each_clean_sentence_passes_its_family(self):
+        for family in FAMILIES:
+            for text in family["clean"]:
+                with self.subTest(family["name"], text=text):
+                    self.assertEqual(bans.check(text, [family]), [])
+
+    def test_unset_contrast_is_caught(self):
+        hits = bans.check("It is not a bug, it is the expected order.", FAMILIES)
+        self.assertIn("negative-parallelism", [h["family"] for h in hits])
+
+    def test_code_and_quotes_pass(self):
         for text in PASSES:
             with self.subTest(text):
                 self.assertEqual(bans.check(text, FAMILIES), [])
 
     def test_skip_drops_the_family(self):
-        self.assertEqual(bans.check(HITS["em-dash"], FAMILIES, skip={"em-dash"}), [])
+        self.assertEqual(bans.check("Fast — and cheap.", FAMILIES, skip={"em-dash"}), [])
 
     def test_keep_lines_keeps_the_line_count(self):
         text = "a\n```\nx\ny\n```\nb\n"
@@ -62,7 +59,7 @@ class BansTest(unittest.TestCase):
         self.assertIn("**Label:**", hit["found"])
 
     def test_load_concatenates_files_in_order(self):
-        twice = bans.load(bans.BANS_FILE, bans.BANS_FILE)
+        twice = bans.load(*bans.FILES, *bans.FILES)
         self.assertEqual(len(twice), 2 * len(FAMILIES))
 
 

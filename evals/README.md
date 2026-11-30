@@ -21,7 +21,7 @@ python3 evals/run.py behavioral [--model MODEL] [--out DIR]
 
 Each case of `cases.json` sends `SKILL.md`, the files in `references/` and the
 case input to `claude -p`. An answer passes when the bans of
-`scripts/bans.json` find nothing in it, when it has each fact of the case, and
+`scripts/bans/` find nothing in it, when it has each fact of the case, and
 when it has none of the forbidden words. `--out` saves the answers.
 
 This mode spends the tokens of the operator. It exits with an error when the

@@ -9,6 +9,7 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 HOOK = ROOT / "skills" / "skinsuit" / "scripts" / "hook.py"
+HIT = "The class serves as a base for the parser, and the tests of the module use it for the checks."
 DIGEST = (ROOT / "skills" / "skinsuit" / "digest.md").read_text(encoding="utf-8")
 
 
@@ -40,7 +41,7 @@ class HookTest(unittest.TestCase):
         return [json.loads(l) for l in (self.state / "hook.log").read_text().splitlines()]
 
     def test_hit_reaches_the_next_prompt_once(self):
-        self.assertEqual(self.reply("The class serves as a base.").stdout, "")
+        self.assertEqual(self.reply(HIT).stdout, "")
         out = self.prompt()
         self.assertEqual(out["hookSpecificOutput"]["hookEventName"], "UserPromptSubmit")
         self.assertIn('copula-substitute: "serves as"', out["hookSpecificOutput"]["additionalContext"])
@@ -53,35 +54,57 @@ class HookTest(unittest.TestCase):
 
     def test_off_switch(self):
         self.assertIsNone(self.prompt(text="Stop skinsuit\n"))
-        self.reply("The class serves as a base.")
+        self.reply(HIT)
         self.assertIsNone(self.prompt())
         self.assertIsNone(self.start())
         on = self.prompt(text="skinsuit")
         self.assertEqual(on["hookSpecificOutput"]["additionalContext"], DIGEST)
-        self.reply("The class serves as a base.")
+        self.reply(HIT)
         self.assertIn("copula-substitute", self.prompt()["hookSpecificOutput"]["additionalContext"])
 
     def test_off_switch_clears_pending_hits(self):
-        self.reply("The class serves as a base.")
+        self.reply(HIT)
         self.prompt(text="normal mode")
         self.prompt(text="skinsuit")
         self.assertIsNone(self.prompt())
 
     def test_off_switch_needs_the_exact_phrase(self):
         self.prompt(text="stop skinsuit.")
-        self.reply("The class serves as a base.")
+        self.reply(HIT)
         self.assertIsNotNone(self.prompt())
+
+    def test_french_reply_gets_french_families(self):
+        self.reply("Il s'avère que le fichier de configuration est dans le dossier, et que la commande ne le lit pas.")
+        context = self.prompt()["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("dramatic-reveal-fr", context)
+        self.assertEqual(self.log()[-2]["lang"], "fr")
+
+    def test_english_families_skip_a_french_reply(self):
+        self.reply("Le fichier est robust, et la commande le lit dans le dossier de la session qui est ouverte.")
+        self.assertIsNone(self.prompt())
+
+    def test_short_reply_runs_only_the_families_of_any_language(self):
+        self.reply("Pushed — CI is green.")
+        context = self.prompt()["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("em-dash", context)
+        self.assertIsNone(self.log()[-2]["lang"])
+        self.reply("The class serves as a base.")
+        self.assertIsNone(self.prompt())
+
+    def test_contrast_in_a_longer_reply(self):
+        self.reply("I read the log of the run. It is not a bug, it is the expected order of the steps that the tool runs.")
+        self.assertIn("negative-parallelism", self.prompt()["hookSpecificOutput"]["additionalContext"])
 
     def test_clean_reply_gives_no_reminder(self):
         self.reply("The script reads the file and prints the result.")
         self.assertIsNone(self.prompt())
 
     def test_sessions_are_separate(self):
-        self.reply("The class serves as a base.", session="a")
+        self.reply(HIT, session="a")
         self.assertIsNone(self.prompt(session="b"))
 
     def test_bad_session_id_writes_nothing_outside(self):
-        out = json.loads(self.reply("The class serves as a base.", session="../x").stdout)
+        out = json.loads(self.reply(HIT, session="../x").stdout)
         self.assertIn("bad session id", out["systemMessage"])
         self.assertFalse((pathlib.Path(self.tmp.name) / "x.json").exists())
         self.assertEqual(sorted(p.name for p in (self.state).iterdir()), ["hook.log"])
@@ -108,7 +131,7 @@ class HookTest(unittest.TestCase):
         self.assertFalse(old.exists())
 
     def test_doctor_and_replay(self):
-        self.reply("The class serves as a base.")
+        self.reply(HIT)
         replay = self.hook("replay", "claude", "prompt", payload={"session_id": "s1"})
         self.assertIn('"hits": 1', replay.stderr)
         doctor = self.hook("doctor", "claude").stdout

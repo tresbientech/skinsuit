@@ -22,6 +22,7 @@ import time
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import bans  # noqa: E402
+import lang  # noqa: E402
 
 PLUGIN_ROOT = HERE.parents[2]
 # The session id becomes a file name, so it must not carry a path.
@@ -92,7 +93,10 @@ def on_reply(host, payload, path, entry):
     if text is None:
         entry["reply"] = "missing"
         return None
-    hits = bans.check(text, bans.load(bans.BANS_FILE))
+    language = lang.detect(text, bans.stopwords(*bans.FILES))
+    families = [f for f in bans.load(*bans.FILES) if f["lang"] in (language, "any")]
+    hits = bans.check(text, families)
+    entry["lang"] = language
     entry["hits"] = len(hits)
     state["pending"] = hits
     write_state(path, state)
