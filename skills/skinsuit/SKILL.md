@@ -1,6 +1,6 @@
 ---
 name: skinsuit
-description: Use when writing or revising prose that people read, such as Drupal issue summaries, comments, merge request descriptions, change records, commit messages, documentation and code comments. Gives the rules for plain, factual English without AI writing tells, and a checker to run on a draft.
+description: Use when writing or revising prose that people read, such as issue summaries, comments, merge request descriptions, change records, commit messages, documentation and code comments. Gives the rules for plain, factual English without AI writing tells, and a checker to run on a draft.
 ---
 
 # Write plain, factual prose
@@ -19,8 +19,8 @@ Use it for any text that a person reads:
 
 Skip it for code, configuration and data files.
 
-For text on drupal.org, read `references/drupal-surfaces.md` first. It covers
-the disclosure line and the rules of `core/AGENTS.md`.
+For text on an issue tracker or a code forge, read `references/surfaces.md`
+first. It covers disclosure, comments, merge requests and commit messages.
 
 ## The caps
 

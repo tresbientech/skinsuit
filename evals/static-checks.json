@@ -9,7 +9,7 @@
     },
     {
       "id": "S02",
-      "description": "Agent Skills frontmatter is valid",
+      "description": "Frontmatter has only name and description, in strict YAML",
       "check": "agent_skill_frontmatter"
     },
     {
@@ -32,9 +32,9 @@
     },
     {
       "id": "S06",
-      "description": "Points to the Drupal guidance",
+      "description": "Points to the guidance for forges",
       "check": "contains",
-      "text": "references/drupal-surfaces.md"
+      "text": "references/surfaces.md"
     },
     {
       "id": "S07",

@@ -54,11 +54,16 @@ every em dash.
 
 ```sh
 python3 -m unittest discover -s tests
-python3 path/to/ai_best_practices/evals/run-evals.py --static --root .
+python3 evals/run.py static
 ```
 
-The evals use an external runner. `.github/workflows/test.yml` shows where
-CI clones it from.
+The static evals check the shape of `SKILL.md`. The behavioral evals ask the
+claude CLI to write five texts with the skill loaded, then grade the answers.
+They spend tokens, so run them by hand, and CI never runs them:
+
+```sh
+python3 evals/run.py behavioral --out /tmp/skinsuit-answers
+```
 
 ## Credits
 

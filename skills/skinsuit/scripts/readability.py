@@ -34,7 +34,7 @@ ROLE_NOUNS = {"admin", "operator"}
 
 # Sentence-length bins from the paper's Appendix B.3; sentences over 30 words fall outside them.
 BINS = {"1-5": (1, 5), "6-10": (6, 10), "11-15": (11, 15), "16-20": (16, 20), "21-30": (21, 30)}
-# Share of dependency arcs per bin in 1.8M words of StackExchange posts (Software Engineering, Drupal).
+# Share of dependency arcs per bin in 1.8M words of posts from two StackExchange sites.
 WEIGHTS = {"1-5": 0.0147, "6-10": 0.1011, "11-15": 0.2013, "16-20": 0.2515, "21-30": 0.4313}
 # 95th percentile of the standardized mean arc of those posts, by the post's count of binned sentences.
 LIMITS = [(4, 2.935), (9, 2.712), (14, 2.604), (10**6, 2.530)]
