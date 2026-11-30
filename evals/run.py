@@ -1,6 +1,8 @@
 """Evals for the skinsuit skill.
 
 static: checks the shape of SKILL.md against static-checks.json. CI runs it.
+corpus: prints the rate of hits of each family on text written by people, and
+exits 1 when a family with "block" set is over the limit. CI runs it.
 behavioral: asks the claude CLI to answer each case of cases.json with the
 skill loaded, then grades the answers. It spends the tokens of the operator.
 """
@@ -25,6 +27,9 @@ NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 # A plain YAML value that starts with one of these, or that has ": " or " #",
 # fails to parse in the installer of the skills CLI. Such a value needs quotes.
 YAML_INDICATORS = tuple("-?:,[]{}#&*!|>%@`")
+CORPUS = EVALS / "corpus"
+WORD = re.compile(r"[^\W\d_]+")
+BLOCK_LIMIT = 1.0  # hits per 10,000 words
 
 
 def frontmatter_problems(text, folder):
@@ -81,6 +86,21 @@ def static(spec):
     return results
 
 
+def corpus(families):
+    """Per family: hits, words and hits per 10,000 words, over the corpus files
+    of its language. The prefix of a file name is its language."""
+    texts = {}
+    for path in sorted(CORPUS.glob("*.txt")):
+        texts.setdefault(path.name.split("-")[0], []).append(bans.strip(path.read_text(encoding="utf-8")))
+    rows = []
+    for family in families:
+        prose = [t for lang, of_lang in texts.items() if family["lang"] in (lang, "any") for t in of_lang]
+        words = sum(len(WORD.findall(t)) for t in prose)
+        hits = sum(len({m.start() for p in family["compiled"] for m in p.finditer(t)}) for t in prose)
+        rows.append((family, hits, words, hits * 10_000 / words if words else None))
+    return rows
+
+
 def prompt(case):
     parts = [(SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")]
     parts += [p.read_text(encoding="utf-8") for p in sorted((SKILL_DIR / "references").glob("*.md"))]
@@ -123,6 +143,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="mode", required=True)
     sub.add_parser("static")
+    c = sub.add_parser("corpus")
+    c.add_argument("bans_files", nargs="*", type=pathlib.Path, help="ban files; the shipped ones when left out")
     b = sub.add_parser("behavioral")
     b.add_argument("--model", help="model for the claude CLI; its default when left out")
     b.add_argument("--out", type=pathlib.Path, help="folder for the answers")
@@ -135,6 +157,18 @@ def main():
         failed = sum(1 for r in results if r[2])
         print(f"{len(results) - failed}/{len(results)} checks pass")
         return 1 if failed else 0
+
+    if args.mode == "corpus":
+        over = 0
+        for family, hits, words, rate in corpus(bans.load(*(args.bans_files or bans.FILES))):
+            # "block" is optional in a ban file; a family without it only reminds.
+            blocks = family.get("block", False)
+            bad = blocks and (rate is None or rate > BLOCK_LIMIT)
+            over += bad
+            shown = "-" if rate is None else f"{rate:.2f}"
+            print(f"{family['name']:26} {family['lang']:3} {hits:4} hits {words:6} words {shown:>6} per 10,000"
+                  + ("  block" if blocks else "") + ("  OVER THE LIMIT" if bad else ""))
+        return 1 if over else 0
 
     # CI must never spend the tokens of the operator.
     if os.environ.get("CI"):
