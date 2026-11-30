@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # The runner has no spaCy, so the parser tests skip.
       - name: Run the unit tests
@@ -31,3 +31,27 @@ jobs:
 
       - name: Run the static evals
         run: python3 "$RUNNER_TEMP/aibp/evals/run-evals.py" --static --root .
+
+  parser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # The CPU build of PyTorch is about 2 GB smaller than the default CUDA build.
+      - name: Install the parser
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          . "$RUNNER_TEMP/venv/bin/activate"
+          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet -r skills/skinsuit/scripts/requirements-parser.txt
+          python -m spacy download en_core_web_trf
+          python -m nltk.downloader wordnet
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      # A test that skips here means that the parser did not load.
+      - name: Run the unit tests with the parser
+        run: |
+          set -o pipefail
+          python -m unittest discover -s tests -v 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          ! grep -q skipped "$RUNNER_TEMP/tests.log"
