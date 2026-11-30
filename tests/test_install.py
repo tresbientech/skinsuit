@@ -18,7 +18,7 @@ class InstallTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.home = pathlib.Path(tmp.name)
-        self.env = {**os.environ, "HOME": str(self.home), "USERPROFILE": str(self.home), "CODEX_HOME": str(self.home / "codex"),
+        self.env = {**os.environ, "HOME": str(self.home), "USERPROFILE": str(self.home),
                     "XDG_STATE_HOME": str(self.home / "state"), "COPILOT_HOME": str(self.home / "copilot"),
                     "XDG_CONFIG_HOME": str(self.home / "config")}
         self.project = self.home / "project"

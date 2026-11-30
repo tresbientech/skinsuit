@@ -1,6 +1,6 @@
 """The language of a text, from its stopwords.
 
-lang.py < reply.txt    print en, fr, or None when no language leads
+lang.py < reply.txt    print the code of the language, or None when no language leads
 """
 
 import collections

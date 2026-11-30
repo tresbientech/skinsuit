@@ -94,8 +94,9 @@ and add its AGENTS.md to the instructions that you read in every session.
 `AGENTS.md` at the root of the repo is a copy of the Digest. The Skills CLI
 also installs the skill: `npx skills add tresbientech/skinsuit --global --agent '*'`.
 
-The Digest is a copy for Cursor and Copilot CLI, so run their install again
-after an update of skinsuit.
+The Digest is a copy for Cursor and Copilot CLI, and so is `AGENTS.md` for
+the other agents. After an update of skinsuit, run the install again, or ask
+your agent again.
 
 ## Turn it off
 
