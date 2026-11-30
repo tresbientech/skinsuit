@@ -196,9 +196,18 @@ The catalog of tells draws on
 [Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing)
 by WikiProject AI Cleanup, and on
 [blader/humanizer](https://github.com/blader/humanizer) v4.0.0, under the MIT
-license. The parser checks follow Clark, Martin and Mahowald (arXiv
-2610.29162). The corpus has Python PEPs and articles of the French Wikipedia
-(`evals/corpus/SOURCES.md`).
+license. The parser checks follow Clark, Martin and Mahowald,
+[Why is AI-generated language so hard to understand?](https://arxiv.org/html/2610.29162v1)
+(arXiv 2610.29162). The corpus has Python PEPs and articles of the French
+Wikipedia (`evals/corpus/SOURCES.md`).
+
+## See also
+
+- [JuliusBrussee/caveman](https://github.com/JuliusBrussee/caveman), a skill
+  for terse answers with fewer output tokens.
+- El Attar, Dönmez, Maurer and Falenska,
+  [A Systematic Analysis of Linguistic Features in AI-Generated English Text Detection Across Domains and Models](https://arxiv.org/abs/2606.04177)
+  (arXiv 2606.04177).
 
 ## License
 
