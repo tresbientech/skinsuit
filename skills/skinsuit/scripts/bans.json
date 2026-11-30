@@ -2,7 +2,7 @@
   "families": [
     {
       "name": "negative-parallelism",
-      "phrasing": "Say what the thing is. Drop the contrast frame.",
+      "phrasing": "State the claim. Drop the contrast frame.",
       "patterns": [
         "(?i)\\b(?:isn|aren|wasn|weren|don|doesn|didn|won|wouldn|hasn|haven|hadn|can|couldn|shouldn)'?t\\s+(?:just|only|merely|simply)\\b",
         "(?i)\\b(?:is|are|was|were)\\s+not\\s+(?:just|only|merely|simply)\\b",

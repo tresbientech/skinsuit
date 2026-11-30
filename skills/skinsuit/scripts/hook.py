@@ -4,7 +4,8 @@ hook.py HOST EVENT           read the JSON of the host on stdin, print its JSON
 hook.py replay HOST EVENT    the same, and print the log entry to stderr
 hook.py doctor HOST          print what the hooks of HOST did
 
-Events: `reply` checks the reply and stores its hits; `prompt` prints them.
+Events: `session-start` prints the Digest; `reply` checks the reply and
+stores its hits; `prompt` reads the off switch, then prints the hits.
 A hook never breaks the session: an error goes to the log and to a
 systemMessage, and the hook exits 0.
 """
@@ -26,11 +27,15 @@ PLUGIN_ROOT = HERE.parents[2]
 # The session id becomes a file name, so it must not carry a path.
 SESSION_ID = re.compile(r"[A-Za-z0-9-]+")
 MAX_AGE = 7 * 24 * 3600
+DIGEST = HERE.parent / "digest.md"
+OFF_PHRASES = ("stop skinsuit", "normal mode")
+ON_PHRASE = "skinsuit"
 
 HOSTS = {
     "claude": {
         "reply": "last_assistant_message",
-        "events": {"reply": "Stop", "prompt": "UserPromptSubmit"},
+        "prompt": "prompt",
+        "events": {"session-start": "SessionStart", "reply": "Stop", "prompt": "UserPromptSubmit"},
         "wiring": PLUGIN_ROOT / "hooks" / "hooks.json",
     },
 }
@@ -68,14 +73,27 @@ def clean(host):
             path.unlink()
 
 
+def context(host, event, text):
+    return {"hookSpecificOutput": {"hookEventName": HOSTS[host]["events"][event], "additionalContext": text}}
+
+
+def on_session_start(host, payload, path, entry):
+    if read_state(path)["off"]:
+        return None
+    return context(host, "session-start", DIGEST.read_text(encoding="utf-8"))
+
+
 def on_reply(host, payload, path, entry):
+    state = read_state(path)
+    if state["off"]:
+        entry["off"] = True
+        return None
     text = payload.get(HOSTS[host]["reply"])
     if text is None:
         entry["reply"] = "missing"
         return None
     hits = bans.check(text, bans.load(bans.BANS_FILE))
     entry["hits"] = len(hits)
-    state = read_state(path)
     state["pending"] = hits
     write_state(path, state)
     return None
@@ -83,6 +101,15 @@ def on_reply(host, payload, path, entry):
 
 def on_prompt(host, payload, path, entry):
     state = read_state(path)
+    command = payload.get(HOSTS[host]["prompt"], "").strip().casefold()
+    if command in OFF_PHRASES or command == ON_PHRASE:
+        state["off"] = command != ON_PHRASE
+        state["pending"] = []
+        write_state(path, state)
+        entry["off"] = state["off"]
+        return None if state["off"] else context(host, "prompt", DIGEST.read_text(encoding="utf-8"))
+    if state["off"]:
+        return None
     hits = state["pending"]
     entry["hits"] = len(hits)
     if not hits:
@@ -91,10 +118,10 @@ def on_prompt(host, payload, path, entry):
     write_state(path, state)
     lines = [f'  {h["family"]}: "{h["found"]}" -> {h["phrasing"]}' for h in hits]
     text = "skinsuit: your last reply broke these rules. Fix them in this reply:\n" + "\n".join(lines)
-    return {"hookSpecificOutput": {"hookEventName": HOSTS[host]["events"]["prompt"], "additionalContext": text}}
+    return context(host, "prompt", text)
 
 
-EVENTS = {"reply": on_reply, "prompt": on_prompt}
+EVENTS = {"session-start": on_session_start, "reply": on_reply, "prompt": on_prompt}
 
 
 def run(host, event, raw):

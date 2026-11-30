@@ -9,6 +9,7 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 HOOK = ROOT / "skills" / "skinsuit" / "scripts" / "hook.py"
+DIGEST = (ROOT / "skills" / "skinsuit" / "digest.md").read_text(encoding="utf-8")
 
 
 class HookTest(unittest.TestCase):
@@ -27,8 +28,12 @@ class HookTest(unittest.TestCase):
     def reply(self, text, session="s1"):
         return self.hook("claude", "reply", payload={"session_id": session, "last_assistant_message": text})
 
-    def prompt(self, session="s1"):
-        out = self.hook("claude", "prompt", payload={"session_id": session, "prompt": "next"}).stdout
+    def prompt(self, session="s1", text="next"):
+        out = self.hook("claude", "prompt", payload={"session_id": session, "prompt": text}).stdout
+        return json.loads(out) if out else None
+
+    def start(self, session="s1"):
+        out = self.hook("claude", "session-start", payload={"session_id": session, "source": "startup"}).stdout
         return json.loads(out) if out else None
 
     def log(self):
@@ -40,6 +45,32 @@ class HookTest(unittest.TestCase):
         self.assertEqual(out["hookSpecificOutput"]["hookEventName"], "UserPromptSubmit")
         self.assertIn('copula-substitute: "serves as"', out["hookSpecificOutput"]["additionalContext"])
         self.assertIsNone(self.prompt())
+
+    def test_session_start_prints_the_digest(self):
+        out = self.start()["hookSpecificOutput"]
+        self.assertEqual(out["hookEventName"], "SessionStart")
+        self.assertEqual(out["additionalContext"], DIGEST)
+
+    def test_off_switch(self):
+        self.assertIsNone(self.prompt(text="Stop skinsuit\n"))
+        self.reply("The class serves as a base.")
+        self.assertIsNone(self.prompt())
+        self.assertIsNone(self.start())
+        on = self.prompt(text="skinsuit")
+        self.assertEqual(on["hookSpecificOutput"]["additionalContext"], DIGEST)
+        self.reply("The class serves as a base.")
+        self.assertIn("copula-substitute", self.prompt()["hookSpecificOutput"]["additionalContext"])
+
+    def test_off_switch_clears_pending_hits(self):
+        self.reply("The class serves as a base.")
+        self.prompt(text="normal mode")
+        self.prompt(text="skinsuit")
+        self.assertIsNone(self.prompt())
+
+    def test_off_switch_needs_the_exact_phrase(self):
+        self.prompt(text="stop skinsuit.")
+        self.reply("The class serves as a base.")
+        self.assertIsNotNone(self.prompt())
 
     def test_clean_reply_gives_no_reminder(self):
         self.reply("The script reads the file and prints the result.")
@@ -94,8 +125,8 @@ class HookTest(unittest.TestCase):
 class WiringTest(unittest.TestCase):
     def test_plugin_hooks_run_the_hook(self):
         hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text())["hooks"]
-        self.assertEqual(sorted(hooks), ["Stop", "UserPromptSubmit"])
-        for event, arg in (("Stop", "reply"), ("UserPromptSubmit", "prompt")):
+        self.assertEqual(sorted(hooks), ["SessionStart", "Stop", "UserPromptSubmit"])
+        for event, arg in (("SessionStart", "session-start"), ("Stop", "reply"), ("UserPromptSubmit", "prompt")):
             command = hooks[event][0]["hooks"][0]["command"]
             self.assertIn(f"skills/skinsuit/scripts/hook.py\" claude {arg}", command)
 
