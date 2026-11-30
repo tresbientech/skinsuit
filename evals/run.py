@@ -119,18 +119,23 @@ def grade(answer, case):
     return problems
 
 
-def behavioral(cases, model, out):
+def ask(text, model):
+    """The answer of the claude CLI to text. It spends the tokens of the operator."""
     # Without user settings, the operator's hooks, plugins and CLAUDE.md stay
     # out of the answer. The empty folder keeps a project's settings out too.
     cmd = ["claude", "-p", "--setting-sources", "project", "--tools", "", "--no-session-persistence"]
     cmd += ["--model", model] if model else []
+    with tempfile.TemporaryDirectory() as empty:
+        return subprocess.run(cmd, input=text, capture_output=True, text=True, timeout=600, check=True, cwd=empty).stdout
+
+
+def behavioral(cases, model, out):
     failed = 0
     for case in cases:
-        with tempfile.TemporaryDirectory() as empty:
-            run = subprocess.run(cmd, input=prompt(case), capture_output=True, text=True, timeout=600, check=True, cwd=empty)
+        answer = ask(prompt(case), model)
         if out:
-            (out / f"{case['id']}.md").write_text(run.stdout, encoding="utf-8")
-        problems = grade(run.stdout, case)
+            (out / f"{case['id']}.md").write_text(answer, encoding="utf-8")
+        problems = grade(answer, case)
         failed += bool(problems)
         print(f"{'FAIL' if problems else 'PASS'} {case['id']}: {case['criteria']}")
         for p in problems:
