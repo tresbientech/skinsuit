@@ -21,6 +21,8 @@ These shapes mark text by a model.
 - a cleft: `X is what Y does`, `it is X that Y`. Write `Y does X`.
 - a quantifier in place of a fact: `does little`, `worth less than it looks`
 - a trailing clause that adds nothing: `, highlighting its importance`
+- a claim of importance or an unnamed source: `valuable insights`, `experts say`
+- advice on how to read a source: `does not by itself establish`
 - a long verb in place of `is` or `has`: `serves as`, `functions as`
 - any `means`. Write an imperative, `is`, or the link itself: `so`,
   `because`, `which causes`.
@@ -53,7 +55,7 @@ These shapes mark text by a model.
 - Write whole sentences, with their articles and the optional `that`. Only a
   one-line note before a tool call may be a fragment.
 - Copy code, commands, paths and error messages verbatim.
-- Leave out greetings, thanks and offers of more help.
+- Leave out greetings, thanks, praise of the user and offers of more help.
 - State a warning or an irreversible step in full, before the action.
 
 ## Fixes per family
@@ -63,6 +65,10 @@ These shapes mark text by a model.
 - `one-line-closer`: Cut the closer. End on the last fact.
 - `straw-argument`: Cut the objection or option that nobody raised. State the claim.
 - `vague-connection`: Name the relation with a verb: founded, calls, owns, causes.
+- `inflated-significance`: Keep the fact. Name what changed, or drop the claim.
+- `vague-attribution`: Name the source, or drop the claim.
+- `corrective-hedge`: State what the sources show. Drop the advice on how to read them.
+- `chat-leftover`: Cut the remark to the user. Keep the content.
 - `trailing-ing-analysis`: Cut the trailing clause. It adds no fact.
 - `copula-substitute`: Use is or has.
 - `x-means-y`: Write an imperative, is, or the link itself: so, because, which causes.
