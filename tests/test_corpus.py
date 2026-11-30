@@ -35,9 +35,21 @@ class CorpusTest(unittest.TestCase):
         over = [line for line in result.stdout.splitlines() if "OVER THE LIMIT" in line]
         self.assertEqual([line.split()[0] for line in over], ["em-dash"])
 
+    def test_blocking_family_without_a_corpus_fails(self):
+        data = {"lang": "xx", "stopwords": ["xa"], "families": [
+            {"name": "tell-xx", "lang": "xx", "phrasing": "Fix it.", "patterns": ["zzq"], "block": True},
+            {"name": "hint-xx", "lang": "xx", "phrasing": "Fix it.", "patterns": ["qqz"]}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "xx.json"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            result = corpus(path)
+        self.assertEqual(result.returncode, 1)
+        over = [line.split()[0] for line in result.stdout.splitlines() if "OVER THE LIMIT" in line]
+        self.assertEqual(over, ["tell-xx"])
+
     def test_every_file_has_its_source(self):
         sources = (CORPUS / "SOURCES.md").read_text(encoding="utf-8")
-        listed = set(re.findall(r"`((?:en|fr)-[\w-]+\.txt)`", sources))
+        listed = set(re.findall(r"`([a-z]+-[\w-]+\.txt)`", sources))
         self.assertEqual(listed, {p.name for p in CORPUS.glob("*.txt")})
 
 

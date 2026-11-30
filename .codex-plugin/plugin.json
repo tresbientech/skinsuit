@@ -1,7 +1,7 @@
 {
   "name": "skinsuit",
   "version": "1.0.0",
-  "description": "Rules, a digest, a reply gate and a checker for plain text, in English and French.",
+  "description": "Rules, a digest, a reply gate and a checker for plain text.",
   "author": {
     "name": "tresbientech",
     "url": "https://github.com/tresbientech"

@@ -51,6 +51,11 @@ _Avoid_: humanize, scrub, polish
 A set of patterns in one language for one AI tell.
 _Avoid_: rule, regex, pattern
 
+**Ban file**:
+The **Ban families** and the stopwords of one language. A language is
+supported when a **Ban file** has it as its language.
+_Avoid_: language pack, bans.json
+
 **False hit**:
 A match of a **Ban family** in text that does not have its tell.
 _Avoid_: false positive, noise
@@ -81,6 +86,8 @@ _Avoid_: summary, activation rule
   **Chat reply**. Blocking the reply is a setting that is off by default.
 - A **Rewrite** applies to **Written content** that already exists.
 - The **Gate** uses the **Ban families** of the language of the reply.
+- A **Ban family** blocks only when the corpus of its language measures its
+  **False hits**. Without a corpus, it reminds.
 - A **Reading test** compares two texts from one prompt: one written with
   skinsuit and one without it.
 - The **Digest** covers the **Chat reply**. The full skill covers

@@ -2,7 +2,8 @@
 
 An agent skill for text that people read with little effort: the replies of a
 chat session, and the text that an agent writes for others, such as docs,
-commits, issues, emails and blog posts. It ships English and French.
+commits, issues, emails and blog posts. It ships English and French, and you
+can add a language.
 
 skinsuit has four parts:
 
@@ -139,7 +140,7 @@ skinsuit reads `~/.config/skinsuit/config.json`, then the first
 ```
 
 - `bans`: more ban files. A ban file with `lang` and `stopwords` adds a
-  language.
+  language: see "Add a language".
 - `families`: the action of a family: `remind`, `block` or `off`.
 - `digest`: a Markdown file to add before the Digest, in Claude Code, Codex CLI,
   and the installs for Cursor and Copilot CLI. Gemini CLI reads the Digest from
@@ -150,6 +151,34 @@ An error in a settings file shows as a message in the session. A
 `.skinsuit.json` in a project can add text to the context of the model, like
 the `CLAUDE.md` of the project. Its paths must stay in its folder, so read the
 file before you open a project that you do not trust.
+
+## Add a language
+
+A language is one ban file: its stopwords, and the ban families of its tells.
+To write one:
+
+1. Copy `skills/skinsuit/scripts/bans/fr.json` to a file named after the code
+   of the language, such as `es.json`.
+2. Set `lang` to that code. Replace `stopwords` with about 50 common function
+   words of the language, which `lang.py` counts to detect it.
+3. Write the families. Each one has `lang` set to the code, a `phrasing` in
+   the language, and its regular expressions in `patterns`.
+
+For your own use, list the file under `bans` in your settings. To add it to
+skinsuit, put it in `skills/skinsuit/scripts/bans/`, which every part of
+skinsuit reads. Then run the checks:
+
+```sh
+python3 scripts/compile_digest.py
+python3 evals/run.py corpus
+python3 -m unittest discover -s tests
+```
+
+A family blocks only when a corpus measures its false hits. Without a corpus,
+set no `block` key, and the family only reminds. To add a corpus, put texts
+written by people under `evals/corpus/es-*.txt`, and list each one with its
+license in `evals/corpus/SOURCES.md`. The parser checks for readable sentences
+run on English only.
 
 ## Check a draft
 

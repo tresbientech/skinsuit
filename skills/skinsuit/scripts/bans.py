@@ -6,7 +6,8 @@ import pathlib
 import re
 
 BANS_DIR = pathlib.Path(__file__).resolve().with_name("bans")
-FILES = (BANS_DIR / "en.json", BANS_DIR / "fr.json")
+# One ban file per language; a new file there adds its language.
+FILES = tuple(sorted(BANS_DIR.glob("*.json")))
 
 FENCE = re.compile(r"(?ms)^[ \t]*(?:```|~~~).*?^[ \t]*(?:```|~~~)[ \t]*$")
 INLINE_CODE = re.compile(r"`[^`\n]*`")
