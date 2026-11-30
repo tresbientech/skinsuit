@@ -33,9 +33,9 @@ The rules that apply on every **Surface**: no AI tells, and readable sentences.
 _Avoid_: core rules, common rules
 
 **Technical rules**:
-The rules that only **Technical writing** adds: facts only, the caps and the
+The rules that only **Technical writing** adds: facts only and the
 structure.
-_Avoid_: strict mode, caps
+_Avoid_: strict mode
 
 **Gate**:
 The check that lists, after each **Chat reply**, the breaks of the **Base
@@ -80,6 +80,8 @@ _Avoid_: summary, activation rule
 
 - skinsuit has two **Surfaces**: the **Chat reply** and **Written content**.
 - **Written content** is either **Technical writing** or **Voiced writing**.
+- The caps of 25 words per sentence and 180 words per block apply to all
+  **Written content**, and never to a **Chat reply**.
 - The **Base rules** apply to every **Surface**. The **Technical rules** apply
   to **Technical writing** only.
 - The **Gate** checks each **Chat reply** and lists its hits for the next

@@ -14,8 +14,8 @@ Before you write or revise a passage, find its row.
 | Passage | Rules |
 |---|---|
 | A reply in the chat | Base rules, Chat replies |
-| Technical writing | Base rules, Technical rules |
-| Voiced writing | Base rules |
+| Technical writing | Base rules, the caps, Technical rules |
+| Voiced writing | Base rules, the caps |
 | Code, configuration and data | their own formats |
 
 ## Written content
@@ -33,6 +33,15 @@ A text can mix both. A release announcement is Voiced writing, and its
 migration steps are Technical writing. A draft that you show in the chat
 follows the rules of the draft. Apply the rules in the language of the text.
 Read `references/tells.md` for examples of the banned shapes.
+
+### The caps
+
+- A block has 180 words at most. A block is the text under one heading, one
+  list, or one comment.
+- A sentence has 25 words at most. Split a chain of clauses.
+- A list of three actions is three sentences or three bullets.
+- Use short, common words and the active voice. Keep the technical terms that
+  the reader needs.
 
 <!-- digest -->
 ## Base rules
@@ -89,15 +98,6 @@ These shapes mark text by a model.
 
 <!-- /digest -->
 ## Technical rules
-
-### The caps
-
-- A block has 180 words at most. A block is the text under one heading, one
-  list, or one comment.
-- A sentence has 25 words at most. Split a chain of clauses.
-- A list of three actions is three sentences or three bullets.
-- Use short, common words and the active voice. Keep the technical terms that
-  the reader needs.
 
 ### Facts, hypotheses and recommendations
 
