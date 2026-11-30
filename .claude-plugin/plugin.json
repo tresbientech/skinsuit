@@ -9,6 +9,10 @@
   "homepage": "https://github.com/tresbientech/skinsuit",
   "repository": "https://github.com/tresbientech/skinsuit",
   "license": "MIT",
+  "icon": "./.claude-plugin/icon.png",
+  "network": {
+    "hosts": []
+  },
   "keywords": [
     "writing",
     "prose",
