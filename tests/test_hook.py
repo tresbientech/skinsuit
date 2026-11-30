@@ -147,7 +147,7 @@ class HookTest(unittest.TestCase):
 
 class WiringTest(unittest.TestCase):
     def test_plugin_hooks_run_the_hook(self):
-        hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text())["hooks"]
+        hooks = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["hooks"]
         self.assertEqual(sorted(hooks), ["SessionStart", "Stop", "UserPromptSubmit"])
         for event, arg in (("SessionStart", "session-start"), ("Stop", "reply"), ("UserPromptSubmit", "prompt")):
             command = hooks[event][0]["hooks"][0]["command"]

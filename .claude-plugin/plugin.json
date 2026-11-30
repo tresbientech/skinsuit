@@ -8,5 +8,44 @@
   "homepage": "https://github.com/tresbientech/skinsuit",
   "repository": "https://github.com/tresbientech/skinsuit",
   "license": "MIT",
-  "keywords": ["writing", "prose", "style"]
+  "keywords": [
+    "writing",
+    "prose",
+    "style"
+  ],
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" claude session-start || python \"${CLAUDE_PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" claude session-start",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" claude reply || python \"${CLAUDE_PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" claude reply",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" claude prompt || python \"${CLAUDE_PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" claude prompt",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
 }

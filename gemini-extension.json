@@ -1,0 +1,6 @@
+{
+  "name": "skinsuit",
+  "version": "1.0.0",
+  "description": "Rules and a checker for plain, factual English.",
+  "contextFileName": "GEMINI.md"
+}

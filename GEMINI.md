@@ -1,0 +1,1 @@
+@./skills/skinsuit/digest.md

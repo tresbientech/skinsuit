@@ -28,6 +28,8 @@ import lang  # noqa: E402
 PLUGIN_ROOT = HERE.parents[2]
 # The session id becomes a file name, so it must not carry a path.
 SESSION_ID = re.compile(r"[A-Za-z0-9-]+")
+# Every command that runs this file has this path in it.
+MARK = "skills/skinsuit/scripts/hook.py"
 MAX_AGE = 7 * 24 * 3600
 DIGEST = HERE.parent / "digest.md"
 OFF_PHRASES = ("stop skinsuit", "normal mode")
@@ -40,9 +42,33 @@ HOSTS = {
         "active": "stop_hook_active",
         "decision": "block",
         "events": {"session-start": "SessionStart", "reply": "Stop", "prompt": "UserPromptSubmit"},
-        "wiring": PLUGIN_ROOT / "hooks" / "hooks.json",
+    },
+    "codex": {
+        "reply": "last_assistant_message",
+        "prompt": "prompt",
+        "active": "stop_hook_active",
+        "decision": "block",
+        "events": {"session-start": "SessionStart", "reply": "Stop", "prompt": "UserPromptSubmit"},
+    },
+    # Gemini CLI reads the Digest from GEMINI.md, so it has no session-start.
+    "gemini": {
+        "reply": "prompt_response",
+        "prompt": "prompt",
+        "active": "stop_hook_active",
+        "decision": "deny",
+        "events": {"reply": "AfterAgent", "prompt": "BeforeAgent"},
     },
 }
+
+
+def wiring(host):
+    """The file that wires the hooks of skinsuit into the host."""
+    home = pathlib.Path(os.path.expanduser("~"))
+    return {
+        "claude": PLUGIN_ROOT / ".claude-plugin" / "plugin.json",
+        "codex": pathlib.Path(os.environ.get("CODEX_HOME") or home / ".codex") / "hooks.json",
+        "gemini": home / ".gemini" / "settings.json",
+    }[host]
 
 
 def state_dir():
@@ -170,10 +196,11 @@ def run(host, event, raw):
 def doctor(host):
     print(f"python: {platform.python_version()} ({sys.executable})")
     print(f"state folder: {state_dir()}")
-    wiring = HOSTS[host]["wiring"]
-    declared = set(json.loads(wiring.read_text(encoding="utf-8"))["hooks"]) if wiring.is_file() else set()
+    path = wiring(host)
+    hooks = json.loads(path.read_text(encoding="utf-8")).get("hooks", {}) if path.is_file() else {}
     for event in HOSTS[host]["events"].values():
-        print(f"{event}: {'declared' if event in declared else 'MISSING'} in {wiring}")
+        commands = [h.get("command", "") for g in hooks.get(event, []) for h in g.get("hooks", [])]
+        print(f"{event}: {'declared' if any(MARK in c for c in commands) else 'MISSING'} in {path}")
     log = state_dir() / "hook.log"
     lines = [l for l in log.read_text(encoding="utf-8").splitlines() if json.loads(l)["host"] == host] if log.is_file() else []
     print(f"last log lines ({len(lines)} for {host}):")
@@ -189,7 +216,7 @@ def main(argv):
         return 0
     replay = argv[:1] == ["replay"]
     args = argv[1:] if replay else argv
-    if len(args) != 2 or args[0] not in HOSTS or args[1] not in EVENTS:
+    if len(args) != 2 or args[0] not in HOSTS or args[1] not in HOSTS[args[0]]["events"]:
         print(__doc__, file=sys.stderr)
         return 2
     out, entry = run(args[0], args[1], sys.stdin.buffer.read().decode("utf-8"))
