@@ -23,9 +23,9 @@ class InstallTest(unittest.TestCase):
                     "XDG_CONFIG_HOME": str(self.home / "config")}
         self.project = self.home / "project"
         self.project.mkdir()
-        self.files = {"codex": self.home / "codex" / "hooks.json", "gemini": self.home / ".gemini" / "settings.json",
+        self.files = {"gemini": self.home / ".gemini" / "settings.json",
                       "copilot": self.home / "copilot" / "copilot-instructions.md"}
-        self.originals = {"codex": OWN, "gemini": OWN, "copilot": NOTES}
+        self.originals = {"gemini": OWN, "copilot": NOTES}
 
     def install(self, host, *flags):
         return subprocess.run([sys.executable, str(INSTALL), host, *flags], capture_output=True, text=True, env=self.env, cwd=self.project)
@@ -52,20 +52,22 @@ class InstallTest(unittest.TestCase):
                 with self.subTest(host, original=original is not None):
                     self.round_trip(host, original)
 
-    def test_events_per_host(self):
-        for host, events in (("codex", ["SessionStart", "Stop", "UserPromptSubmit"]), ("gemini", ["AfterAgent", "BeforeAgent"])):
-            self.install(host)
-            self.assertEqual(sorted(json.loads(self.files[host].read_bytes())["hooks"]), events)
+    def test_gemini_events(self):
+        self.install("gemini")
+        self.assertEqual(sorted(json.loads(self.files["gemini"].read_bytes())["hooks"]), ["AfterAgent", "BeforeAgent"])
+
+    def test_codex_has_no_install(self):
+        self.assertEqual(self.install("codex").returncode, 2)
 
     def test_remove_after_an_edit_keeps_the_edit(self):
-        path = self.files["codex"]
+        path = self.files["gemini"]
         path.parent.mkdir(parents=True)
         path.write_bytes(OWN)
-        self.install("codex")
+        self.install("gemini")
         data = json.loads(path.read_bytes())
         data["model"] = "edited"
         path.write_text(json.dumps(data))
-        self.install("codex", "--remove")
+        self.install("gemini", "--remove")
         self.assertEqual(json.loads(path.read_bytes()), {**json.loads(OWN), "model": "edited"})
 
     def test_file_with_comments_stays(self):
@@ -125,11 +127,11 @@ class InstallTest(unittest.TestCase):
         self.install("copilot", "--remove")
         self.assertEqual(path.read_bytes(), b"# Edited\n" + NOTES)
 
-    def test_doctor_sees_the_codex_hooks(self):
-        self.install("codex")
+    def test_doctor_sees_the_gemini_hooks(self):
+        self.install("gemini")
         hook = ROOT / "skills" / "skinsuit" / "scripts" / "hook.py"
-        out = subprocess.run([sys.executable, str(hook), "doctor", "codex"], capture_output=True, text=True, env=self.env).stdout
-        self.assertIn("Stop: declared", out)
+        out = subprocess.run([sys.executable, str(hook), "doctor", "gemini"], capture_output=True, text=True, env=self.env).stdout
+        self.assertIn("AfterAgent: declared", out)
 
 
 if __name__ == "__main__":

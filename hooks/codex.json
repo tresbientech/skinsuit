@@ -1,0 +1,37 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" codex session-start || python \"${PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" codex session-start",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" codex reply || python \"${PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" codex reply",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" codex prompt || python \"${PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" codex prompt",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

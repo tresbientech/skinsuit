@@ -38,14 +38,13 @@ was before the install.
 
 ### Codex CLI
 
-Clone the repo, then run the installer from it. Codex runs a new hook only
-after you review and trust it in Codex.
-
 ```sh
-git clone https://github.com/tresbientech/skinsuit
-python3 skinsuit/scripts/install.py codex
-npx skills add tresbientech/skinsuit --global --agent codex
+codex plugin marketplace add tresbientech/skinsuit
+codex plugin add skinsuit@skinsuit
 ```
+
+Codex runs the hooks of a plugin only after you review and trust them, so
+accept the hooks of skinsuit when Codex asks.
 
 ### Gemini CLI
 
@@ -84,9 +83,15 @@ the settings of the Claude apps.
 
 ### Other agents
 
-```sh
-npx skills add tresbientech/skinsuit --global --agent '*'
+Ask your agent to install skinsuit, for example:
+
+```text
+Install the skill in skills/skinsuit of https://github.com/tresbientech/skinsuit,
+and add its AGENTS.md to the instructions that you read in every session.
 ```
+
+`AGENTS.md` at the root of the repo is a copy of the Digest. The Skills CLI
+also installs the skill: `npx skills add tresbientech/skinsuit --global --agent '*'`.
 
 The Digest is a copy for Cursor and Copilot CLI, so run their install again
 after an update of skinsuit.

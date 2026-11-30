@@ -1,6 +1,6 @@
 """Wire skinsuit into a host that no plugin manifest can wire.
 
-install.py codex|gemini [--remove]                 the hooks, in the settings of the host
+install.py gemini [--remove]                       the hooks, in the settings of Gemini CLI
 install.py cursor [--project PATH] [--remove]      the Digest, as a rule of the project
 install.py copilot [--remove]                      the Digest, in the personal instructions
 
@@ -23,11 +23,10 @@ import config  # noqa: E402
 import hook  # noqa: E402
 
 HOOK = hook.HERE / "hook.py"
-TIMEOUT = {"codex": 10, "gemini": 10_000}  # seconds for Codex, milliseconds for Gemini
+TIMEOUT = {"gemini": 10_000}  # milliseconds
 BEGIN, END = b"<!-- skinsuit:begin -->\n", b"<!-- skinsuit:end -->\n"
 CURSOR_RULE = b"---\ndescription: Plain text without AI tells\nalwaysApply: true\n---\n\n"
 NOTES = {
-    "codex": "Codex runs a new hook only after you review and trust it: open Codex and accept the hooks of skinsuit.",
     "gemini": "Install the extension for the Digest: gemini extensions install https://github.com/tresbientech/skinsuit",
     "cursor": "Cursor applies the rule to every chat of this project.",
     "copilot": "Copilot CLI reads the instructions when a session starts.",
@@ -122,7 +121,7 @@ def encode(data):
 
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("host", choices=("codex", "gemini", "cursor", "copilot"))
+    ap.add_argument("host", choices=("gemini", "cursor", "copilot"))
     ap.add_argument("--remove", action="store_true")
     ap.add_argument("--project", type=pathlib.Path, default=pathlib.Path.cwd(), help="the project of a Cursor rule")
     args = ap.parse_args(argv)

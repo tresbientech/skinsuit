@@ -21,6 +21,7 @@ class DigestTest(unittest.TestCase):
             root = pathlib.Path(tmp)
             shutil.copytree(ROOT / "skills", root / "skills")
             shutil.copytree(ROOT / "scripts", root / "scripts")
+            shutil.copy(ROOT / "AGENTS.md", root / "AGENTS.md")
             skill = root / "skills" / "skinsuit" / "SKILL.md"
             skill.write_text(skill.read_text(encoding="utf-8").replace("These shapes mark text by a model.", "These shapes mark model text."), encoding="utf-8")
             digest = (root / "skills" / "skinsuit" / "digest.md").read_bytes()
@@ -30,6 +31,10 @@ class DigestTest(unittest.TestCase):
             self.assertEqual((root / "skills" / "skinsuit" / "digest.md").read_bytes(), digest)
             self.assertEqual(self.compile(root).returncode, 0)
             self.assertEqual(self.compile(root, "--check").returncode, 0)
+            (root / "AGENTS.md").write_text("old\n", encoding="utf-8")
+            result = self.compile(root, "--check")
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("AGENTS.md is stale", result.stderr)
 
 
 if __name__ == "__main__":

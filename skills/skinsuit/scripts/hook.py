@@ -65,7 +65,7 @@ def wiring(host):
     home = pathlib.Path(os.path.expanduser("~"))
     return {
         "claude": PLUGIN_ROOT / ".claude-plugin" / "plugin.json",
-        "codex": pathlib.Path(os.environ.get("CODEX_HOME") or home / ".codex") / "hooks.json",
+        "codex": PLUGIN_ROOT / "hooks" / "codex.json",
         "gemini": home / ".gemini" / "settings.json",
     }[host]
 
