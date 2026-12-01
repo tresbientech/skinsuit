@@ -1,6 +1,7 @@
 """Run as `python3 -m unittest discover -s tests` from the repo root."""
 
 import pathlib
+import re
 import sys
 import unittest
 
@@ -75,6 +76,11 @@ class FindTest(unittest.TestCase):
     def test_family_has_every_hit_in_the_order_of_the_text(self):
         hits = find("The wall stands as a border. The class serves as a base.")
         self.assertEqual([h["found"] for h in hits], ["stands as", "serves as"])
+
+    def test_two_patterns_at_one_start_give_one_hit(self):
+        family = {"name": "x", "phrasing": "p", "compiled": [re.compile(r"\s*foo   bar\w*"), re.compile(r"foo")]}
+        (hit,) = bans.find(*governed.flat("One.\n\nfoo   bar" + "x" * 100), [family])
+        self.assertEqual((hit["found"], hit["line"]), (("foo bar" + "x" * 100)[:80], 3))
 
     def test_bullet_after_blank_lines_has_its_own_line(self):
         (hit,) = find("Intro.\n\n\n- **Label:** text")

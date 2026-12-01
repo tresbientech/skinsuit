@@ -5,8 +5,8 @@ TARGET is a Markdown file, or a git repo whose tracked Markdown is checked.
 With a repo, PATHSPEC limits the scan to those repo-relative paths; with a
 file, each further argument is another file.
 
-The settings are those of the Gate: the file of the user, then the first
-.skinsuit.json from the repo, or from the folder of the first file, upward.
+The settings are those of the Gate: config.json of the config folder, then the
+first .skinsuit.json from the repo, or from the folder of the first file, upward.
 A family that is off there is not checked.
 
 Exits 1 on a regex hit, a changed fact (--against), a parser hit missing from

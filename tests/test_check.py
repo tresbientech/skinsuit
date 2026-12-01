@@ -31,7 +31,7 @@ class CheckTest(unittest.TestCase):
     def run_check(self, *args, isolated=False):
         flags = ["-I", "-S"] if isolated else []
         # An empty data folder, so that a venv of the parser on this machine stays out of the run.
-        # A config folder of its own, so that the settings of the user stay out too.
+        # A config folder of its own, so that the settings of this machine stay out too.
         env = {**os.environ, "XDG_DATA_HOME": str(self.dir / "data"), "XDG_CONFIG_HOME": str(self.dir / "config")}
         return subprocess.run([sys.executable, *flags, str(CHECK), *args], capture_output=True, text=True, env=env)
 

@@ -15,9 +15,18 @@ FENCE = re.compile(rf"[ \t]*(?:{MARKER}[ \t]+)?(`{{3,}}(?!.*`)|~{{3,}})")
 ITEM = re.compile(rf"[ \t]*{MARKER}(?:[ \t]+|$)")
 HEADING = re.compile(r"[ \t]*#{1,6} ")
 QUOTE = re.compile(r"[ \t]*>")
-COMMENT_OR_DECLARATION = re.compile(r"[ \t]{0,3}<(!--|[?!])")
-# One whole tag on the line. An autolink such as <https://example.com> has a colon after its name.
-TAG = re.compile(r"[ \t]{0,3}</?[A-Za-z][A-Za-z0-9-]*(?:[ \t/][^<>]*)?>[ \t]*$")
+# A comment, a processing instruction or a declaration opens an HTML block,
+# which ends at the line with its closing text.
+MARKUP = re.compile(r"[ \t]{0,3}<(!--|\?|!(?=[A-Za-z]))")
+MARKUP_END = {"!--": "-->", "?": "?>", "!": ">"}
+NAME = r"[A-Za-z][A-Za-z0-9-]*"
+ATTRIBUTE = r"""[ \t]+[A-Za-z_:][\w.:-]*(?:[ \t]*=[ \t]*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?"""
+# One whole tag on the line, with the attribute syntax of CommonMark. A closing
+# tag has no attribute. An autolink such as <https://example.com> has a colon
+# after its name, and prose between angle brackets has punctuation.
+TAG = re.compile(rf"[ \t]{{0,3}}<(?:/(?={NAME}[ \t]*>))?({NAME})(?:{ATTRIBUTE})*[ \t]*/?>[ \t]*$")
+# The block of one of these tags ends at its closing tag. The block of any other tag ends at a blank line.
+RAW = ("pre", "script", "style", "textarea")
 FIELD = re.compile(r"[a-z][a-z0-9_-]*:[ \t]+\S.*")
 INDENT = re.compile(r"(?: {4}|\t)")
 
@@ -53,33 +62,43 @@ def classify(lines):
             continue
         if ITEM.match(line):
             in_list = True
-        fence, html = FENCE.match(line), COMMENT_OR_DECLARATION.match(line)
-        if fence:
+        # Outside a list, a line with four spaces of indent is indented code
+        # after a blank line. Elsewhere it goes on with its paragraph, so it
+        # opens no fence, quote or heading.
+        deep = not in_list and INDENT.match(line)
+        end = None
+        if deep:
+            if after_blank:
+                # The run goes on over blank lines, to its last indented line.
+                end = i
+                for j in rest:
+                    if lines[j].strip() and not INDENT.match(lines[j]):
+                        break
+                    if lines[j].strip():
+                        end = j
+        elif fence := FENCE.match(line):
             run = fence.group(1)
             # A closing fence is a bare run of the same character, at least as long as the opening run.
             closing = re.compile(rf"[ \t]*{run[0]}{{{len(run)},}}[ \t]*$")
             end = next((j for j in rest if closing.match(lines[j])), len(lines) - 1)
-        elif html and html.group(1) == "!--":
-            end = next((j for j in (i, *rest) if "-->" in lines[j]), len(lines) - 1)
-        elif html or (after_blank and TAG.match(line)):
-            end = next((j for j in rest if not lines[j].strip()), len(lines)) - 1
-        elif after_blank and not in_list and INDENT.match(line):
-            end = i
-            for j in rest:
-                if lines[j].strip() and not INDENT.match(lines[j]):
-                    break
-                if lines[j].strip():
-                    end = j
+        elif markup := MARKUP.match(line):
+            ending = MARKUP_END[markup.group(1)]
+            end = next((j for j in (i, *rest) if ending in lines[j]), len(lines) - 1)
+        elif after_blank and (tag := TAG.match(line)):
+            name = tag.group(1).lower()
+            if name in RAW and "</" not in tag.group(0):
+                end = next((j for j in (i, *rest) if f"</{name}>" in lines[j].lower()), len(lines) - 1)
+            else:
+                end = next((j for j in rest if not lines[j].strip()), len(lines)) - 1
         elif QUOTE.match(line):
             end = i
-        else:
-            kinds.append("heading" if HEADING.match(line) else "prose")
+        if end is None:
+            kinds.append("heading" if not deep and HEADING.match(line) else "prose")
             # A list ends at a line without indent that follows a blank line and is no item.
             if after_blank and line[0] not in " \t" and not ITEM.match(line):
                 in_list = False
-            after_blank = False
-            continue
-        kinds += ["exempt"] * (end - i + 1)
+        else:
+            kinds += ["exempt"] * (end - i + 1)
         after_blank = False
     return kinds
 

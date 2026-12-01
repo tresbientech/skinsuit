@@ -32,6 +32,17 @@ PARITY = [
     f"```make``` runs.\n{TELL}",
     f"Before.\n\n> {TELL}\n\nAfter.",
     f"Before.\n~~~\n{TELL}",
+    f"Open a fence with:\n\n    ```python\n\n{TELL}\n\n## Next\n\n{TELL}",
+    f"Intro\n    ```\n{TELL}",
+    f"Intro\n    > {TELL}",
+    f"Intro\n    # {TELL}",
+    f"<!DOCTYPE html>\n{TELL}",
+    f"<?xml version=1.0?>\n{TELL}",
+    f"<! {TELL}",
+    f"<pre>\ncode\n</pre>\n{TELL}",
+    f"<script>\nx()\n</script>\n{TELL}",
+    f"Intro.\n\n<the cache serves as a fallback, and more>\n{TELL}",
+    f"Intro.\n\n<div class=\"note\" hidden>\n{TELL}\n</div>\n\nAfter.",
 ]
 
 
@@ -81,6 +92,26 @@ class FlatTest(unittest.TestCase):
 
     def test_tag_line_inside_a_paragraph_is_read(self):
         self.assertEqual(read(f"Before.\n<span>\n{TELL}"), [1, 2, 3])
+
+    def test_declaration_ends_on_its_own_line(self):
+        for text in (f"<!DOCTYPE html>\n{TELL}", f"<?xml version=1.0?>\n{TELL}"):
+            with self.subTest(text):
+                self.assertEqual(read(text), [2])
+
+    def test_pre_block_ends_at_its_closing_tag(self):
+        self.assertEqual(read(f"<pre>\ncode\n</pre>\n{TELL}"), [4])
+
+    def test_prose_between_angle_brackets_is_read(self):
+        self.assertEqual(read(f"Intro.\n\n<the cache serves as a fallback, and more>\n{TELL}"), [1, 3, 4])
+        self.assertEqual(read(f"<! {TELL}"), [1])
+
+    def test_indented_fence_line_is_indented_code(self):
+        self.assertEqual(read(f"Open a fence with:\n\n    ```python\n\n{TELL}\n\n## Next\n\n{TELL}"), [1, 5, 9])
+
+    def test_indented_line_inside_a_paragraph_is_read(self):
+        for line in ("```", f"> {TELL}", f"# {TELL}"):
+            with self.subTest(line):
+                self.assertEqual(read(f"Intro\n    {line}\n{TELL}"), [1, 2, 3])
 
     def test_indented_code_is_exempt(self):
         self.assertEqual(read(f"Before.\n\n    {TELL}\n\n\tmore\n\nAfter."), [1, 7])

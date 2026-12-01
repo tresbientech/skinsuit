@@ -33,7 +33,7 @@ class RepoTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.repo = tmp.name
-        # A config folder with no file, so that the settings of the user stay out of the run.
+        # A config folder with no file, so that the settings of this machine stay out of the run.
         self.config = str(pathlib.Path(self.repo, ".config"))
         git(self.repo, "init", "-q")
         git(self.repo, "config", "user.email", "t@example.com")
@@ -98,6 +98,11 @@ class WithoutParserTest(RepoTest):
 
     def test_indented_code_is_not_checked(self):
         self.write("a.md", "# Title\n\nText.\n\n    The class serves as a base.\n")
+        self.assertEqual(self.isolated(self.repo).returncode, 0)
+
+    def test_off_family_in_the_settings_of_the_repo_drops_the_hit(self):
+        self.write("a.md", REGEX_HIT)
+        pathlib.Path(self.repo, ".skinsuit.json").write_text('{"families": {"copula-substitute": "off"}}', encoding="utf-8")
         self.assertEqual(self.isolated(self.repo).returncode, 0)
 
 
