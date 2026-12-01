@@ -35,20 +35,21 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # The CPU build of PyTorch is about 2 GB smaller than the default CUDA build.
+      # The install of the plugin: a private venv with CPU torch, the model and WordNet.
       - name: Install the parser
-        run: |
-          python3 -m venv "$RUNNER_TEMP/venv"
-          . "$RUNNER_TEMP/venv/bin/activate"
-          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
-          pip install --quiet -r skills/skinsuit/scripts/requirements-parser.txt
-          python -m spacy download en_core_web_trf
-          python -m nltk.downloader wordnet
-          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+        run: python3 skills/skinsuit/scripts/parser_env.py install
 
       # A test that skips here means that the parser did not load.
       - name: Run the unit tests with the parser
         run: |
           set -o pipefail
-          python -m unittest discover -s tests -v 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          "$(python3 skills/skinsuit/scripts/parser_env.py python)" -m unittest discover -s tests -v 2>&1 | tee "$RUNNER_TEMP/tests.log"
           ! grep -q skipped "$RUNNER_TEMP/tests.log"
+
+      # check.py without site-packages runs again under the venv.
+      - name: Check a draft through the venv
+        run: |
+          printf '# T\n\nThe backup file path list is long.\n' > "$RUNNER_TEMP/draft.md"
+          out="$(python3 -I -S skills/skinsuit/scripts/check.py "$RUNNER_TEMP/draft.md")"
+          echo "$out"
+          echo "$out" | grep -q noun-stack

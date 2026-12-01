@@ -6,6 +6,7 @@ is missing. Cases without the parser run check.py under python3 -I -S.
 
 import contextlib
 import io
+import os
 import pathlib
 import subprocess
 import sys
@@ -55,10 +56,11 @@ class RepoTest(unittest.TestCase):
         return code, out.getvalue()
 
     def isolated(self, *args):
-        """Run without site-packages, so without the parser."""
+        """Run without site-packages and with an empty data folder, so without the parser."""
+        env = {**os.environ, "XDG_DATA_HOME": str(pathlib.Path(self.repo, ".data"))}
         return subprocess.run(
             [sys.executable, "-I", "-S", str(SCRIPTS / "check.py"), *args],
-            capture_output=True, text=True,
+            capture_output=True, text=True, env=env,
         )
 
 

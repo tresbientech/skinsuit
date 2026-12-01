@@ -1,12 +1,17 @@
 """Run as `python3 -m unittest discover -s tests` from the repo root. Calls check.py as a command."""
 
+import os
 import pathlib
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
-CHECK = pathlib.Path(__file__).resolve().parents[1] / "skills" / "skinsuit" / "scripts" / "check.py"
+SCRIPTS = pathlib.Path(__file__).resolve().parents[1] / "skills" / "skinsuit" / "scripts"
+CHECK = SCRIPTS / "check.py"
+sys.path.insert(0, str(SCRIPTS))
+import check  # noqa: E402
 
 CLEAN = "# Title\n\nThe script reads the file and prints the result.\n"
 HIT = "# Title\n\nThe class serves as a base.\n"
@@ -25,7 +30,9 @@ class CheckTest(unittest.TestCase):
 
     def run_check(self, *args, isolated=False):
         flags = ["-I", "-S"] if isolated else []
-        return subprocess.run([sys.executable, *flags, str(CHECK), *args], capture_output=True, text=True)
+        # An empty data folder, so that a venv of the parser on this machine stays out of the run.
+        env = {**os.environ, "XDG_DATA_HOME": str(self.dir / "data")}
+        return subprocess.run([sys.executable, *flags, str(CHECK), *args], capture_output=True, text=True, env=env)
 
     def test_hit_exits_1_with_family_and_line(self):
         out = self.run_check(self.write("a.md", HIT))
@@ -60,6 +67,29 @@ class CheckTest(unittest.TestCase):
         text = "---\ndescription: The class serves as a base.\n---\n\n" + CLEAN
         out = self.run_check(self.write("a.md", text))
         self.assertEqual(out.returncode, 0, out.stdout)
+
+
+class ReRunTest(unittest.TestCase):
+    """check.py without the parser runs itself again under a ready venv."""
+
+    def test_runs_again_under_the_venv(self):
+        with mock.patch.object(check, "load_parser", return_value=None), \
+                mock.patch.object(check.parser_env, "status", return_value="ready"), \
+                mock.patch.object(check.parser_env, "in_venv", return_value=False), \
+                mock.patch.object(check.subprocess, "run", return_value=mock.Mock(returncode=1)) as run:
+            self.assertEqual(check.main(["draft.md"]), 1)
+        cmd = run.call_args.args[0]
+        self.assertEqual(cmd[:2], [str(check.parser_env.python()), "-I"])
+        self.assertEqual(cmd[-1], "draft.md")
+
+    def test_no_second_run_from_the_venv(self):
+        with mock.patch.object(check, "load_parser", return_value=None), \
+                mock.patch.object(check.parser_env, "status", return_value="ready"), \
+                mock.patch.object(check.parser_env, "in_venv", return_value=True), \
+                mock.patch.object(check.subprocess, "run") as run, \
+                mock.patch("sys.stderr"), mock.patch("sys.stdout"):
+            check.main([str(SCRIPTS / "parser_env.py")])
+        run.assert_not_called()
 
 
 if __name__ == "__main__":

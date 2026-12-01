@@ -20,6 +20,7 @@ import sys
 # Under python -I, the directory of this script is not on the import path.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import bans  # noqa: E402
+import parser_env  # noqa: E402
 
 NO_PARSER = (
     "note: the parser checks need spaCy, en_core_web_trf, NLTK WordNet and "
@@ -164,6 +165,10 @@ def main(argv):
     if repo is None and (args.against or args.skip):
         ap.error("--against and --skip need a git repo as TARGET")
     parser = load_parser()
+    if parser is None and parser_env.status() == "ready" and not parser_env.in_venv():
+        # The venv of the plugin has the parser; -S would hide its site-packages.
+        cmd = [str(parser_env.python()), "-I", str(pathlib.Path(__file__).resolve()), *argv]
+        return subprocess.run(cmd).returncode
     if parser is None:
         if args.against or args.allow or args.rate_cap is not None:
             ap.error("--against, --allow and --rate-cap need the parser. " + NO_PARSER)

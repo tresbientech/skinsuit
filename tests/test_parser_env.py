@@ -1,0 +1,91 @@
+"""The status, the paths and the install of the venv of the parser, without a download."""
+
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+import time
+import types
+import unittest
+from unittest import mock
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "skills" / "skinsuit" / "scripts"))
+import parser_env  # noqa: E402
+
+
+class ParserEnvTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        patch = mock.patch.dict(os.environ, {"XDG_DATA_HOME": tmp.name})
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.root = pathlib.Path(tmp.name) / "skinsuit" / "parser"
+        self.root.mkdir(parents=True)
+
+    def mark(self, name, age=0):
+        path = self.root / name
+        path.write_text("{}", encoding="utf-8")
+        os.utime(path, (time.time() - age,) * 2)
+
+    def test_status_follows_the_markers(self):
+        self.assertEqual(parser_env.status(), "missing")
+        self.mark("failed")
+        self.assertEqual(parser_env.status(), "failed")
+        self.mark("lock", age=parser_env.LOCK_AGE + 1)
+        self.assertEqual(parser_env.status(), "failed", "a dead lock")
+        self.mark("lock")
+        self.assertEqual(parser_env.status(), "installing")
+        self.mark("ready")
+        self.assertEqual(parser_env.status(), "ready")
+
+    def test_python_of_the_venv_per_platform(self):
+        # Only the os module of parser_env changes, so that pathlib keeps the paths of this system.
+        for name, tail in (("nt", ("Scripts", "python.exe")), ("posix", ("bin", "python"))):
+            fake = types.SimpleNamespace(name=name, environ=os.environ, path=os.path)
+            with mock.patch.object(parser_env, "os", fake):
+                self.assertEqual(parser_env.python(), self.root.joinpath("venv", *tail))
+
+    def test_failed_install_writes_failed_and_frees_the_lock(self):
+        error = subprocess.CalledProcessError(1, ["pip"])
+        with mock.patch.object(parser_env.subprocess, "run", side_effect=error), \
+                mock.patch("sys.stderr"):
+            self.assertEqual(parser_env.install(), 1)
+        self.assertEqual(parser_env.status(), "failed")
+        self.assertIn("pip", json.loads((self.root / "failed").read_text())["error"])
+        self.assertFalse((self.root / "lock").exists())
+
+    def test_install_after_ready_downloads_nothing(self):
+        self.mark("ready")
+        with mock.patch.object(parser_env.subprocess, "run") as run:
+            self.assertEqual(parser_env.install(), 0)
+        run.assert_not_called()
+
+    def test_live_lock_stops_a_second_install(self):
+        self.mark("lock")
+        with mock.patch.object(parser_env.subprocess, "run") as run, mock.patch("sys.stderr"):
+            self.assertEqual(parser_env.install(), 1)
+        run.assert_not_called()
+        self.assertTrue((self.root / "lock").exists(), "the running install keeps its lock")
+
+    def test_venv_without_ensurepip_gets_pip_from_get_pip(self):
+        calls = []
+
+        def run(cmd, **kwargs):
+            calls.append(cmd)
+            if cmd[1:3] == ["-m", "venv"] and "--without-pip" not in cmd:
+                raise subprocess.CalledProcessError(1, cmd)
+
+        with mock.patch.object(parser_env.subprocess, "run", side_effect=run), \
+                mock.patch.object(parser_env.urllib.request, "urlretrieve") as fetch:
+            self.assertEqual(parser_env.install(), 0)
+        fetch.assert_called_once_with(parser_env.GET_PIP, self.root / "get-pip.py")
+        self.assertIn("--without-pip", calls[1])
+        self.assertEqual(calls[2][:2], [str(parser_env.python()), str(self.root / "get-pip.py")])
+        self.assertEqual(parser_env.status(), "ready")
+
+
+if __name__ == "__main__":
+    unittest.main()

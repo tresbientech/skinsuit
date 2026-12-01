@@ -6,12 +6,17 @@ checks on each section of a Markdown file, under its rate cap.
 
 import re
 
+import nltk
 import spacy
-from nltk.corpus import wordnet as wn
 
 import bans
+import parser_env
+from parser_env import FAMILIES, MODEL
 
-MODEL = "en_core_web_trf"
+# The venv of the plugin has WordNet in its own folder.
+nltk.data.path.insert(0, str(parser_env.nltk_data()))
+from nltk.corpus import wordnet as wn  # noqa: E402
+
 FOUND_LIMIT = 3
 
 ANIMATE_VERBS = {
@@ -39,12 +44,12 @@ WEIGHTS = {"1-5": 0.0147, "6-10": 0.1011, "11-15": 0.2013, "16-20": 0.2515, "21-
 # 95th percentile of the standardized mean arc of those posts, by the post's count of binned sentences.
 LIMITS = [(4, 2.935), (9, 2.712), (14, 2.604), (10**6, 2.530)]
 
-PHRASING = {
-    "noun-stack": "Break the stack with a preposition or a clause: the path of the backup file.",
-    "dropped-that": "Put the optional that back: the file that I changed, knew that it failed, so that it runs.",
-    "inanimate-subject": "Say what the program or person does, in literal words: returns False, not swallows the error; has, not holds.",
-    "long-gaps": "Move subjects next to their verbs and split long insertions into their own sentences.",
-}
+PHRASING = dict(zip(FAMILIES, (
+    "Break the stack with a preposition or a clause: the path of the backup file.",
+    "Put the optional that back: the file that I changed, knew that it failed, so that it runs.",
+    "Say what the program or person does, in literal words: returns False, not swallows the error; has, not holds.",
+    "Move subjects next to their verbs and split long insertions into their own sentences.",
+)))
 
 LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
 EMPHASIS = re.compile(r"\*\*|__")
@@ -170,12 +175,7 @@ def long_gaps(doc):
     return [f"mean link {mean:.2f} > {limit:.2f} over {len(binned)} sentences; longest link in: {worst[:70]}"]
 
 
-CHECKS = {
-    "noun-stack": noun_stacks,
-    "dropped-that": dropped_that,
-    "inanimate-subject": inanimate_subjects,
-    "long-gaps": long_gaps,
-}
+CHECKS = dict(zip(FAMILIES, (noun_stacks, dropped_that, inanimate_subjects, long_gaps)))
 
 
 def check(text):
