@@ -133,7 +133,9 @@ def build():
         run(python(), "-I", "-m", "pip", "install", "--quiet", "--disable-pip-version-check", f"pip=={PIP}")
     # -I keeps the modules of the current folder, a project of the user, out of the build.
     # A timeout resumes the download, so the 450 MB model does not start again from zero.
-    pip = (python(), "-I", "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--resume-retries", "5")
+    # A stalled socket waits 60 s, where the default of pip is 15 s.
+    pip = (python(), "-I", "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
+           "--timeout", "60", "--resume-retries", "5")
     # The default torch wheels of Linux and Windows carry CUDA, about 2 GB more.
     run(*pip, TORCH, *(() if sys.platform == "darwin" else ("--index-url", TORCH_CPU)))
     run(*pip, "-r", REQUIREMENTS)
@@ -144,8 +146,13 @@ def build():
 def reserve():
     """Take the lock of the install. False when a live install holds it."""
     r = root()
-    r.mkdir(parents=True, exist_ok=True)
     # NLTK refuses nltk_data when a folder above it is group- or world-writable, as a umask of 002 makes them.
+    # mkdir gives its mode to the last folder only, so the umask covers the parents that it creates.
+    old = os.umask(0o022)
+    try:
+        r.mkdir(parents=True, exist_ok=True)
+    finally:
+        os.umask(old)
     for folder in (r.parent, r):
         folder.chmod(folder.stat().st_mode & ~0o022)
     lock = r / "lock"

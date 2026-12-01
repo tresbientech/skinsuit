@@ -140,6 +140,16 @@ class ParserEnvTest(unittest.TestCase):
         for folder in (self.root.parent, self.root):
             self.assertEqual(folder.stat().st_mode & 0o777, 0o755, folder)
 
+    @unittest.skipIf(os.name != "posix", "NLTK reads the mode bits on POSIX only")
+    def test_reserve_creates_missing_parents_without_group_write(self):
+        base = self.root.parent.parent / "new" / "share"
+        old = os.umask(0o002)
+        self.addCleanup(os.umask, old)
+        with mock.patch.dict(os.environ, {"XDG_DATA_HOME": str(base)}):
+            self.assertTrue(parser_env.reserve())
+        for folder in (base.parent, base, base / "skinsuit", base / "skinsuit" / "parser"):
+            self.assertEqual(folder.stat().st_mode & 0o022, 0, folder)
+
     def test_venv_with_ensurepip_installs_the_pinned_pip_and_resumes_downloads(self):
         calls = []
         with mock.patch.object(parser_env.subprocess, "run", side_effect=lambda cmd, **kw: calls.append(cmd)):
@@ -151,6 +161,7 @@ class ParserEnvTest(unittest.TestCase):
         self.assertEqual(len(downloads), 2, "torch, then the requirements")
         for cmd in downloads:
             self.assertEqual(cmd[cmd.index("--resume-retries") + 1], "5")
+            self.assertEqual(cmd[cmd.index("--timeout") + 1], "60")
 
     def test_each_step_renews_the_lock(self):
         self.mark("lock", age=parser_env.LOCK_AGE - 1)
