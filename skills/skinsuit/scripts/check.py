@@ -5,6 +5,10 @@ TARGET is a Markdown file, or a git repo whose tracked Markdown is checked.
 With a repo, PATHSPEC limits the scan to those repo-relative paths; with a
 file, each further argument is another file.
 
+The settings are those of the Gate: the file of the user, then the first
+.skinsuit.json from the repo, or from the folder of the first file, upward.
+A family that is off there is not checked.
+
 Exits 1 on a regex hit, a changed fact (--against), a parser hit missing from
 the False hits list (--allow), or a parser rate above --rate-cap.
 """
@@ -12,6 +16,7 @@ the False hits list (--allow), or a parser rate above --rate-cap.
 import argparse
 import fnmatch
 import functools
+import os
 import pathlib
 import re
 import subprocess
@@ -20,6 +25,8 @@ import sys
 # Under python -I, the directory of this script is not on the import path.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import bans  # noqa: E402
+import config  # noqa: E402
+import governed  # noqa: E402
 import parser_env  # noqa: E402
 
 NO_PARSER = (
@@ -64,26 +71,6 @@ def body(text):
     return "\n".join(lines)
 
 
-def sections(text, md):
-    """(first line, text) per section under a heading, with code and HTML blocks blanked.
-
-    Without markdown-it, the whole file is one section.
-    """
-    lines = body(text).split("\n")
-    if md is None:
-        return [(1, "\n".join(lines))]
-    tokens = md.parse("\n".join(lines))
-    for tok in tokens:
-        if tok.type in ("code_block", "html_block"):
-            lines[tok.map[0]:tok.map[1]] = [""] * (tok.map[1] - tok.map[0])
-    starts = sorted({0, len(lines)} | {t.map[0] for t in tokens if t.type == "heading_open"})
-    return [
-        (a + 1, "\n".join(lines[a:b]))
-        for a, b in zip(starts, starts[1:])
-        if "\n".join(lines[a:b]).strip()
-    ]
-
-
 def facts(text, md):
     headings, fences, links, numbers = [], [], set(), set()
     tokens = md.parse(body(text))
@@ -119,23 +106,8 @@ def allowed(path):
     return {m.groups() for m in map(ALLOWED_LINE.match, lines) if m}
 
 
-def regex_hits(name, units, families):
-    hits = []
-    for start, section in units:
-        stripped = bans.strip(section, keep_lines=True)
-        for family in families:
-            for pattern in family["compiled"]:
-                for m in pattern.finditer(stripped):
-                    found = m.group(0)
-                    # A pattern that starts with \s can begin on a blank line above the hit.
-                    first = m.start() + len(found) - len(found.lstrip())
-                    line = start + stripped.count("\n", 0, first)
-                    hits.append((name, line, family["name"], " ".join(found.split())))
-    return hits
-
-
-def parser_hits(units, readability, nlp):
-    """Hits and word count for (name, line, section) units, parsed in one batch."""
+def parser_hits(units, families, readability, nlp):
+    """Hits of the parser families and word count for (name, line, section) units, parsed in one batch."""
     prepared = [readability.prose(section) for _, _, section in units]
     docs = iter(nlp.pipe([p for p in prepared if p], batch_size=32))
     hits, words = [], 0
@@ -143,17 +115,15 @@ def parser_hits(units, readability, nlp):
         words += len(prose.split())
         if prose:
             doc = next(docs)
-            for family, fn in readability.CHECKS.items():
+            for family in families:
                 # A long-gaps finding quotes a sentence that can span lines; one line fits a False hits entry.
-                hits += [(name, line, family, " ".join(found.split())) for found in fn(doc)]
+                hits += [(name, line, family, " ".join(found.split())) for found in readability.CHECKS[family](doc)]
     return hits, words
 
 
 def main(argv):
-    families = bans.load(*bans.FILES)
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--skip", action="append", default=[], metavar="GLOB", help="repo paths to leave out")
-    ap.add_argument("--skip-family", action="append", default=[], choices=[f["name"] for f in families], metavar="NAME")
     ap.add_argument("--against", metavar="REV", help="fail when headings, fences, links or numbers differ from REV")
     ap.add_argument("--allow", metavar="FILE", help="parser hits listed under '## False hits' in FILE pass")
     ap.add_argument("--rate-cap", type=float, metavar="N", help="fail above N parser hits per 1,000 words")
@@ -174,7 +144,14 @@ def main(argv):
             ap.error("--against, --allow and --rate-cap need the parser. " + NO_PARSER)
         print(NO_PARSER, file=sys.stderr)
     readability, nlp, md = parser or (None, None, None)
-    families = [f for f in families if f["name"] not in args.skip_family]
+    # The Gate walks up from the folder of the session as the host gives it, so no symlink is resolved here.
+    root = pathlib.Path(os.path.abspath(repo or pathlib.Path(args.target).parent))
+    try:
+        settings = config.load(root)
+    except (OSError, ValueError) as e:  # a person writes the settings files
+        ap.error(str(e))
+    for path in config.files(root):
+        print(f"settings: {path}", file=sys.stderr)
 
     if repo is None:
         files = [(name, pathlib.Path(name)) for name in [args.target, *args.paths]]
@@ -190,14 +167,16 @@ def main(argv):
     regex, units, problems = [], [], []
     for name, path in files:
         text = path.read_text(encoding="utf-8")
-        found = sections(text, md)
-        regex += regex_hits(name, found, families)
-        units += [(name, line, section) for line, section in found]
+        language, found = bans.scan(text, settings)
+        regex += [(name, h["line"], h["family"], h["found"]) for h in found]
+        # The parser has an English model. A short draft has no detected language and is parsed too.
+        if language in ("en", None):
+            units += [(name, line, section) for line, section in governed.sections(text)]
         if args.against and name in at_rev:
             old = git(repo, "show", f"{rev}:{name}").decode()
             problems += [f"{name}: {d}" for d in differences(old, text, md)]
 
-    parsed, words = parser_hits(units, readability, nlp) if parser else ([], 0)
+    parsed, words = parser_hits(units, settings["parser"], readability, nlp) if parser else ([], 0)
     for name, line, family, found in regex + parsed:
         print(f"{name}:{line} {family}: {found}")
     for problem in problems:

@@ -16,7 +16,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import nltk  # noqa: E402
 import spacy  # noqa: E402
 
-import bans  # noqa: E402
+import governed  # noqa: E402
 import parser_env  # noqa: E402
 from parser_env import MODEL  # noqa: E402
 
@@ -65,15 +65,12 @@ TABLE_ROW = re.compile(r"^[ \t]*\|")
 _nlp = []
 
 
-def prose(text):
-    """Gate-exempt spans removed, and one sentence-ended block per paragraph or list item.
+def prose(section):
+    """One section of governed.sections as one sentence-ended block per paragraph or list item.
 
-    Inline code stays as a noun, since code spans act as subjects. A list item
-    without a final period would otherwise run into the next one as one sentence.
+    A list item without a final period would otherwise run into the next one as one sentence.
     """
-    text = bans.FENCE.sub("\n", text)
-    text = bans.INLINE_CODE.sub("CODE", text)
-    text = EMPHASIS.sub("", LINK.sub(r"\1", bans.strip(text)))
+    text = EMPHASIS.sub("", LINK.sub(r"\1", section))
     blocks, current = [], []
     for line in text.splitlines() + [""]:
         item = LIST_ITEM.match(line)
@@ -193,7 +190,8 @@ CHECKS = {
 def check(text):
     if not _nlp:
         _nlp.append(spacy.load(MODEL))
-    text = prose(text)
+    # One parse for the whole reply: the limits of long-gaps were measured on whole replies.
+    text = "\n\n".join(p for p in (prose(section) for _, section in governed.sections(text)) if p)
     if not text:
         return []
     doc = _nlp[0](text)

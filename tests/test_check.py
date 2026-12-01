@@ -31,7 +31,8 @@ class CheckTest(unittest.TestCase):
     def run_check(self, *args, isolated=False):
         flags = ["-I", "-S"] if isolated else []
         # An empty data folder, so that a venv of the parser on this machine stays out of the run.
-        env = {**os.environ, "XDG_DATA_HOME": str(self.dir / "data")}
+        # A config folder of its own, so that the settings of the user stay out too.
+        env = {**os.environ, "XDG_DATA_HOME": str(self.dir / "data"), "XDG_CONFIG_HOME": str(self.dir / "config")}
         return subprocess.run([sys.executable, *flags, str(CHECK), *args], capture_output=True, text=True, env=env)
 
     def test_hit_exits_1_with_family_and_line(self):
@@ -43,13 +44,28 @@ class CheckTest(unittest.TestCase):
         out = self.run_check(self.write("a.md", CLEAN))
         self.assertEqual(out.returncode, 0, out.stdout)
 
-    def test_skip_family_drops_the_hit(self):
-        out = self.run_check("--skip-family", "copula-substitute", self.write("a.md", HIT))
+    def test_off_family_in_settings_drops_the_hit(self):
+        self.write(".skinsuit.json", '{"families": {"copula-substitute": "off"}}')
+        out = self.run_check(self.write("a.md", HIT))
         self.assertEqual(out.returncode, 0, out.stdout)
 
-    def test_unknown_family_is_an_error(self):
-        out = self.run_check("--skip-family", "no-such-family", self.write("a.md", CLEAN))
+    def test_unknown_family_in_settings_exits_2(self):
+        self.write(".skinsuit.json", '{"families": {"no-such-family": "off"}}')
+        out = self.run_check(self.write("a.md", CLEAN))
         self.assertEqual(out.returncode, 2)
+        self.assertIn("unknown family 'no-such-family'", out.stderr)
+
+    def test_settings_files_are_printed(self):
+        project = self.write(".skinsuit.json", "{}")
+        (self.dir / "config" / "skinsuit").mkdir(parents=True)
+        user = self.write("config/skinsuit/config.json", "{}")
+        out = self.run_check(self.write("a.md", CLEAN))
+        self.assertIn(f"settings: {user}\nsettings: {project}\n", out.stderr)
+
+    def test_english_families_skip_a_french_file(self):
+        text = "# Titre\n\nLe fichier est robust, et la commande le lit dans le dossier de la session qui est ouverte.\n"
+        out = self.run_check(self.write("a.md", text))
+        self.assertEqual(out.returncode, 0, out.stdout)
 
     def test_isolated_run_without_site_packages(self):
         for text, code in ((HIT, 1), (CLEAN, 0)):
@@ -83,12 +99,17 @@ class ReRunTest(unittest.TestCase):
         self.assertEqual(cmd[-1], "draft.md")
 
     def test_no_second_run_from_the_venv(self):
-        with mock.patch.object(check, "load_parser", return_value=None), \
+        # The run reads the settings, so its draft and its config folder are in a temporary folder.
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": os.path.join(tmp, "config")}), \
+                mock.patch.object(check, "load_parser", return_value=None), \
                 mock.patch.object(check.parser_env, "status", return_value="ready"), \
                 mock.patch.object(check.parser_env, "in_venv", return_value=True), \
                 mock.patch.object(check.subprocess, "run") as run, \
                 mock.patch("sys.stderr"), mock.patch("sys.stdout"):
-            check.main([str(SCRIPTS / "parser_env.py")])
+            draft = pathlib.Path(tmp, "draft.md")
+            draft.write_text(CLEAN, encoding="utf-8")
+            check.main([str(draft)])
         run.assert_not_called()
 
 

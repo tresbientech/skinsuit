@@ -107,6 +107,20 @@ class FindTest(unittest.TestCase):
         self.assertEqual([h["family"] for h in hits], ["em-dash"])
         self.assertEqual(bans.gate("The class serves as a base.", SETTINGS), (None, []))
 
+    def test_scan_runs_every_family_on_a_text_with_no_language(self):
+        language, hits = bans.scan("Le fichier est robust. The class serves as a base.", SETTINGS)
+        self.assertIsNone(language)
+        self.assertEqual([h["family"] for h in hits], ["copula-substitute", "banned-vocab"])
+
+    def test_scan_skips_the_english_families_on_a_french_text(self):
+        reply = "Le fichier est robust, et la commande le lit dans le dossier de la session qui est ouverte."
+        self.assertEqual(bans.scan(reply, SETTINGS), ("fr", []))
+
+    def test_scan_returns_every_hit_of_a_family(self):
+        text = "The hook reads the reply from the host, and it stores the hits for the next prompt of the session.\n"
+        _, hits = bans.scan(text + "The wall stands as a border.\n\nThe class serves as a base.\n", SETTINGS)
+        self.assertEqual([(h["found"], h["line"]) for h in hits], [("stands as", 2), ("serves as", 4)])
+
 
 if __name__ == "__main__":
     unittest.main()

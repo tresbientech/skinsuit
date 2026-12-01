@@ -77,6 +77,7 @@ class ConfigTest(unittest.TestCase):
         for data, message in (({"gate": "stop"}, "gate 'stop'"), ({"families": {"em-dash": "never"}}, "action 'never'"),
                               ({"families": {"nope": "off"}}, "unknown family 'nope'"), ({"bans": "x.json"}, "bans must be a JSON list"),
                               ({"bans": ["missing.json"]}, "bans file missing.json"), ("[1]", "JSON object"),
+                              ({"bans": [1]}, "bans must be a list of file names"),
                               ({"digest": "../../config/skinsuit/config.json"}, "outside the folder"),
                               ({"bans": ["/etc/passwd"]}, "outside the folder"),
                               ({"digest": "/etc/passwd"}, "outside the folder"),

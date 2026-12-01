@@ -64,6 +64,8 @@ def load(cwd):
             if not isinstance(data[key], TYPES[key]):
                 fail(f"{key} must be a JSON {TYPES[key].__name__}")
         for name in data.get("bans", []):
+            if not isinstance(name, str):
+                fail("bans must be a list of file names")
             target = inside(path, name)
             try:
                 for family in bans.load(target):

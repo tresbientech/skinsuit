@@ -81,6 +81,14 @@ def gate(text, settings):
     return language, first(find(flat, lines, select(settings["families"], language)))
 
 
+def scan(text, settings):
+    """The language of a file, and every hit. A file with no detected language gets every family."""
+    flat, lines = governed.flat(text)
+    language = lang.detect(flat, settings["stopwords"])
+    families = settings["families"] if language is None else select(settings["families"], language)
+    return language, find(flat, lines, families)
+
+
 def strip(text, keep_lines=False):
     """Drop spans the rules do not govern: code, and text quoted from elsewhere.
 

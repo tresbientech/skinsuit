@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 SCRIPTS = pathlib.Path(__file__).resolve().parents[1] / "skills" / "skinsuit" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
@@ -32,6 +33,8 @@ class RepoTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.repo = tmp.name
+        # A config folder with no file, so that the settings of the user stay out of the run.
+        self.config = str(pathlib.Path(self.repo, ".config"))
         git(self.repo, "init", "-q")
         git(self.repo, "config", "user.email", "t@example.com")
         git(self.repo, "config", "user.name", "t")
@@ -48,7 +51,8 @@ class RepoTest(unittest.TestCase):
     def scan(self, *args):
         """In-process run with the parser: (exit code, stdout)."""
         out = io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+        with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": self.config}), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
             try:
                 code = check.main([*args, self.repo])
             except SystemExit as exc:
@@ -57,7 +61,7 @@ class RepoTest(unittest.TestCase):
 
     def isolated(self, *args):
         """Run without site-packages and with an empty data folder, so without the parser."""
-        env = {**os.environ, "XDG_DATA_HOME": str(pathlib.Path(self.repo, ".data"))}
+        env = {**os.environ, "XDG_DATA_HOME": str(pathlib.Path(self.repo, ".data")), "XDG_CONFIG_HOME": self.config}
         return subprocess.run(
             [sys.executable, "-I", "-S", str(SCRIPTS / "check.py"), *args],
             capture_output=True, text=True, env=env,
@@ -91,6 +95,10 @@ class WithoutParserTest(RepoTest):
         path = pathlib.Path(self.repo, "a.md")
         path.write_text(CLEAN, encoding="utf-8")
         self.assertEqual(self.isolated("--skip", "x", str(path)).returncode, 2)
+
+    def test_indented_code_is_not_checked(self):
+        self.write("a.md", "# Title\n\nText.\n\n    The class serves as a base.\n")
+        self.assertEqual(self.isolated(self.repo).returncode, 0)
 
 
 @unittest.skipUnless(PARSER, "needs spaCy, en_core_web_trf, WordNet and markdown-it-py")
@@ -146,16 +154,21 @@ class WithParserTest(RepoTest):
         allow.write_text("## False hits\n\n- `a.md` noun-stack: `other`\n", encoding="utf-8")
         self.assertEqual(self.scan("--allow", str(allow))[0], 1)
 
-    def test_fence_comment_stays_in_one_section(self):
-        text = "# Title\n\nText.\n\n```sh\n# comment\nThe class serves as a base.\n```\n\nMore.\n"
-        md = check.load_parser()[2]
-        self.assertEqual([line for line, _ in check.sections(text, md)], [1])
-        self.write("a.md", text)
-        self.assertEqual(self.scan()[0], 0)
+    def test_off_parser_family_gives_no_hit(self):
+        self.write("a.md", NOUN_STACKS)
+        self.assertIn(" noun-stack: ", self.scan()[1])
+        pathlib.Path(self.repo, ".skinsuit.json").write_text('{"families": {"noun-stack": "off"}}', encoding="utf-8")
+        self.assertNotIn(" noun-stack: ", self.scan()[1])
 
-    def test_indented_code_is_not_checked(self):
-        self.write("a.md", "# Title\n\nText.\n\n    The class serves as a base.\n")
-        self.assertEqual(self.scan()[0], 0)
+    def test_draft_with_no_detected_language_is_parsed(self):
+        self.write("a.md", "# T\n\nThe backup file path list is long.\n")
+        self.assertIn(" noun-stack: ", self.scan()[1])
+
+    def test_french_file_is_not_parsed(self):
+        self.write("a.md", CLEAN)
+        words = self.scan()[1].splitlines()[-1]
+        self.write("b.md", "# Titre\n\nLe hook lit la réponse de l'hôte, et il garde les erreurs pour la prochaine demande de la session.\n")
+        self.assertEqual(self.scan()[1].splitlines()[-1], words)
 
     def test_invalid_rev_exits_2(self):
         self.write("a.md", CLEAN)

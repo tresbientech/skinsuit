@@ -141,6 +141,11 @@ class SectionsTest(unittest.TestCase):
     def test_exempt_run_is_one_empty_line(self):
         self.assertEqual(governed.sections("One.\n```\ncode\n```\n> quote\nTwo."), [(1, "One.\n\nTwo.")])
 
+    def test_fence_comment_stays_in_one_section(self):
+        text = "# Title\n\nText.\n\n```sh\n# comment\nThe class serves as a base.\n```\n\nMore.\n"
+        (first, body), = governed.sections(text)
+        self.assertEqual((first, body.split()), (1, ["Text.", "More."]))
+
     def test_section_without_text_is_left_out(self):
         self.assertEqual(self.sections("# One\n\n```\ncode\n```\n\n# Two\n\nBody."), [(7, "Body.")])
 
