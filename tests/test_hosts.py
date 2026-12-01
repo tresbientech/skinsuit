@@ -25,12 +25,21 @@ GEMINI_BEFORE = {"session_id": "g1", "transcript_path": "/tmp/t.json", "cwd": "/
                  "timestamp": "2026-11-30T10:01:00Z", "prompt": "next"}
 
 
+
+def no_download(root):
+    """A data folder whose fresh lock stands for a running install, so that no hook starts one."""
+    parser = pathlib.Path(root) / "data" / "skinsuit" / "parser"
+    parser.mkdir(parents=True)
+    (parser / "lock").touch()
+    return str(parser.parents[1])
+
 class HostTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = pathlib.Path(tmp.name)
-        self.env = {**os.environ, "XDG_STATE_HOME": str(self.root / "state"), "XDG_CONFIG_HOME": str(self.root / "config")}
+        self.env = {**os.environ, "XDG_STATE_HOME": str(self.root / "state"), "XDG_CONFIG_HOME": str(self.root / "config"),
+                    "XDG_DATA_HOME": no_download(self.root)}
 
     def hook(self, host, event, payload):
         payload = {**payload, "cwd": str(self.root)}

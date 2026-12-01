@@ -1,6 +1,6 @@
 """The private venv of the parser checks: its place, its status and its install.
 
-    python3 parser_env.py install   build the venv (about 1.3 GB)
+    python3 parser_env.py install   build the venv (about 1.7 GB on disk)
     python3 parser_env.py status    print missing, installing, failed or ready
     python3 parser_env.py python    print the path of the Python of the venv
 
@@ -22,6 +22,7 @@ REQUIREMENTS = HERE / "requirements-parser.txt"
 FAMILIES = ("noun-stack", "dropped-that", "inanimate-subject", "long-gaps")
 MODEL = "en_core_web_trf"
 LOCK_AGE = 3600  # seconds; an older lock belongs to an install that died
+RETRY = 24 * 3600  # seconds after a failure before the hooks install again
 TORCH_CPU = "https://download.pytorch.org/whl/cpu"
 GET_PIP = "https://bootstrap.pypa.io/get-pip.py"
 SMOKE = (
@@ -87,28 +88,27 @@ def build():
     venv = root() / "venv"
     shutil.rmtree(venv, ignore_errors=True)
     try:
-        run(sys.executable, "-m", "venv", venv)
+        run(sys.executable, "-I", "-m", "venv", venv)
     except subprocess.CalledProcessError:
         # Debian and Ubuntu ship venv without ensurepip unless python3-venv is installed.
         shutil.rmtree(venv, ignore_errors=True)
-        run(sys.executable, "-m", "venv", "--without-pip", venv)
+        run(sys.executable, "-I", "-m", "venv", "--without-pip", venv)
         script = root() / "get-pip.py"
         urllib.request.urlretrieve(GET_PIP, script)
-        run(python(), script, "--quiet")
-    pip = (python(), "-m", "pip", "install", "--quiet", "--disable-pip-version-check")
+        run(python(), "-I", script, "--quiet")
+    # -I keeps the modules of the current folder, a project of the user, out of the build.
+    pip = (python(), "-I", "-m", "pip", "install", "--quiet", "--disable-pip-version-check")
     # The default torch wheels of Linux and Windows carry CUDA, about 2 GB more.
     run(*pip, "torch", *(() if sys.platform == "darwin" else ("--index-url", TORCH_CPU)))
     run(*pip, "-r", REQUIREMENTS)
-    run(python(), "-m", "spacy", "download", MODEL)
-    run(python(), "-c", "import nltk, sys; sys.exit(not nltk.download('wordnet', download_dir=sys.argv[1], quiet=True, raise_on_error=True))", nltk_data())
-    run(python(), "-c", SMOKE, MODEL, nltk_data())
+    run(python(), "-I", "-m", "spacy", "download", MODEL)
+    run(python(), "-I", "-c", "import nltk, sys; sys.exit(not nltk.download('wordnet', download_dir=sys.argv[1], quiet=True, raise_on_error=True))", nltk_data())
+    run(python(), "-I", "-c", SMOKE, MODEL, nltk_data())
 
 
-def install():
-    """Build the venv once. Exit code 0 when the parser is ready."""
+def reserve():
+    """Take the lock of the install. False when a live install holds it."""
     r = root()
-    if status() == "ready":
-        return 0
     r.mkdir(parents=True, exist_ok=True)
     lock = r / "lock"
     if lock.exists() and time.time() - lock.stat().st_mtime >= LOCK_AGE:
@@ -116,24 +116,65 @@ def install():
     try:
         os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
     except FileExistsError:
-        print(f"skinsuit: another install of the parser is running ({lock})", file=sys.stderr)
+        return False
+    return True
+
+
+def release():
+    (root() / "lock").unlink()
+
+
+def fail(error):
+    (root() / "failed").write_text(json.dumps({"time": time.time(), "error": error, "shown": False}), encoding="utf-8")
+
+
+def due():
+    """True when the hooks should start an install: none yet, or a failure older than RETRY."""
+    s = status()
+    if s == "failed":
+        return time.time() - json.loads((root() / "failed").read_text(encoding="utf-8"))["time"] > RETRY
+    return s == "missing"
+
+
+def take_failure():
+    """The error of a failed install that no message has shown yet, which it marks as shown."""
+    path = root() / "failed"
+    if not path.exists():
+        return None
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data["shown"]:
+        return None
+    path.write_text(json.dumps({**data, "shown": True}), encoding="utf-8")
+    return data["error"]
+
+
+def install(reserved=False):
+    """Build the venv once. Exit code 0 when the parser is ready.
+
+    With reserved, the caller holds the lock already: the hooks take it before
+    they start this install, so that only one session announces it.
+    """
+    if status() == "ready":
+        return 0
+    if not reserved and not reserve():
+        print(f"skinsuit: another install of the parser is running ({root() / 'lock'})", file=sys.stderr)
         return 1
     try:
         build()
-        (r / "failed").unlink(missing_ok=True)
-        (r / "ready").write_text(json.dumps({"time": time.time(), "model": MODEL}), encoding="utf-8")
+        (root() / "failed").unlink(missing_ok=True)
+        (root() / "ready").write_text(json.dumps({"time": time.time(), "model": MODEL}), encoding="utf-8")
         return 0
     except (subprocess.CalledProcessError, OSError) as e:
-        (r / "failed").write_text(json.dumps({"time": time.time(), "error": str(e)}), encoding="utf-8")
+        fail(str(e))
         print(f"skinsuit: the install of the parser failed: {e}", file=sys.stderr)
         return 1
     finally:
-        lock.unlink()
+        release()
 
 
 def main(argv):
-    if argv == ["install"]:
-        return install()
+    if argv in (["install"], ["install", "--reserved"]):
+        return install(reserved=len(argv) == 2)
     if argv in (["status"], ["python"]):
         print(status() if argv == ["status"] else python())
         return 0

@@ -112,6 +112,11 @@ skinsuit has four parts:
 
 ## Install
 
+On its first session, the plugin installs its parser in the background: a
+private Python venv of about 1.7 GB, in `${XDG_DATA_HOME:-~/.local/share}/skinsuit/parser`. It needs
+Python 3.9 or later with its `venv` module. Until the install ends, the Gate
+runs only the regex bans.
+
 ### Claude Code
 
 ```text
@@ -146,6 +151,10 @@ prompt. With `"gate": "block"` in the settings, a reply with a hit of a
 blocking family is rewritten at once. The rewrite only gets reminders, so a
 reply is never blocked twice.
 
+Once the parser is installed, the Gate also parses each English reply in the
+background. Its hits for noun stacks, a dropped `that`, inanimate subjects and
+long gaps join the reminder of the next prompt, and they never block.
+
 A family can block only when `block` is true in its ban file. The shipped
 families set it when they hit people's text once per 10,000 words or less
 (`python3 evals/run.py corpus`).
@@ -178,7 +187,10 @@ skinsuit reads `~/.config/skinsuit/config.json`, then the first
 
 - `bans`: more ban files. A ban file with `lang` and `stopwords` adds a
   language: see "Add a language".
-- `families`: the action of a family: `remind`, `block` or `off`.
+- `families`: the action of a family: `remind`, `block` or `off`. The four
+  families of the parser (`noun-stack`, `dropped-that`, `inanimate-subject` and
+  `long-gaps`) take `remind` or `off`. With all four off, the plugin neither
+  installs nor runs the parser.
 - `digest`: a Markdown file to add before the Digest, in Claude Code, Codex CLI,
   and the installs for Cursor and Copilot CLI. Gemini CLI reads the Digest from
   the extension, without this file.
@@ -229,14 +241,16 @@ repo, limited to the paths after it. The command prints each hit with its line,
 and it exits 1 on a hit. Run it with `--help` for the other options.
 
 The regex bans need nothing but Python. The parser checks for readable
-sentences also need spaCy, its `en_core_web_trf` model, NLTK WordNet and
-markdown-it-py:
+sentences run on English, through the venv of the parser, which `check.py`
+finds on its own. The plugin installs that venv on its first session. To install
+it by hand:
 
 ```sh
-pip install -r skills/skinsuit/scripts/requirements-parser.txt
-python3 -m spacy download en_core_web_trf
-python3 -m nltk.downloader wordnet
+python3 skills/skinsuit/scripts/parser_env.py install
 ```
+
+To remove the parser, delete `${XDG_DATA_HOME:-~/.local/share}/skinsuit/parser`, and set its four
+families to `off` so that the plugin does not install it again.
 
 ## Tests
 

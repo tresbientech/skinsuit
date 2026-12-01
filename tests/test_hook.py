@@ -6,12 +6,23 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 HOOK = ROOT / "skills" / "skinsuit" / "scripts" / "hook.py"
+sys.path.insert(0, str(HOOK.parent))
+import hook  # noqa: E402
 HIT = "The class serves as a base for the parser, and the tests of the module use it for the checks."
 DIGEST = (ROOT / "skills" / "skinsuit" / "digest.md").read_text(encoding="utf-8")
 
+
+
+def no_download(root):
+    """A data folder whose fresh lock stands for a running install, so that no hook starts one."""
+    parser = pathlib.Path(root) / "data" / "skinsuit" / "parser"
+    parser.mkdir(parents=True)
+    (parser / "lock").touch()
+    return str(parser.parents[1])
 
 class HookBase(unittest.TestCase):
     """A temporary state, config and data folder, and helpers that run the hook."""
@@ -19,10 +30,16 @@ class HookBase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        # An empty data folder, so that a venv of the parser on this machine stays out of the run.
+        # A data folder of its own, so that a venv of the parser on this machine stays out of the run.
         self.env = {**os.environ, "XDG_STATE_HOME": self.tmp.name, "XDG_CONFIG_HOME": os.path.join(self.tmp.name, "config"),
-                    "XDG_DATA_HOME": os.path.join(self.tmp.name, "data")}
+                    "XDG_DATA_HOME": no_download(self.data_root())}
         self.state = pathlib.Path(self.tmp.name) / "skinsuit"
+
+    def data_root(self):
+        """A folder apart from the state, so that tests that list the state files do not see the data."""
+        data = tempfile.TemporaryDirectory()
+        self.addCleanup(data.cleanup)
+        return data.name
 
     def hook(self, *args, payload=None):
         stdin = json.dumps(payload) if isinstance(payload, dict) else (payload or "")
@@ -192,7 +209,7 @@ class ParserGateTest(HookBase):
         """A parser venv marked ready, whose Python runs body."""
         root = pathlib.Path(self.env["XDG_DATA_HOME"]) / "skinsuit" / "parser"
         python = root / "venv" / "bin" / "python"
-        python.parent.mkdir(parents=True)
+        python.parent.mkdir(parents=True, exist_ok=True)
         python.write_text(f"#!/bin/sh\n{body}\n")
         python.chmod(0o755)
         (root / "ready").write_text("{}")
@@ -253,7 +270,7 @@ class ParserGateTest(HookBase):
         self.assertEqual(sorted(p.name for p in folder.iterdir() if p.name.startswith("x.")), [])
 
     def test_doctor_prints_the_parser(self):
-        self.assertIn("parser: missing in", self.hook("doctor", "claude").stdout)
+        self.assertIn("parser: installing in", self.hook("doctor", "claude").stdout)
 
     def test_parse_round_trip(self):
         paths = nltk_paths()
@@ -268,6 +285,75 @@ class ParserGateTest(HookBase):
         out = self.prompt()
         self.assertIn("noun-stack", out["hookSpecificOutput"]["additionalContext"])
         self.assertIsNone(self.prompt())
+
+
+class ParserInstallTest(unittest.TestCase):
+    """SessionStart starts the install of the parser. The hook runs in-process, with the start of the process replaced."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = pathlib.Path(tmp.name)
+        names = {"XDG_STATE_HOME": "state", "XDG_CONFIG_HOME": "config", "XDG_DATA_HOME": "data"}
+        env = mock.patch.dict(os.environ, {k: str(self.dir / v) for k, v in names.items()})
+        env.start()
+        self.addCleanup(env.stop)
+        self.root = self.dir / "data" / "skinsuit" / "parser"
+        spawn = mock.patch.object(hook.parser_env, "spawn")
+        self.spawn = spawn.start()
+        self.addCleanup(spawn.stop)
+
+    def start(self):
+        raw = json.dumps({"session_id": "s1", "source": "startup", "cwd": str(self.dir)}).encode()
+        out, entry = hook.run("claude", "session-start", raw)
+        self.assertNotIn("error", entry)
+        return out.get("systemMessage")
+
+    def failed(self, age, error="pip exited with 1"):
+        self.root.mkdir(parents=True)
+        data = {"time": time.time() - age, "error": error, "shown": False}
+        (self.root / "failed").write_text(json.dumps(data))
+
+    def test_missing_parser_starts_one_install(self):
+        self.assertIn("installing its parser", self.start())
+        self.assertEqual(self.spawn.call_args.args[0][-2:], ["install", "--reserved"])
+        self.assertTrue((self.root / "lock").exists(), "the hook holds the lock for the install")
+        self.assertIsNone(self.start())
+        self.assertEqual(self.spawn.call_count, 1)
+
+    def test_recent_failure_shows_once_without_an_install(self):
+        self.failed(age=60)
+        message = self.start()
+        self.assertIn("pip exited with 1", message)
+        self.assertIn("parser.log", message)
+        self.assertIsNone(self.start())
+        self.spawn.assert_not_called()
+
+    def test_old_failure_installs_again_with_its_error(self):
+        self.failed(age=hook.parser_env.RETRY + 60, error="boom")
+        message = self.start()
+        self.assertIn("installing its parser", message)
+        self.assertIn("boom", message)
+        self.spawn.assert_called_once()
+
+    def test_no_install_with_the_parser_families_off(self):
+        (self.dir / "config" / "skinsuit").mkdir(parents=True)
+        off = {name: "off" for name in hook.parser_env.FAMILIES}
+        (self.dir / "config" / "skinsuit" / "config.json").write_text(json.dumps({"families": off}))
+        self.assertIsNone(self.start())
+        self.spawn.assert_not_called()
+
+    def test_no_install_when_ready(self):
+        self.root.mkdir(parents=True)
+        (self.root / "ready").write_text("{}")
+        self.assertIsNone(self.start())
+        self.spawn.assert_not_called()
+
+    def test_failed_start_records_the_failure(self):
+        self.spawn.side_effect = OSError("no such file")
+        self.assertIn("did not start", self.start())
+        self.assertEqual(hook.parser_env.status(), "failed")
+        self.assertFalse((self.root / "lock").exists())
 
 if __name__ == "__main__":
     unittest.main()

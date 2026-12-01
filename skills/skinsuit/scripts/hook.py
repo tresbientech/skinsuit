@@ -144,10 +144,35 @@ def parsed_hits(path, settings):
     return hits
 
 
+def parser_note(settings):
+    """Start the install of the parser when it is due. The message for the user, or None."""
+    if not settings["parser"]:
+        return None
+    log = state_dir() / "parser.log"
+    if parser_env.due() and parser_env.reserve():
+        previous = parser_env.take_failure()
+        try:
+            parser_env.spawn([sys.executable, "-I", HERE / "parser_env.py", "install", "--reserved"], log)
+        except OSError as e:
+            parser_env.fail(f"the install did not start: {e}")
+            parser_env.release()
+            return f"skinsuit: the install of its parser did not start: {e}"
+        note = (f"skinsuit is installing its parser in the background: about 1.7 GB on disk, in "
+                f"{parser_env.root()}. Its checks start when the install ends. Log: {log}")
+        return note + (f" The last install failed: {previous}" if previous else "")
+    error = parser_env.take_failure()
+    return f"skinsuit: the install of its parser failed: {error}. Log: {log}" if error else None
+
+
 def on_session_start(host, payload, path, entry, settings):
     if read_state(path)["off"]:
         return None
-    return context(host, "session-start", digest(settings))
+    out = context(host, "session-start", digest(settings))
+    note = parser_note(settings)
+    if note:
+        out["systemMessage"] = note
+        entry["parser"] = parser_env.status()
+    return out
 
 
 def on_reply(host, payload, path, entry, settings):

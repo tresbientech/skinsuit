@@ -75,7 +75,7 @@ class ParserEnvTest(unittest.TestCase):
 
         def run(cmd, **kwargs):
             calls.append(cmd)
-            if cmd[1:3] == ["-m", "venv"] and "--without-pip" not in cmd:
+            if cmd[2:4] == ["-m", "venv"] and "--without-pip" not in cmd:
                 raise subprocess.CalledProcessError(1, cmd)
 
         with mock.patch.object(parser_env.subprocess, "run", side_effect=run), \
@@ -83,7 +83,7 @@ class ParserEnvTest(unittest.TestCase):
             self.assertEqual(parser_env.install(), 0)
         fetch.assert_called_once_with(parser_env.GET_PIP, self.root / "get-pip.py")
         self.assertIn("--without-pip", calls[1])
-        self.assertEqual(calls[2][:2], [str(parser_env.python()), str(self.root / "get-pip.py")])
+        self.assertEqual(calls[2][:3], [str(parser_env.python()), "-I", str(self.root / "get-pip.py")])
         self.assertEqual(parser_env.status(), "ready")
 
 

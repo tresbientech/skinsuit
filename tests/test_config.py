@@ -17,6 +17,14 @@ DASH = "The class is a base for the parser — and the tests of the module use i
 GERMAN = "Die Klasse ist die Basis für den Parser, und die Tests des Moduls nutzen sie für die Prüfung der Daten und der Regeln."
 
 
+
+def no_download(root):
+    """A data folder whose fresh lock stands for a running install, so that no hook starts one."""
+    parser = pathlib.Path(root) / "data" / "skinsuit" / "parser"
+    parser.mkdir(parents=True)
+    (parser / "lock").touch()
+    return str(parser.parents[1])
+
 class ConfigTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -27,7 +35,8 @@ class ConfigTest(unittest.TestCase):
         self.project = self.root / "project"
         self.cwd = self.project / "src" / "lib"
         self.cwd.mkdir(parents=True)
-        self.env = {**os.environ, "XDG_STATE_HOME": str(self.root / "state"), "XDG_CONFIG_HOME": str(self.root / "config")}
+        self.env = {**os.environ, "XDG_STATE_HOME": str(self.root / "state"), "XDG_CONFIG_HOME": str(self.root / "config"),
+                    "XDG_DATA_HOME": no_download(self.root)}
 
     def write(self, path, data):
         path.write_text(json.dumps(data) if isinstance(data, dict) else data, encoding="utf-8")

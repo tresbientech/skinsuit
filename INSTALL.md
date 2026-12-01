@@ -21,12 +21,14 @@ was before the install.
 
 The extension has the Digest. The installer adds the hooks of the Gate to
 `~/.gemini/settings.json`. According to the site of Gemini CLI, Antigravity
-CLI replaced it on 18 June 2026.
+CLI replaced it on 18 June 2026. The hooks of Gemini CLI start no install of
+the parser, so the last command below installs it.
 
 ```sh
 gemini extensions install https://github.com/tresbientech/skinsuit
 git clone https://github.com/tresbientech/skinsuit
 python3 skinsuit/scripts/install.py gemini
+python3 skinsuit/skills/skinsuit/scripts/parser_env.py install
 ```
 
 ## Cursor

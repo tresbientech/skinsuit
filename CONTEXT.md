@@ -88,6 +88,8 @@ _Avoid_: summary, activation rule
   **Chat reply**. Blocking the reply is a setting that is off by default.
 - A **Rewrite** applies to **Written content** that already exists.
 - The **Gate** uses the **Ban families** of the language of the reply.
+- Once the parser is installed, the **Gate** also checks the readable sentences
+  of an English **Chat reply**. These hits only remind.
 - A **Ban family** that ships with skinsuit blocks only when the corpus of its
   language measures its **False hits**. Without a corpus, it reminds.
 - A **Reading test** compares two texts from one prompt: one written with
