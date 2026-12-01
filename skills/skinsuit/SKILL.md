@@ -105,9 +105,9 @@ These shapes mark text by a model.
 
 Give the facts: what a thing is, and what it does. Label a guess as a
 hypothesis, with its evidence. Give each recommendation with its reason. Leave
-out other interpretation, and hedging. Write about the subject, not about how
-you wrote the text. Name an older version only in a change record, release
-notes or an upgrade guide.
+out other interpretation, and hedging. Use the first person only in a text that
+a person signs. Write about the subject, not about how you wrote the text. Name
+an older version only in a change record, release notes or an upgrade guide.
 
 ### Structure
 
