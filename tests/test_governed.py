@@ -41,6 +41,7 @@ PARITY = [
     f"<! {TELL}",
     f"<pre>\ncode\n</pre>\n{TELL}",
     f"<script>\nx()\n</script>\n{TELL}",
+    f"<style>\ncode\n</textarea>\n{TELL}\n</style>",
     f"Intro.\n\n<the cache serves as a fallback, and more>\n{TELL}",
     f"Intro.\n\n<div class=\"note\" hidden>\n{TELL}\n</div>\n\nAfter.",
 ]
@@ -100,6 +101,7 @@ class FlatTest(unittest.TestCase):
 
     def test_pre_block_ends_at_its_closing_tag(self):
         self.assertEqual(read(f"<pre>\ncode\n</pre>\n{TELL}"), [4])
+        self.assertEqual(read(f"<style>\ncode\n</textarea>\n{TELL}\n</style>"), [4, 5])
 
     def test_prose_between_angle_brackets_is_read(self):
         self.assertEqual(read(f"Intro.\n\n<the cache serves as a fallback, and more>\n{TELL}"), [1, 3, 4])

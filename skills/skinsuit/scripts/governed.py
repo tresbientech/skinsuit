@@ -25,8 +25,10 @@ ATTRIBUTE = r"""[ \t]+[A-Za-z_:][\w.:-]*(?:[ \t]*=[ \t]*(?:[^\s"'=<>`]+|'[^']*'|
 # tag has no attribute. An autolink such as <https://example.com> has a colon
 # after its name, and prose between angle brackets has punctuation.
 TAG = re.compile(rf"[ \t]{{0,3}}<(?:/(?={NAME}[ \t]*>))?({NAME})(?:{ATTRIBUTE})*[ \t]*/?>[ \t]*$")
-# The block of one of these tags ends at its closing tag. The block of any other tag ends at a blank line.
+# The block of one of these tags ends at the first closing tag of the four, as
+# in CommonMark. The block of any other tag ends at a blank line.
 RAW = ("pre", "script", "style", "textarea")
+RAW_END = re.compile(rf"</(?:{'|'.join(RAW)})>", re.I)
 FIELD = re.compile(r"[a-z][a-z0-9_-]*:[ \t]+\S.*")
 INDENT = re.compile(r"(?: {4}|\t)")
 
@@ -85,9 +87,8 @@ def classify(lines):
             ending = MARKUP_END[markup.group(1)]
             end = next((j for j in (i, *rest) if ending in lines[j]), len(lines) - 1)
         elif after_blank and (tag := TAG.match(line)):
-            name = tag.group(1).lower()
-            if name in RAW and "</" not in tag.group(0):
-                end = next((j for j in (i, *rest) if f"</{name}>" in lines[j].lower()), len(lines) - 1)
+            if tag.group(1).lower() in RAW and "</" not in tag.group(0):
+                end = next((j for j in (i, *rest) if RAW_END.search(lines[j])), len(lines) - 1)
             else:
                 end = next((j for j in rest if not lines[j].strip()), len(lines)) - 1
         elif QUOTE.match(line):
