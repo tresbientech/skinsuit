@@ -153,8 +153,9 @@ background. Its hits for noun stacks, a dropped `that`, inanimate subjects and
 long gaps join the reminder of the next prompt, and they never block.
 
 A family can block only when `block` is true in its ban file. The shipped
-families set it when they hit people's text once per 10,000 words or less
-(`python3 evals/run.py corpus`).
+families set it when they hit text written by people once per 10,000 words
+or less. The [guide for contributors](https://github.com/tresbientech/skinsuit/blob/dev/CONTRIBUTING.md) has the command
+that measures it.
 
 To see what the hooks did, run `doctor` with the name of the host. To run one
 payload again, use `replay`:
@@ -210,21 +211,11 @@ To write one:
 3. Write the families. Each one has `lang` set to the code, a `phrasing` in
    the language, and its regular expressions in `patterns`.
 
-For your own use, list the file under `bans` in your settings. To add it to
-skinsuit, put it in `skills/skinsuit/scripts/bans/`, which every part of
-skinsuit reads. Then run the checks:
-
-```sh
-python3 scripts/compile_digest.py
-python3 evals/run.py corpus
-python3 -m unittest discover -s tests
-```
-
-A family blocks only when a corpus measures its false hits. Without a corpus,
-set no `block` key, and the family only reminds. To add a corpus, put texts
-written by people under `evals/corpus/es-*.txt`, and list each one with its
-license in `evals/corpus/SOURCES.md`. The parser checks for readable sentences
-run on English only.
+For your own use, list the file under `bans` in your settings. Set no
+`block` key, so that each family only reminds. To add the language to
+skinsuit, follow the
+[guide for contributors](https://github.com/tresbientech/skinsuit/blob/dev/CONTRIBUTING.md).
+The parser checks for readable sentences run on English only.
 
 ## Check a draft
 
@@ -256,18 +247,11 @@ python3 skills/skinsuit/scripts/parser_env.py install
 To remove the parser, delete `${XDG_DATA_HOME:-~/.local/share}/skinsuit/parser`, and set its four
 families to `off` so that the plugin does not install it again.
 
-## Tests
+## Contribute
 
-```sh
-python3 -m unittest discover -s tests
-python3 evals/run.py static
-python3 scripts/compile_digest.py --check
-python3 evals/run.py corpus
-```
-
-CI runs these four. The behavioral evals and the build of the Reading test
-call the claude CLI, so they spend tokens, and they refuse to run in CI. See
-`evals/README.md`.
+The branch `main` has only the files that run on your machine. The work, the
+tests and the evals are on the branch `dev`, so send pull requests to `dev`.
+The [guide for contributors](https://github.com/tresbientech/skinsuit/blob/dev/CONTRIBUTING.md) has the checks to run.
 
 ## Credits
 
@@ -278,7 +262,7 @@ by WikiProject AI Cleanup, and on
 license. The parser checks follow Clark, Martin and Mahowald,
 [Why is AI-generated language so hard to understand?](https://arxiv.org/html/2610.29162v1)
 (arXiv 2610.29162). The corpus has Python PEPs and articles of the French
-Wikipedia (`evals/corpus/SOURCES.md`).
+Wikipedia, listed in the [corpus sources](https://github.com/tresbientech/skinsuit/blob/dev/evals/corpus/SOURCES.md).
 
 ## See also
 
@@ -290,5 +274,6 @@ Wikipedia (`evals/corpus/SOURCES.md`).
 
 ## License
 
-MIT. See `LICENSE.txt`. The French files of `evals/corpus/` are under CC BY-SA
-3.0.
+MIT. See `LICENSE.txt`. The French files of the
+[corpus](https://github.com/tresbientech/skinsuit/tree/dev/evals/corpus) are
+under CC BY-SA 3.0.
