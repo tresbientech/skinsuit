@@ -8,6 +8,7 @@ This module imports neither spaCy nor NLTK, so every script of the skill can
 import it.
 """
 
+import hashlib
 import json
 import os
 import pathlib
@@ -68,12 +69,34 @@ def spawn(cmd, log):
         )
 
 
+def build_id():
+    """The hash of what an install builds: the requirements and the model."""
+    return hashlib.sha256(REQUIREMENTS.read_bytes() + MODEL.encode()).hexdigest()[:16]
+
+
+def write_json(path, data):
+    # Through a rename, so that a full disk leaves the old file and never half a file.
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def age(path):
+    """Seconds since path changed, or None when it does not exist."""
+    try:
+        return time.time() - path.stat().st_mtime
+    except FileNotFoundError:
+        return None
+
+
 def status():
     r = root()
-    lock = r / "lock"
-    if (r / "ready").exists():
+    ready = r / "ready"
+    # A new Python or a new version of skinsuit leaves a venv that no longer fits: it installs again.
+    if ready.exists() and python().exists() and json.loads(ready.read_text(encoding="utf-8"))["build"] == build_id():
         return "ready"
-    if lock.exists() and time.time() - lock.stat().st_mtime < LOCK_AGE:
+    lock_age = age(r / "lock")
+    if lock_age is not None and lock_age < LOCK_AGE:
         return "installing"
     if (r / "failed").exists():
         return "failed"
@@ -81,6 +104,8 @@ def status():
 
 
 def run(*args):
+    # A slow download takes longer than LOCK_AGE in total, so each step renews the lock.
+    os.utime(root() / "lock")
     subprocess.run([str(a) for a in args], check=True)
 
 
@@ -111,8 +136,9 @@ def reserve():
     r = root()
     r.mkdir(parents=True, exist_ok=True)
     lock = r / "lock"
-    if lock.exists() and time.time() - lock.stat().st_mtime >= LOCK_AGE:
-        lock.unlink()
+    lock_age = age(lock)
+    if lock_age is not None and lock_age >= LOCK_AGE:
+        lock.unlink(missing_ok=True)
     try:
         os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
     except FileExistsError:
@@ -125,7 +151,13 @@ def release():
 
 
 def fail(error):
-    (root() / "failed").write_text(json.dumps({"time": time.time(), "error": error, "shown": False}), encoding="utf-8")
+    write_json(root() / "failed", {"time": time.time(), "error": error, "shown": False})
+
+
+def break_ready(error):
+    """Record that the venv no longer runs, so that the hooks install it again after RETRY."""
+    (root() / "ready").unlink(missing_ok=True)
+    fail(error)
 
 
 def due():
@@ -144,7 +176,7 @@ def take_failure():
     data = json.loads(path.read_text(encoding="utf-8"))
     if data["shown"]:
         return None
-    path.write_text(json.dumps({**data, "shown": True}), encoding="utf-8")
+    write_json(path, {**data, "shown": True})
     return data["error"]
 
 
@@ -155,6 +187,8 @@ def install(reserved=False):
     they start this install, so that only one session announces it.
     """
     if status() == "ready":
+        if reserved:
+            release()
         return 0
     if not reserved and not reserve():
         print(f"skinsuit: another install of the parser is running ({root() / 'lock'})", file=sys.stderr)
@@ -162,7 +196,7 @@ def install(reserved=False):
     try:
         build()
         (root() / "failed").unlink(missing_ok=True)
-        (root() / "ready").write_text(json.dumps({"time": time.time(), "model": MODEL}), encoding="utf-8")
+        write_json(root() / "ready", {"time": time.time(), "model": MODEL, "build": build_id()})
         return 0
     except (subprocess.CalledProcessError, OSError) as e:
         fail(str(e))

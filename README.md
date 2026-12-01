@@ -112,10 +112,11 @@ skinsuit has four parts:
 
 ## Install
 
-On its first session, the plugin installs its parser in the background: a
-private Python venv of about 1.7 GB, in `${XDG_DATA_HOME:-~/.local/share}/skinsuit/parser`. It needs
-Python 3.9 or later with its `venv` module. Until the install ends, the Gate
-runs only the regex bans.
+In Claude Code and Codex CLI, the plugin installs its parser in the background
+on its first session. The parser is a private Python venv of about 1.7 GB, in
+`${XDG_DATA_HOME:-~/.local/share}/skinsuit/parser`. It needs Python 3.9 or
+later with its `venv` module. Until the install ends, the Gate runs only the
+regex bans.
 
 ### Claude Code
 

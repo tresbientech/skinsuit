@@ -30,6 +30,12 @@ class ParserEnvTest(unittest.TestCase):
         path.write_text("{}", encoding="utf-8")
         os.utime(path, (time.time() - age,) * 2)
 
+    def make_ready(self):
+        python = parser_env.python()
+        python.parent.mkdir(parents=True, exist_ok=True)
+        python.touch()
+        (self.root / "ready").write_text(json.dumps({"build": parser_env.build_id()}))
+
     def test_status_follows_the_markers(self):
         self.assertEqual(parser_env.status(), "missing")
         self.mark("failed")
@@ -38,7 +44,7 @@ class ParserEnvTest(unittest.TestCase):
         self.assertEqual(parser_env.status(), "failed", "a dead lock")
         self.mark("lock")
         self.assertEqual(parser_env.status(), "installing")
-        self.mark("ready")
+        self.make_ready()
         self.assertEqual(parser_env.status(), "ready")
 
     def test_python_of_the_venv_per_platform(self):
@@ -58,7 +64,7 @@ class ParserEnvTest(unittest.TestCase):
         self.assertFalse((self.root / "lock").exists())
 
     def test_install_after_ready_downloads_nothing(self):
-        self.mark("ready")
+        self.make_ready()
         with mock.patch.object(parser_env.subprocess, "run") as run:
             self.assertEqual(parser_env.install(), 0)
         run.assert_not_called()
@@ -84,8 +90,7 @@ class ParserEnvTest(unittest.TestCase):
         fetch.assert_called_once_with(parser_env.GET_PIP, self.root / "get-pip.py")
         self.assertIn("--without-pip", calls[1])
         self.assertEqual(calls[2][:3], [str(parser_env.python()), "-I", str(self.root / "get-pip.py")])
-        self.assertEqual(parser_env.status(), "ready")
-
+        self.assertTrue((self.root / "ready").exists())
 
     def test_spawn_returns_before_the_child_ends(self):
         signal = self.root / "go"
@@ -94,6 +99,40 @@ class ParserEnvTest(unittest.TestCase):
         self.assertIsNone(proc.poll(), "the child still waits for its signal")
         signal.touch()
         self.assertEqual(proc.wait(timeout=30), 0)
+
+    def test_ready_needs_the_python_and_the_build_of_the_venv(self):
+        self.make_ready()
+        parser_env.python().unlink()
+        self.assertEqual(parser_env.status(), "missing", "the base Python of the venv is gone")
+        self.make_ready()
+        (self.root / "ready").write_text(json.dumps({"build": "an older build"}))
+        self.assertEqual(parser_env.status(), "missing", "new requirements or a new model")
+
+    def test_reserve_takes_a_dead_lock(self):
+        self.mark("lock", age=parser_env.LOCK_AGE + 1)
+        self.assertTrue(parser_env.reserve())
+        self.assertLess(parser_env.age(self.root / "lock"), 60)
+
+    def test_each_step_renews_the_lock(self):
+        self.mark("lock", age=parser_env.LOCK_AGE - 1)
+        with mock.patch.object(parser_env.subprocess, "run"):
+            parser_env.run("pip")
+        self.assertEqual(parser_env.status(), "installing")
+        self.assertLess(parser_env.age(self.root / "lock"), 60)
+
+    def test_reserved_install_after_ready_frees_the_lock(self):
+        self.make_ready()
+        self.mark("lock")
+        self.assertEqual(parser_env.install(reserved=True), 0)
+        self.assertFalse((self.root / "lock").exists())
+
+    def test_readability_names_the_families_of_parser_env(self):
+        try:
+            import readability
+        except (ImportError, LookupError):
+            self.skipTest("needs spaCy and WordNet")
+        self.assertEqual(set(readability.PHRASING), set(parser_env.FAMILIES))
+        self.assertEqual(set(readability.CHECKS), set(parser_env.FAMILIES))
 
 
 if __name__ == "__main__":

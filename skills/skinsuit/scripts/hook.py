@@ -40,6 +40,7 @@ DIGEST = HERE.parent / "digest.md"
 DIGEST_LIMIT = 10_000
 OFF_PHRASES = ("stop skinsuit", "normal mode")
 ON_PHRASE = "skinsuit"
+STALE = 120  # seconds; a parse job deletes its reply file within seconds of its start
 
 # Codex CLI uses the events and fields of Claude Code.
 CLAUDE = {
@@ -100,12 +101,12 @@ def write_state(path, state):
 
 def clean(host):
     cutoff = time.time() - MAX_AGE
-    for pattern in ("*.json", "*.payload", "*.reply", "*.tmp"):
-        for path in (state_dir() / host).glob(pattern):
-            # A parser job or a prompt can delete a file after the glob.
-            with contextlib.suppress(FileNotFoundError):
-                if path.stat().st_mtime < cutoff:
-                    path.unlink()
+    folder = state_dir() / host
+    for path in [*folder.glob("*.json"), *folder.glob("*.payload"), *(folder / "parser").glob("*")]:
+        # A parser job or a prompt can delete a file after the glob.
+        with contextlib.suppress(FileNotFoundError):
+            if path.stat().st_mtime < cutoff:
+                path.unlink()
 
 
 def context(host, event, text):
@@ -127,18 +128,27 @@ def listing(hits):
 
 def start_parse(path, text):
     """Write the reply next to the state of its session and start the parser on it, without a wait."""
+    folder = path.parent / "parser"
+    folder.mkdir(mode=0o700, exist_ok=True)
     name = f"{path.stem}.{uuid.uuid4().hex}"
-    reply, out = path.parent / f"{name}.reply", path.parent / f"{name}.parsed.json"
-    # The file has the reply, so only the owner may read it.
-    with os.fdopen(os.open(reply, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+    reply, out = folder / f"{name}.reply", folder / f"{name}.parsed.json"
+    # The file has the reply, so only the owner may read it. A host can send a lone surrogate.
+    with os.fdopen(os.open(reply, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8", errors="replace") as f:
         f.write(text)
     parser_env.spawn([parser_env.python(), "-I", HERE / "readability.py", "--job", reply, out], state_dir() / "parser.log")
 
 
 def parsed_hits(path, settings):
     """The hits of the finished parser jobs of the session, of the families that are on. It deletes their files."""
+    folder = path.parent / "parser"
+    for reply in folder.glob(f"{path.stem}.*.reply"):
+        reply_age = parser_env.age(reply)
+        # A reply that no job took within STALE means that the Python of the venv no longer runs.
+        if reply_age is not None and reply_age > STALE:
+            reply.unlink(missing_ok=True)
+            parser_env.break_ready(f"a parse did not start; see {state_dir() / 'parser.log'}")
     hits = []
-    for result in sorted(path.parent.glob(f"{path.stem}.*.parsed.json")):
+    for result in sorted(folder.glob(f"{path.stem}.*.parsed.json")):
         hits += [h for h in json.loads(result.read_text(encoding="utf-8")) if h["family"] in settings["parser"]]
         result.unlink()
     return hits
@@ -168,7 +178,11 @@ def on_session_start(host, payload, path, entry, settings):
     if read_state(path)["off"]:
         return None
     out = context(host, "session-start", digest(settings))
-    note = parser_note(settings)
+    try:
+        note = parser_note(settings)
+    except Exception as e:  # the Digest goes out even when the install of the parser cannot start
+        entry["parser_error"] = f"{type(e).__name__}: {e}"
+        note = f"skinsuit: the install of its parser could not start: {e}"
     if note:
         out["systemMessage"] = note
         entry["parser"] = parser_env.status()
@@ -198,11 +212,14 @@ def on_reply(host, payload, path, entry, settings):
         entry["block"] = len(blocked)
         reason = "skinsuit: this reply broke these rules. Rewrite it without them:\n" + listing(blocked)
         return {"decision": HOSTS[host]["decision"], "reason": reason}
-    if language == "en" and settings["parser"] and parser_env.status() == "ready":
-        start_parse(path, text)
-        entry["parse"] = True
     state["pending"] = hits
     write_state(path, state)
+    if language == "en" and settings["parser"] and parser_env.status() == "ready":
+        try:
+            start_parse(path, text)
+            entry["parse"] = True
+        except OSError as e:  # the regex hits are saved above; the parse skips this reply
+            entry["parse_error"] = f"{type(e).__name__}: {e}"
     return None
 
 
@@ -274,7 +291,7 @@ def doctor(host):
     for line in lines[-5:]:
         print(f"  {line}")
     print(f"parser: {parser_env.status()} in {parser_env.root()}")
-    states = sorted((p for p in (state_dir() / host).glob("*.json") if SESSION_ID.fullmatch(p.stem)), key=lambda p: p.stat().st_mtime)
+    states = sorted((state_dir() / host).glob("*.json"), key=lambda p: p.stat().st_mtime)
     print(f"newest state: {states[-1].name} {states[-1].read_text(encoding='utf-8')}" if states else "newest state: none")
     for last in sorted((state_dir() / host).glob("last-*.payload")):
         print(f"last payload: {last}")

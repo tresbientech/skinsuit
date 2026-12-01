@@ -14,7 +14,7 @@ import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import bans
+import bans  # noqa: E402
 import parser_env  # noqa: E402
 
 TYPES = {"bans": list, "families": dict, "digest": str, "gate": str}

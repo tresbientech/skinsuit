@@ -23,8 +23,8 @@ import bans  # noqa: E402
 import parser_env  # noqa: E402
 
 NO_PARSER = (
-    "note: the parser checks need spaCy, en_core_web_trf, NLTK WordNet and "
-    "markdown-it-py; only the regex bans ran"
+    "note: the parser checks need the venv of the parser "
+    "(python3 skills/skinsuit/scripts/parser_env.py install); only the regex bans ran"
 )
 INSTALLED = re.compile(r"(^|/)(vendor|node_modules|contrib)/|^web/core/")
 NUMBER = re.compile(r"(?:(?<!\w)[+-])?[0-9]+(?:[.,:/-][0-9]+)*[%‰]?")

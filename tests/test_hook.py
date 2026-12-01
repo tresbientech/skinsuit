@@ -212,14 +212,15 @@ class ParserGateTest(HookBase):
         python.parent.mkdir(parents=True, exist_ok=True)
         python.write_text(f"#!/bin/sh\n{body}\n")
         python.chmod(0o755)
-        (root / "ready").write_text("{}")
+        (root / "ready").write_text(json.dumps({"build": hook.parser_env.build_id()}))
+        return root
 
     def results(self, suffix):
-        return sorted((self.state / "claude").glob(f"s1.*.{suffix}"))
+        return sorted((self.state / "claude" / "parser").glob(f"s1.*.{suffix}"))
 
     def put_result(self, hits):
-        (self.state / "claude").mkdir(parents=True, exist_ok=True)
-        (self.state / "claude" / "s1.abc.parsed.json").write_text(json.dumps(hits))
+        (self.state / "claude" / "parser").mkdir(parents=True, exist_ok=True)
+        (self.state / "claude" / "parser" / "s1.abc.parsed.json").write_text(json.dumps(hits))
 
     def test_english_reply_starts_a_parse(self):
         self.ready()
@@ -237,7 +238,7 @@ class ParserGateTest(HookBase):
         config.parent.mkdir(parents=True)
         config.write_text(json.dumps({"families": {n: "off" for n in ("noun-stack", "dropped-that", "inanimate-subject", "long-gaps")}}))
         self.reply(EN_STACK, session="off")
-        self.assertEqual(list((self.state / "claude").glob("*.reply")), [])
+        self.assertEqual(list((self.state / "claude").glob("**/*.reply")), [])
         self.assertFalse(any(e.get("parse") for e in self.log()))
 
     def test_parser_only_hits_reach_the_next_prompt_once(self):
@@ -260,7 +261,7 @@ class ParserGateTest(HookBase):
         self.assertEqual(self.results("parsed.json"), [])
 
     def test_old_parse_files_are_removed(self):
-        folder = self.state / "claude"
+        folder = self.state / "claude" / "parser"
         folder.mkdir(parents=True)
         old = time.time() - 8 * 24 * 3600
         for name in ("x.abc.reply", "x.abc.parsed.json", "x.abc.parsed.tmp"):
@@ -268,6 +269,24 @@ class ParserGateTest(HookBase):
             os.utime(folder / name, (old, old))
         self.reply("OK.")
         self.assertEqual(sorted(p.name for p in folder.iterdir() if p.name.startswith("x.")), [])
+
+    def test_unread_reply_marks_the_venv_broken(self):
+        root = self.ready()
+        folder = self.state / "claude" / "parser"
+        folder.mkdir(parents=True)
+        (folder / "s1.abc.reply").write_text("text")
+        old = time.time() - hook.STALE - 60
+        os.utime(folder / "s1.abc.reply", (old, old))
+        self.prompt()
+        self.assertFalse((root / "ready").exists())
+        self.assertIn("did not start", json.loads((root / "failed").read_text())["error"])
+
+    def test_failed_parse_start_keeps_the_regex_hits(self):
+        root = self.ready()
+        (root / "venv" / "bin" / "python").chmod(0o644)
+        self.reply(HIT)
+        self.assertIn("parse_error", self.log()[-1])
+        self.assertIn("copula-substitute", self.prompt()["hookSpecificOutput"]["additionalContext"])
 
     def test_doctor_prints_the_parser(self):
         self.assertIn("parser: installing in", self.hook("doctor", "claude").stdout)
@@ -344,8 +363,10 @@ class ParserInstallTest(unittest.TestCase):
         self.spawn.assert_not_called()
 
     def test_no_install_when_ready(self):
-        self.root.mkdir(parents=True)
-        (self.root / "ready").write_text("{}")
+        python = hook.parser_env.python()
+        python.parent.mkdir(parents=True)
+        python.touch()
+        (self.root / "ready").write_text(json.dumps({"build": hook.parser_env.build_id()}))
         self.assertIsNone(self.start())
         self.spawn.assert_not_called()
 
@@ -354,6 +375,13 @@ class ParserInstallTest(unittest.TestCase):
         self.assertIn("did not start", self.start())
         self.assertEqual(hook.parser_env.status(), "failed")
         self.assertFalse((self.root / "lock").exists())
+
+    def test_digest_survives_a_parser_error(self):
+        raw = json.dumps({"session_id": "s1", "source": "startup", "cwd": str(self.dir)}).encode()
+        with mock.patch.object(hook.parser_env, "due", side_effect=ValueError("boom")):
+            out, entry = hook.run("claude", "session-start", raw)
+        self.assertEqual(out["hookSpecificOutput"]["additionalContext"], DIGEST)
+        self.assertIn("boom", out["systemMessage"])
 
 if __name__ == "__main__":
     unittest.main()
