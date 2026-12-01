@@ -90,8 +90,7 @@ Keep the fact and drop the claim. If the change matters, name what changed.
 ## 6. Formatting
 
 - Title Case in headings. Use sentence case.
-- Bold on a phrase in every bullet, and bullets that start with a bold label
-  and a colon. Use plain bullets, prose or a table.
+- Bold on a phrase in every bullet. Use plain bullets, prose or a table.
 - Emoji or arrows (`→`) as decoration in headings and lists.
 - A heading written for effect, such as `The decision, on one screen`. Write
   the topic: `How the six options compare`.

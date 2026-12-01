@@ -75,9 +75,9 @@ class CheckTest(unittest.TestCase):
                 self.assertIn("only the regex bans ran", out.stderr)
 
     def test_line_after_a_long_fence(self):
-        text = "# T\n\n```\n" + "x\n" * 100 + "```\n- **Label:** text\n"
+        text = "# T\n\n```\n" + "x\n" * 100 + "```\n- Fast \u2014 yes\n"
         out = self.run_check(self.write("a.md", text))
-        self.assertIn("a.md:105 bold-header-bullet: - **Label:**", out.stdout)
+        self.assertIn("a.md:105 em-dash: \u2014", out.stdout)
 
     def test_front_matter_is_not_checked(self):
         text = "---\ndescription: The class serves as a base.\n---\n\n" + CLEAN

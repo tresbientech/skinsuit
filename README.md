@@ -75,12 +75,11 @@ once without skinsuit and once with it.
 
 ## What it catches
 
-The skill bans the shapes that mark text as written by a model. Five of them:
+The skill bans the shapes that mark text as written by a model. Four of them:
 
 - the remarks to the user: `You're absolutely right`, `Great question`, offers
   of more help
 - every em dash, and `meaning` or `means` used as a link
-- bullets that start with a bold label and a colon
 - a contrast with a claim that nobody made: `not just X but Y`
 - a stack of three nouns: `API key scope gap`
 

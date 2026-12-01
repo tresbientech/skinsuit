@@ -288,22 +288,6 @@
       "block": false
     },
     {
-      "name": "bold-header-bullet",
-      "lang": "any",
-      "phrasing": "Use prose, a plain list, or a table.",
-      "patterns": [
-        "(?m)^\\s*[-*+]\\s+\\*\\*[^*\\n]{1,60}:\\*\\*"
-      ],
-      "match": [
-        "- **Speed:** fast"
-      ],
-      "clean": [
-        "- **Speed** is the first goal.",
-        "**Note:** the run is slow."
-      ],
-      "block": true
-    },
-    {
       "name": "em-dash",
       "lang": "any",
       "phrasing": "Comma, colon, parentheses, or a period.",

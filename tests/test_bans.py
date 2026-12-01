@@ -54,8 +54,8 @@ class BansTest(unittest.TestCase):
                 self.assertEqual(find(text), [])
 
     def test_bullet_after_a_long_fence_has_its_snippet_and_line(self):
-        (hit,) = find("```\n" + "x\n" * 100 + "```\n- **Label:** text\n")
-        self.assertEqual((hit["family"], hit["found"], hit["line"]), ("bold-header-bullet", "- **Label:**", 103))
+        (hit,) = find("```\n" + "x\n" * 100 + "```\n- Fast \u2014 yes\n")
+        self.assertEqual((hit["family"], hit["found"], hit["line"]), ("em-dash", "\u2014", 103))
 
     def test_load_concatenates_files_in_order(self):
         twice = bans.load(*bans.FILES, *bans.FILES)
@@ -83,9 +83,9 @@ class FindTest(unittest.TestCase):
         self.assertEqual((hit["found"], hit["line"]), (("foo bar" + "x" * 100)[:80], 3))
 
     def test_bullet_after_blank_lines_has_its_own_line(self):
-        (hit,) = find("Intro.\n\n\n- **Label:** text")
-        self.assertEqual((hit["family"], hit["line"]), ("bold-header-bullet", 4))
-        self.assertTrue(hit["found"].startswith("- **Label:**"))
+        family = {"name": "x", "phrasing": "p", "compiled": [re.compile(r"(?m)^\s*- \*\*Label")]}
+        (hit,) = bans.find(*governed.flat("Intro.\n\n\n- **Label:** text"), [family])
+        self.assertEqual((hit["found"], hit["line"]), ("- **Label", 4))
 
     def test_final_contrast_before_a_run_of_quote_lines(self):
         hits = find("The script runs, no guessing\n> Build log\n> Exit 0")

@@ -26,7 +26,6 @@ These shapes mark text by a model.
 - a long verb in place of `is` or `has`: `serves as`, `functions as`
 - any `means`. Write an imperative, `is`, or the link itself: `so`,
   `because`, `which causes`.
-- a list of bullets that start with a bold label and a colon
 - a list of three items when the meaning needs fewer
 - any em dash, and a spaced en dash or ` -- ` used as a dash. Use a comma, a
   colon, parentheses or a period.
@@ -72,7 +71,6 @@ These shapes mark text by a model.
 - `trailing-ing-analysis`: Cut the trailing clause. It adds no fact.
 - `copula-substitute`: Use is or has.
 - `x-means-y`: Write an imperative, is, or the link itself: so, because, which causes.
-- `bold-header-bullet`: Use prose, a plain list, or a table.
 - `em-dash`: Comma, colon, parentheses, or a period.
 - `banned-vocab`: Name the concrete thing instead.
 - `cleft-emphasis`: Subject first. Say who does what.
