@@ -87,5 +87,14 @@ class ParserEnvTest(unittest.TestCase):
         self.assertEqual(parser_env.status(), "ready")
 
 
+    def test_spawn_returns_before_the_child_ends(self):
+        signal = self.root / "go"
+        wait = "import os, sys, time\nwhile not os.path.exists(sys.argv[1]):\n    time.sleep(0.05)"
+        proc = parser_env.spawn([sys.executable, "-c", wait, signal], self.root / "log")
+        self.assertIsNone(proc.poll(), "the child still waits for its signal")
+        signal.touch()
+        self.assertEqual(proc.wait(timeout=30), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

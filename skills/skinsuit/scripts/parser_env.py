@@ -53,6 +53,20 @@ def in_venv():
     return pathlib.Path(sys.executable).parent.resolve() == python().parent.resolve()
 
 
+def spawn(cmd, log):
+    """Start cmd apart from the caller, with its output appended to log, and return its Popen at once."""
+    # A new session or process group outlives the hook that starts it.
+    if os.name == "nt":
+        flags = {"creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP}
+    else:
+        flags = {"start_new_session": True}
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with open(log, "ab") as out:
+        return subprocess.Popen(
+            [str(c) for c in cmd], stdin=subprocess.DEVNULL, stdout=out, stderr=out, close_fds=True, **flags
+        )
+
+
 def status():
     r = root()
     lock = r / "lock"

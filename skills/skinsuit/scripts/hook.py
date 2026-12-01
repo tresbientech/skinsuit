@@ -11,6 +11,7 @@ A hook never breaks the session: an error goes to the log and to a
 systemMessage, and the hook exits 0.
 """
 
+import contextlib
 import datetime
 import json
 import os
@@ -19,12 +20,14 @@ import platform
 import re
 import sys
 import time
+import uuid
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import bans  # noqa: E402
 import config  # noqa: E402
 import lang  # noqa: E402
+import parser_env  # noqa: E402
 
 PLUGIN_ROOT = HERE.parents[2]
 # The session id becomes a file name, so it must not carry a path.
@@ -97,9 +100,12 @@ def write_state(path, state):
 
 def clean(host):
     cutoff = time.time() - MAX_AGE
-    for path in [*(state_dir() / host).glob("*.json"), *(state_dir() / host).glob("*.payload")]:
-        if path.stat().st_mtime < cutoff:
-            path.unlink()
+    for pattern in ("*.json", "*.payload", "*.reply", "*.tmp"):
+        for path in (state_dir() / host).glob(pattern):
+            # A parser job or a prompt can delete a file after the glob.
+            with contextlib.suppress(FileNotFoundError):
+                if path.stat().st_mtime < cutoff:
+                    path.unlink()
 
 
 def context(host, event, text):
@@ -117,6 +123,25 @@ def digest(settings):
 def listing(hits):
     # A ban file of the project can set the phrasing, so its length is capped.
     return "\n".join(f'  {h["family"]}: "{h["found"]}" -> {h["phrasing"][:200]}' for h in hits)
+
+
+def start_parse(path, text):
+    """Write the reply next to the state of its session and start the parser on it, without a wait."""
+    name = f"{path.stem}.{uuid.uuid4().hex}"
+    reply, out = path.parent / f"{name}.reply", path.parent / f"{name}.parsed.json"
+    # The file has the reply, so only the owner may read it.
+    with os.fdopen(os.open(reply, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+        f.write(text)
+    parser_env.spawn([parser_env.python(), "-I", HERE / "readability.py", "--job", reply, out], state_dir() / "parser.log")
+
+
+def parsed_hits(path, settings):
+    """The hits of the finished parser jobs of the session, of the families that are on. It deletes their files."""
+    hits = []
+    for result in sorted(path.parent.glob(f"{path.stem}.*.parsed.json")):
+        hits += [h for h in json.loads(result.read_text(encoding="utf-8")) if h["family"] in settings["parser"]]
+        result.unlink()
+    return hits
 
 
 def on_session_start(host, payload, path, entry, settings):
@@ -148,6 +173,9 @@ def on_reply(host, payload, path, entry, settings):
         entry["block"] = len(blocked)
         reason = "skinsuit: this reply broke these rules. Rewrite it without them:\n" + listing(blocked)
         return {"decision": HOSTS[host]["decision"], "reason": reason}
+    if language == "en" and settings["parser"] and parser_env.status() == "ready":
+        start_parse(path, text)
+        entry["parse"] = True
     state["pending"] = hits
     write_state(path, state)
     return None
@@ -159,12 +187,13 @@ def on_prompt(host, payload, path, entry, settings):
     if command in OFF_PHRASES or command == ON_PHRASE:
         state["off"] = command != ON_PHRASE
         state["pending"] = []
+        parsed_hits(path, settings)
         write_state(path, state)
         entry["off"] = state["off"]
         return None if state["off"] else context(host, "prompt", digest(settings))
     if state["off"]:
         return None
-    hits = state["pending"]
+    hits = state["pending"] + parsed_hits(path, settings)
     entry["hits"] = len(hits)
     if not hits:
         return None
@@ -219,7 +248,8 @@ def doctor(host):
     print(f"last log lines ({len(lines)} for {host}):")
     for line in lines[-5:]:
         print(f"  {line}")
-    states = sorted((state_dir() / host).glob("*.json"), key=lambda p: p.stat().st_mtime)
+    print(f"parser: {parser_env.status()} in {parser_env.root()}")
+    states = sorted((p for p in (state_dir() / host).glob("*.json") if SESSION_ID.fullmatch(p.stem)), key=lambda p: p.stat().st_mtime)
     print(f"newest state: {states[-1].name} {states[-1].read_text(encoding='utf-8')}" if states else "newest state: none")
     for last in sorted((state_dir() / host).glob("last-*.payload")):
         print(f"last payload: {last}")

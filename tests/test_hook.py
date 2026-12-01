@@ -13,11 +13,15 @@ HIT = "The class serves as a base for the parser, and the tests of the module us
 DIGEST = (ROOT / "skills" / "skinsuit" / "digest.md").read_text(encoding="utf-8")
 
 
-class HookTest(unittest.TestCase):
+class HookBase(unittest.TestCase):
+    """A temporary state, config and data folder, and helpers that run the hook."""
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.env = {**os.environ, "XDG_STATE_HOME": self.tmp.name, "XDG_CONFIG_HOME": os.path.join(self.tmp.name, "config")}
+        # An empty data folder, so that a venv of the parser on this machine stays out of the run.
+        self.env = {**os.environ, "XDG_STATE_HOME": self.tmp.name, "XDG_CONFIG_HOME": os.path.join(self.tmp.name, "config"),
+                    "XDG_DATA_HOME": os.path.join(self.tmp.name, "data")}
         self.state = pathlib.Path(self.tmp.name) / "skinsuit"
 
     def hook(self, *args, payload=None):
@@ -40,6 +44,8 @@ class HookTest(unittest.TestCase):
     def log(self):
         return [json.loads(l) for l in (self.state / "hook.log").read_text().splitlines()]
 
+
+class HookTest(HookBase):
     def test_hit_reaches_the_next_prompt_once(self):
         self.assertEqual(self.reply(HIT).stdout, "")
         out = self.prompt()
@@ -162,6 +168,106 @@ class WiringTest(unittest.TestCase):
             command = hooks[event][0]["hooks"][0]["command"]
             self.assertIn(f"skills/skinsuit/scripts/hook.py\" claude {arg}", command)
 
+
+
+SCRIPTS = ROOT / "skills" / "skinsuit" / "scripts"
+EN_STACK = ("The backup file path list of the project is long, and the tool reads it "
+            "when it starts, so that the files are in the order that we want.")
+FR = "Le fichier de la sauvegarde est dans le dossier du projet, et le script le lit quand il démarre, avec les autres."
+
+
+def nltk_paths():
+    """The WordNet folders of an isolated Python that loads the parser, or None when it does not."""
+    probe = subprocess.run(
+        [sys.executable, "-I", "-c", f"import os, sys; sys.path.insert(0, {str(SCRIPTS)!r}); "
+         "import nltk, readability; print(os.pathsep.join(nltk.data.path))"],
+        capture_output=True, text=True,
+    )
+    return probe.stdout.strip() if probe.returncode == 0 else None
+
+
+@unittest.skipIf(os.name == "nt", "the fake venv is a shell script")
+class ParserGateTest(HookBase):
+    def ready(self, body="exit 0"):
+        """A parser venv marked ready, whose Python runs body."""
+        root = pathlib.Path(self.env["XDG_DATA_HOME"]) / "skinsuit" / "parser"
+        python = root / "venv" / "bin" / "python"
+        python.parent.mkdir(parents=True)
+        python.write_text(f"#!/bin/sh\n{body}\n")
+        python.chmod(0o755)
+        (root / "ready").write_text("{}")
+
+    def results(self, suffix):
+        return sorted((self.state / "claude").glob(f"s1.*.{suffix}"))
+
+    def put_result(self, hits):
+        (self.state / "claude").mkdir(parents=True, exist_ok=True)
+        (self.state / "claude" / "s1.abc.parsed.json").write_text(json.dumps(hits))
+
+    def test_english_reply_starts_a_parse(self):
+        self.ready()
+        self.reply(EN_STACK)
+        self.assertTrue(self.log()[-1]["parse"])
+        [reply] = self.results("reply")
+        self.assertEqual(reply.stat().st_mode & 0o777, 0o600)
+
+    def test_no_parse_without_venv_french_short_or_families_off(self):
+        self.reply(EN_STACK, session="missing")
+        self.ready()
+        self.reply(FR, session="fr")
+        self.reply("OK.", session="short")
+        config = pathlib.Path(self.env["XDG_CONFIG_HOME"]) / "skinsuit" / "config.json"
+        config.parent.mkdir(parents=True)
+        config.write_text(json.dumps({"families": {n: "off" for n in ("noun-stack", "dropped-that", "inanimate-subject", "long-gaps")}}))
+        self.reply(EN_STACK, session="off")
+        self.assertEqual(list((self.state / "claude").glob("*.reply")), [])
+        self.assertFalse(any(e.get("parse") for e in self.log()))
+
+    def test_parser_only_hits_reach_the_next_prompt_once(self):
+        self.put_result([{"family": "noun-stack", "phrasing": "Break the stack.", "found": "file path list"}])
+        out = self.prompt()
+        self.assertIn('noun-stack: "file path list"', out["hookSpecificOutput"]["additionalContext"])
+        self.assertEqual(self.results("parsed.json"), [])
+        self.assertIsNone(self.prompt())
+
+    def test_families_off_drop_parser_hits(self):
+        config = pathlib.Path(self.env["XDG_CONFIG_HOME"]) / "skinsuit" / "config.json"
+        config.parent.mkdir(parents=True)
+        config.write_text(json.dumps({"families": {"noun-stack": "off"}}))
+        self.put_result([{"family": "noun-stack", "phrasing": "Break the stack.", "found": "file path list"}])
+        self.assertIsNone(self.prompt())
+
+    def test_off_switch_deletes_parser_results(self):
+        self.put_result([{"family": "noun-stack", "phrasing": "Break the stack.", "found": "file path list"}])
+        self.prompt(text="stop skinsuit")
+        self.assertEqual(self.results("parsed.json"), [])
+
+    def test_old_parse_files_are_removed(self):
+        folder = self.state / "claude"
+        folder.mkdir(parents=True)
+        old = time.time() - 8 * 24 * 3600
+        for name in ("x.abc.reply", "x.abc.parsed.json", "x.abc.parsed.tmp"):
+            (folder / name).write_text("[]")
+            os.utime(folder / name, (old, old))
+        self.reply("OK.")
+        self.assertEqual(sorted(p.name for p in folder.iterdir() if p.name.startswith("x.")), [])
+
+    def test_doctor_prints_the_parser(self):
+        self.assertIn("parser: missing in", self.hook("doctor", "claude").stdout)
+
+    def test_parse_round_trip(self):
+        paths = nltk_paths()
+        if paths is None:
+            self.skipTest("needs spaCy, en_core_web_trf and WordNet in an isolated Python")
+        self.env["NLTK_DATA"] = paths
+        self.ready(f'exec "{sys.executable}" "$@"')
+        self.reply(EN_STACK)
+        deadline = time.time() + 120
+        while not self.results("parsed.json") and time.time() < deadline:
+            time.sleep(0.2)
+        out = self.prompt()
+        self.assertIn("noun-stack", out["hookSpecificOutput"]["additionalContext"])
+        self.assertIsNone(self.prompt())
 
 if __name__ == "__main__":
     unittest.main()

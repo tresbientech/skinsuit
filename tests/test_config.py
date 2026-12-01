@@ -5,6 +5,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "skills" / "skinsuit" / "scripts"))
+import config  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 HOOK = ROOT / "skills" / "skinsuit" / "scripts" / "hook.py"
@@ -121,6 +125,39 @@ class ConfigTest(unittest.TestCase):
         self.write(self.project / ".skinsuit.json", {"digest": "rules.md"})
         self.assertIn("over 10000", self.hook("session-start", source="startup")["systemMessage"])
 
+
+
+class ParserFamiliesTest(unittest.TestCase):
+    """The parser families in the settings: remind or off, never block, names reserved."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = pathlib.Path(tmp.name)
+        patch = mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(self.dir / "config")})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def load(self, data, bans=None):
+        if bans is not None:
+            (self.dir / "mine.json").write_text(json.dumps(bans))
+        (self.dir / ".skinsuit.json").write_text(json.dumps(data))
+        return config.load(str(self.dir))
+
+    def test_all_parser_families_are_on_by_default(self):
+        self.assertEqual(self.load({})["parser"], list(config.parser_env.FAMILIES))
+
+    def test_off_drops_a_parser_family(self):
+        self.assertNotIn("noun-stack", self.load({"families": {"noun-stack": "off"}})["parser"])
+
+    def test_block_on_a_parser_family_is_an_error(self):
+        with self.assertRaisesRegex(ValueError, "cannot block"):
+            self.load({"families": {"noun-stack": "block"}})
+
+    def test_ban_file_cannot_reuse_a_parser_name(self):
+        family = {"name": "noun-stack", "lang": "en", "phrasing": "p", "patterns": ["x"]}
+        with self.assertRaisesRegex(ValueError, "belongs to a parser family"):
+            self.load({"bans": ["mine.json"]}, bans={"lang": "xx", "stopwords": [], "families": [family]})
 
 if __name__ == "__main__":
     unittest.main()

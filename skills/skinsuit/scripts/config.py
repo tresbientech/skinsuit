@@ -14,7 +14,8 @@ import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import bans  # noqa: E402
+import bans
+import parser_env  # noqa: E402
 
 TYPES = {"bans": list, "families": dict, "digest": str, "gate": str}
 ACTIONS = ("remind", "block", "off")
@@ -69,6 +70,8 @@ def load(cwd):
                     missing = [key for key in ("name", "lang", "phrasing") if key not in family]
                     if missing:
                         raise ValueError(f"a family lacks {', '.join(missing)}")
+                    if family["name"] in parser_env.FAMILIES:
+                        raise ValueError(f"the name {family['name']!r} belongs to a parser family")
                 bans.stopwords(target)
             except (OSError, ValueError, KeyError, TypeError, re.error) as e:
                 fail(f"bans file {name}: {type(e).__name__}: {e}")
@@ -89,8 +92,13 @@ def load(cwd):
 
     loaded = bans.load(*bans.FILES, *extra)
     by_name = {f["name"]: f for f in loaded}
-    actions = {}
+    actions, parser_off = {}, set()
     for path, name, action in choices:
+        if name in parser_env.FAMILIES:
+            if action == "block":
+                raise ValueError(f"{path}: family {name!r} cannot block: the hits of the parser only remind.")
+            (parser_off.add if action == "off" else parser_off.discard)(name)
+            continue
         if name not in by_name:
             raise ValueError(f"{path}: unknown family {name!r}")
         # "block" is optional in a ban file; a family without it only reminds.
@@ -104,4 +112,5 @@ def load(cwd):
         "stopwords": bans.stopwords(*bans.FILES, *extra),
         "digest": digest,
         "gate": gate,
+        "parser": [name for name in parser_env.FAMILIES if name not in parser_off],
     }

@@ -4,14 +4,21 @@ The long-gap limits were calibrated on whole chat replies. check.py runs the sam
 checks on each section of a Markdown file, under its rate cap.
 """
 
+import json
+import os
+import pathlib
 import re
+import sys
 
-import nltk
-import spacy
+# Under python -I, the directory of this script is not on the import path.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-import bans
-import parser_env
-from parser_env import FAMILIES, MODEL
+import nltk  # noqa: E402
+import spacy  # noqa: E402
+
+import bans  # noqa: E402
+import parser_env  # noqa: E402
+from parser_env import FAMILIES, MODEL  # noqa: E402
 
 # The venv of the plugin has WordNet in its own folder.
 nltk.data.path.insert(0, str(parser_env.nltk_data()))
@@ -191,3 +198,20 @@ def check(text):
         if found:
             hits.append({"family": family, "phrasing": PHRASING[family], "found": "; ".join(found[:FOUND_LIMIT])[:200]})
     return hits
+
+
+def job(src, out):
+    """Parse the reply in src, delete src, and write the hits to out through a rename."""
+    src, out = pathlib.Path(src), pathlib.Path(out)
+    text = src.read_text(encoding="utf-8")
+    src.unlink()
+    tmp = out.with_suffix(".tmp")
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+        json.dump(check(text), f)
+    os.replace(tmp, out)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 4 or sys.argv[1] != "--job":
+        sys.exit("usage: readability.py --job REPLY_FILE HITS_FILE")
+    job(sys.argv[2], sys.argv[3])
