@@ -1,6 +1,6 @@
 {
   "name": "skinsuit",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Rules, hooks and a checker so that a coding agent writes plain, factual text without the tells of AI writing, in chat and in docs, commits and issues.",
   "contextFileName": "GEMINI.md"
 }
