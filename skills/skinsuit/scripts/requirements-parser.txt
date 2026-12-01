@@ -1,5 +1,6 @@
-# The packages of the parser checks. `python3 parser_env.py install` puts them,
-# CPU torch, the model en_core_web_trf and WordNet in a private venv.
-spacy>=3.8,<3.9
-nltk>=3.8
-markdown-it-py>=3.0
+# The packages of the parser checks, at the versions that the tests passed with.
+# `python3 parser_env.py install` puts them, CPU torch and WordNet in a private venv.
+spacy==3.8.18
+nltk==3.10.4
+markdown-it-py==4.3.0
+en_core_web_trf @ https://github.com/explosion/spacy-models/releases/download/en_core_web_trf-3.8.0/en_core_web_trf-3.8.0-py3-none-any.whl

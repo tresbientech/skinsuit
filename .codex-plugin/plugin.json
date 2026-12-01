@@ -1,7 +1,7 @@
 {
   "name": "skinsuit",
   "version": "1.0.0",
-  "description": "Rules, a digest, a reply gate and a checker for plain text.",
+  "description": "Rules, hooks and a checker so that a coding agent writes plain, factual text without the tells of AI writing, in chat and in docs, commits and issues.",
   "author": {
     "name": "tresbientech",
     "url": "https://github.com/tresbientech"
@@ -12,7 +12,10 @@
   "keywords": [
     "writing",
     "prose",
-    "style"
+    "style",
+    "documentation",
+    "ai-writing",
+    "linter"
   ],
   "skills": "./skills/",
   "hooks": "./hooks/codex.json",

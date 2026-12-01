@@ -24,8 +24,12 @@ FAMILIES = ("noun-stack", "dropped-that", "inanimate-subject", "long-gaps")
 MODEL = "en_core_web_trf"
 LOCK_AGE = 3600  # seconds; an older lock belongs to an install that died
 RETRY = 24 * 3600  # seconds after a failure before the hooks install again
+# torch 2.15 has no wheel for Python 3.10, and 2.14.1 has wheels for 3.10 to 3.14 on every system.
+TORCH = "torch==2.14.1"
 TORCH_CPU = "https://download.pytorch.org/whl/cpu"
-GET_PIP = "https://bootstrap.pypa.io/get-pip.py"
+PIP = "26.3"
+PIP_ZIPAPP = f"https://bootstrap.pypa.io/pip/zipapp/pip-{PIP}.pyz"
+PIP_SHA256 = "be510f6d23d345eeabdd3eec2599a3ca2df3cbc98c4afbe2631561ca12e744d7"
 SMOKE = (
     "import nltk, spacy, sys\n"
     "nltk.data.path.insert(0, sys.argv[2])\n"
@@ -70,8 +74,8 @@ def spawn(cmd, log):
 
 
 def build_id():
-    """The hash of what an install builds: the requirements and the model."""
-    return hashlib.sha256(REQUIREMENTS.read_bytes() + MODEL.encode()).hexdigest()[:16]
+    """The hash of what an install builds: torch, the requirements and the model."""
+    return hashlib.sha256(TORCH.encode() + REQUIREMENTS.read_bytes() + MODEL.encode()).hexdigest()[:16]
 
 
 def write_json(path, data):
@@ -118,15 +122,17 @@ def build():
         # Debian and Ubuntu ship venv without ensurepip unless python3-venv is installed.
         shutil.rmtree(venv, ignore_errors=True)
         run(sys.executable, "-I", "-m", "venv", "--without-pip", venv)
-        script = root() / "get-pip.py"
-        urllib.request.urlretrieve(GET_PIP, script)
-        run(python(), "-I", script, "--quiet")
+        zipapp = root() / f"pip-{PIP}.pyz"
+        urllib.request.urlretrieve(PIP_ZIPAPP, zipapp)
+        # The install runs only the pip that this file names.
+        if hashlib.sha256(zipapp.read_bytes()).hexdigest() != PIP_SHA256:
+            raise OSError(f"{PIP_ZIPAPP} does not match its SHA-256")
+        run(python(), "-I", zipapp, "install", "--quiet", f"pip=={PIP}")
     # -I keeps the modules of the current folder, a project of the user, out of the build.
     pip = (python(), "-I", "-m", "pip", "install", "--quiet", "--disable-pip-version-check")
     # The default torch wheels of Linux and Windows carry CUDA, about 2 GB more.
-    run(*pip, "torch", *(() if sys.platform == "darwin" else ("--index-url", TORCH_CPU)))
+    run(*pip, TORCH, *(() if sys.platform == "darwin" else ("--index-url", TORCH_CPU)))
     run(*pip, "-r", REQUIREMENTS)
-    run(python(), "-I", "-m", "spacy", "download", MODEL)
     run(python(), "-I", "-c", "import nltk, sys; sys.exit(not nltk.download('wordnet', download_dir=sys.argv[1], quiet=True, raise_on_error=True))", nltk_data())
     run(python(), "-I", "-c", SMOKE, MODEL, nltk_data())
 

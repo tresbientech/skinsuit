@@ -76,7 +76,8 @@ class ParserEnvTest(unittest.TestCase):
         run.assert_not_called()
         self.assertTrue((self.root / "lock").exists(), "the running install keeps its lock")
 
-    def test_venv_without_ensurepip_gets_pip_from_get_pip(self):
+    def install_without_ensurepip(self, payload):
+        """Install with a venv module that has no ensurepip, and a download of payload. The commands run."""
         calls = []
 
         def run(cmd, **kwargs):
@@ -84,13 +85,30 @@ class ParserEnvTest(unittest.TestCase):
             if cmd[2:4] == ["-m", "venv"] and "--without-pip" not in cmd:
                 raise subprocess.CalledProcessError(1, cmd)
 
+        def fetch(url, path):
+            self.assertEqual(url, parser_env.PIP_ZIPAPP)
+            path.write_bytes(payload)
+
         with mock.patch.object(parser_env.subprocess, "run", side_effect=run), \
-                mock.patch.object(parser_env.urllib.request, "urlretrieve") as fetch:
-            self.assertEqual(parser_env.install(), 0)
-        fetch.assert_called_once_with(parser_env.GET_PIP, self.root / "get-pip.py")
+                mock.patch.object(parser_env.urllib.request, "urlretrieve", side_effect=fetch), \
+                mock.patch.object(parser_env, "PIP_SHA256", parser_env.hashlib.sha256(b"pip").hexdigest()), \
+                mock.patch("sys.stderr"):
+            code = parser_env.install()
+        return code, calls
+
+    def test_venv_without_ensurepip_gets_the_pinned_pip(self):
+        code, calls = self.install_without_ensurepip(b"pip")
+        self.assertEqual(code, 0)
         self.assertIn("--without-pip", calls[1])
-        self.assertEqual(calls[2][:3], [str(parser_env.python()), "-I", str(self.root / "get-pip.py")])
+        zipapp = str(self.root / f"pip-{parser_env.PIP}.pyz")
+        self.assertEqual(calls[2], [str(parser_env.python()), "-I", zipapp, "install", "--quiet", f"pip=={parser_env.PIP}"])
         self.assertTrue((self.root / "ready").exists())
+
+    def test_pip_with_a_wrong_hash_fails_the_install(self):
+        code, calls = self.install_without_ensurepip(b"other code")
+        self.assertEqual(code, 1)
+        self.assertEqual(len(calls), 2, "nothing runs after the download")
+        self.assertIn("SHA-256", json.loads((self.root / "failed").read_text())["error"])
 
     def test_spawn_returns_before_the_child_ends(self):
         signal = self.root / "go"

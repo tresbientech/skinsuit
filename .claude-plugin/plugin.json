@@ -1,22 +1,36 @@
 {
   "name": "skinsuit",
   "version": "1.0.0",
-  "description": "Rules, a digest, a reply gate and a checker for plain text.",
+  "description": "Rules, hooks and a checker so that a coding agent writes plain, factual text without the tells of AI writing, in chat and in docs, commits and issues.",
   "author": {
     "name": "tresbientech",
     "url": "https://github.com/tresbientech"
   },
   "homepage": "https://github.com/tresbientech/skinsuit",
   "repository": "https://github.com/tresbientech/skinsuit",
+  "documentationUrl": "https://github.com/tresbientech/skinsuit#readme",
+  "supportUrl": "https://github.com/tresbientech/skinsuit/issues",
   "license": "MIT",
   "icon": "./.claude-plugin/icon.png",
   "network": {
-    "hosts": []
+    "hosts": [
+      "pypi.org",
+      "files.pythonhosted.org",
+      "download.pytorch.org",
+      "download-r2.pytorch.org",
+      "bootstrap.pypa.io",
+      "github.com",
+      "raw.githubusercontent.com",
+      "release-assets.githubusercontent.com"
+    ]
   },
   "keywords": [
     "writing",
     "prose",
-    "style"
+    "style",
+    "documentation",
+    "ai-writing",
+    "linter"
   ],
   "hooks": {
     "SessionStart": [

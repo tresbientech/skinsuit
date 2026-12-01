@@ -101,9 +101,18 @@ skinsuit has four parts:
 
 In Claude Code and Codex CLI, the plugin installs its parser in the background
 on its first session. The parser is a private Python venv of about 1.7 GB, in
-`${XDG_DATA_HOME:-~/.local/share}/skinsuit/parser`. It needs Python 3.9 or
-later with its `venv` module. Until the install ends, the Gate runs only the
+`${XDG_DATA_HOME:-~/.local/share}/skinsuit/parser`. It needs Python 3.10 to
+3.14 with its `venv` module. Until the install ends, the Gate runs only the
 regex bans.
+
+The install is the only network access of skinsuit. It downloads packages from
+PyPI (`pypi.org`, `files.pythonhosted.org`) and CPU torch from PyTorch
+(`download.pytorch.org`, `download-r2.pytorch.org`). It downloads the spaCy
+model from GitHub (`github.com`, `release-assets.githubusercontent.com`), and
+WordNet from `raw.githubusercontent.com`. It fetches pip from
+`bootstrap.pypa.io` only when the venv of the system has no pip. Every package
+has a fixed version, in `parser_env.py` and `requirements-parser.txt`. The
+hooks, the Gate and the checker run on your machine and send no text.
 
 ### Claude Code
 
