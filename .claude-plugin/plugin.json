@@ -8,8 +8,6 @@
   },
   "homepage": "https://github.com/tresbientech/skinsuit",
   "repository": "https://github.com/tresbientech/skinsuit",
-  "documentationUrl": "https://github.com/tresbientech/skinsuit#readme",
-  "supportUrl": "https://github.com/tresbientech/skinsuit/issues",
   "license": "MIT",
   "icon": "./.claude-plugin/icon.png",
   "network": {
