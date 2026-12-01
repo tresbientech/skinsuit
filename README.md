@@ -239,12 +239,19 @@ python3 skills/skinsuit/scripts/check.py path/to/repo docs
 
 The first form checks files. The second checks the tracked Markdown of a git
 repo, limited to the paths after it. The command prints each hit with its line,
-and it exits 1 on a hit. Run it with `--help` for the other options.
+and it exits 1 on a hit of a ban family. Run it with `--help` for the other
+options.
+
+The command reads the settings files of the section "Settings". It looks for
+`.skinsuit.json` from the repo upward, or from the folder of the first file.
+It prints the path of each settings file that it read. A family set to `off`
+there is not checked. Each file gets the families of its language and of any
+language, or every family when no language is detected.
 
 The regex bans need nothing but Python. The parser checks for readable
-sentences run on English, through the venv of the parser, which `check.py`
-finds on its own. The plugin installs that venv on its first session. To install
-it by hand:
+sentences run on English files and on files with no detected language. They
+run through the venv of the parser, which `check.py` finds on its own. The
+plugin installs that venv on its first session. To install it by hand:
 
 ```sh
 python3 skills/skinsuit/scripts/parser_env.py install

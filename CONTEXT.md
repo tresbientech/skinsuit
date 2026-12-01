@@ -56,6 +56,11 @@ The **Ban families** and the stopwords of one language. A language is
 supported when a **Ban file** has it as its language.
 _Avoid_: language pack, bans.json
 
+**Governed text**:
+The part of a text that the **Ban families** read: its prose, without code,
+blockquote lines, ATX headings, front matter and HTML blocks.
+_Avoid_: stripped text, body
+
 **False hit**:
 A match of a **Ban family** in text that does not have its tell.
 _Avoid_: false positive, noise
@@ -88,6 +93,9 @@ _Avoid_: summary, activation rule
   **Chat reply**. Blocking the reply is a setting that is off by default.
 - A **Rewrite** applies to **Written content** that already exists.
 - The **Gate** uses the **Ban families** of the language of the reply.
+- The **Gate** and `check.py` read the **Governed text** of a text, and both
+  read the settings files. Each one looks for `.skinsuit.json` from its own
+  folder upward.
 - Once the parser is installed, the **Gate** also checks the readable sentences
   of an English **Chat reply**. These hits only remind.
 - A **Ban family** that ships with skinsuit blocks only when the corpus of its

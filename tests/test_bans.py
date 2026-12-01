@@ -18,6 +18,10 @@ PASSES = [
 ]
 
 
+def find(text, families=FAMILIES):
+    return bans.find(*governed.flat(text), families)
+
+
 class BansTest(unittest.TestCase):
     def test_every_family_has_fixtures_and_a_language(self):
         languages = set(bans.stopwords(*bans.FILES)) | {"any"}
@@ -31,42 +35,30 @@ class BansTest(unittest.TestCase):
         for family in FAMILIES:
             for text in family["match"]:
                 with self.subTest(family["name"], text=text):
-                    self.assertTrue(bans.check(text, [family]))
+                    self.assertTrue(find(text, [family]))
 
     def test_each_clean_sentence_passes_its_family(self):
         for family in FAMILIES:
             for text in family["clean"]:
                 with self.subTest(family["name"], text=text):
-                    self.assertEqual(bans.check(text, [family]), [])
+                    self.assertEqual(find(text, [family]), [])
 
     def test_unset_contrast_is_caught(self):
-        hits = bans.check("It is not a bug, it is the expected order.", FAMILIES)
+        hits = find("It is not a bug, it is the expected order.")
         self.assertIn("negative-parallelism", [h["family"] for h in hits])
 
     def test_code_and_quotes_pass(self):
         for text in PASSES:
             with self.subTest(text):
-                self.assertEqual(bans.check(text, FAMILIES), [])
+                self.assertEqual(find(text), [])
 
-    def test_skip_drops_the_family(self):
-        self.assertEqual(bans.check("Fast — and cheap.", FAMILIES, skip={"em-dash"}), [])
-
-    def test_keep_lines_keeps_the_line_count(self):
-        text = "a\n```\nx\ny\n```\nb\n"
-        self.assertEqual(bans.strip(text, keep_lines=True).count("\n"), text.count("\n"))
-
-    def test_bullet_after_a_long_fence_keeps_its_snippet(self):
-        text = "```\n" + "x\n" * 100 + "```\n- **Label:** text\n"
-        hit = bans.check(text, FAMILIES)[0]
-        self.assertIn("**Label:**", hit["found"])
+    def test_bullet_after_a_long_fence_has_its_snippet_and_line(self):
+        (hit,) = find("```\n" + "x\n" * 100 + "```\n- **Label:** text\n")
+        self.assertEqual((hit["family"], hit["found"], hit["line"]), ("bold-header-bullet", "- **Label:**", 103))
 
     def test_load_concatenates_files_in_order(self):
         twice = bans.load(*bans.FILES, *bans.FILES)
         self.assertEqual(len(twice), 2 * len(FAMILIES))
-
-
-def find(text):
-    return bans.find(*governed.flat(text), FAMILIES)
 
 
 class FindTest(unittest.TestCase):

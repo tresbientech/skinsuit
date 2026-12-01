@@ -21,6 +21,7 @@ ROOT = EVALS.parent
 SKILL_DIR = ROOT / "skills" / "skinsuit"
 sys.path.insert(0, str(SKILL_DIR / "scripts"))
 import bans  # noqa: E402
+import governed  # noqa: E402
 
 FRONTMATTER = re.compile(r"---\n(.*?)\n---\n", re.S)
 NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
@@ -91,12 +92,12 @@ def corpus(families):
     of its language. The prefix of a file name is its language."""
     texts = {}
     for path in sorted(CORPUS.glob("*.txt")):
-        texts.setdefault(path.name.split("-")[0], []).append(bans.strip(path.read_text(encoding="utf-8")))
+        texts.setdefault(path.name.split("-")[0], []).append(governed.flat(path.read_text(encoding="utf-8")))
     rows = []
     for family in families:
-        prose = [t for lang, of_lang in texts.items() if family["lang"] in (lang, "any") for t in of_lang]
-        words = sum(len(WORD.findall(t)) for t in prose)
-        hits = sum(len({m.start() for p in family["compiled"] for m in p.finditer(t)}) for t in prose)
+        prose = [t for lang, of_lang in texts.items() if bans.select([family], lang) for t in of_lang]
+        words = sum(len(WORD.findall(flat)) for flat, _ in prose)
+        hits = sum(len(bans.find(flat, lines, [family])) for flat, lines in prose)
         rows.append((family, hits, words, hits * 10_000 / words if words else None))
     return rows
 
@@ -110,7 +111,8 @@ def prompt(case):
 
 def grade(answer, case):
     """The problems of an answer: hits of the bans, missing facts, forbidden words."""
-    problems = [f"{h['family']}: {h['found']}" for h in bans.check(answer, bans.load(*bans.FILES))]
+    flat, lines = governed.flat(answer)
+    problems = [f"{h['family']}: {h['found']}" for h in bans.first(bans.find(flat, lines, bans.load(*bans.FILES)))]
     lower = answer.lower()
     for options in case["facts"]:
         if not any(o.lower() in lower for o in options):
