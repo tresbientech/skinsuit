@@ -131,6 +131,27 @@ class ParserEnvTest(unittest.TestCase):
         self.assertTrue(parser_env.reserve())
         self.assertLess(parser_env.age(self.root / "lock"), 60)
 
+    @unittest.skipIf(os.name != "posix", "NLTK reads the mode bits on POSIX only")
+    def test_reserve_removes_group_and_world_write(self):
+        # An install made under a umask of 000 or 002 left these folders writable by others.
+        for folder in (self.root.parent, self.root):
+            folder.chmod(0o777)
+        self.assertTrue(parser_env.reserve())
+        for folder in (self.root.parent, self.root):
+            self.assertEqual(folder.stat().st_mode & 0o777, 0o755, folder)
+
+    def test_venv_with_ensurepip_installs_the_pinned_pip_and_resumes_downloads(self):
+        calls = []
+        with mock.patch.object(parser_env.subprocess, "run", side_effect=lambda cmd, **kw: calls.append(cmd)):
+            self.assertEqual(parser_env.install(), 0)
+        python = str(parser_env.python())
+        self.assertEqual(calls[1], [python, "-I", "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
+                                    f"pip=={parser_env.PIP}"])
+        downloads = [cmd for cmd in calls[2:] if cmd[2:5] == ["-m", "pip", "install"]]
+        self.assertEqual(len(downloads), 2, "torch, then the requirements")
+        for cmd in downloads:
+            self.assertEqual(cmd[cmd.index("--resume-retries") + 1], "5")
+
     def test_each_step_renews_the_lock(self):
         self.mark("lock", age=parser_env.LOCK_AGE - 1)
         with mock.patch.object(parser_env.subprocess, "run"):

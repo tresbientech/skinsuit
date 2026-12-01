@@ -128,8 +128,12 @@ def build():
         if hashlib.sha256(zipapp.read_bytes()).hexdigest() != PIP_SHA256:
             raise OSError(f"{PIP_ZIPAPP} does not match its SHA-256")
         run(python(), "-I", zipapp, "install", "--quiet", f"pip=={PIP}")
+    else:
+        # ensurepip brings the pip of the base Python, and --resume-retries needs pip 25.1 or later.
+        run(python(), "-I", "-m", "pip", "install", "--quiet", "--disable-pip-version-check", f"pip=={PIP}")
     # -I keeps the modules of the current folder, a project of the user, out of the build.
-    pip = (python(), "-I", "-m", "pip", "install", "--quiet", "--disable-pip-version-check")
+    # A timeout resumes the download, so the 450 MB model does not start again from zero.
+    pip = (python(), "-I", "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--resume-retries", "5")
     # The default torch wheels of Linux and Windows carry CUDA, about 2 GB more.
     run(*pip, TORCH, *(() if sys.platform == "darwin" else ("--index-url", TORCH_CPU)))
     run(*pip, "-r", REQUIREMENTS)
@@ -141,6 +145,9 @@ def reserve():
     """Take the lock of the install. False when a live install holds it."""
     r = root()
     r.mkdir(parents=True, exist_ok=True)
+    # NLTK refuses nltk_data when a folder above it is group- or world-writable, as a umask of 002 makes them.
+    for folder in (r.parent, r):
+        folder.chmod(folder.stat().st_mode & ~0o022)
     lock = r / "lock"
     lock_age = age(lock)
     if lock_age is not None and lock_age >= LOCK_AGE:
