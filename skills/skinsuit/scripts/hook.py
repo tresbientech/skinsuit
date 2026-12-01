@@ -26,7 +26,6 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import bans  # noqa: E402
 import config  # noqa: E402
-import lang  # noqa: E402
 import parser_env  # noqa: E402
 
 PLUGIN_ROOT = HERE.parents[2]
@@ -198,12 +197,10 @@ def on_reply(host, payload, path, entry, settings):
     if text is None:
         entry["reply"] = "missing"
         return None
-    language = lang.detect(text, settings["stopwords"])
-    families = [f for f in settings["families"] if f["lang"] in (language, "any")]
-    hits = bans.check(text, families)
+    language, hits = bans.gate(text, settings)
     entry["lang"] = language
     entry["hits"] = len(hits)
-    actions = {f["name"]: f["action"] for f in families}
+    actions = {f["name"]: f["action"] for f in bans.select(settings["families"], language)}
     blocked = [h for h in hits if actions[h["family"]] == "block"]
     # After a block, the host sets the active flag on the rewrite, which then only reminds.
     if settings["gate"] == "block" and blocked and not payload.get(HOSTS[host]["active"]):

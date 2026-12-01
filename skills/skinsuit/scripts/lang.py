@@ -8,17 +8,14 @@ import pathlib
 import re
 import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import bans  # noqa: E402
-
 WORD = re.compile(r"[^\W\d_]+")
 MIN_STOPWORDS = 8
 
 
-def detect(text, stopwords):
-    """The language with the most stopwords in the prose of text, or None
-    below MIN_STOPWORDS or on a tie."""
-    words = [w.casefold() for w in WORD.findall(bans.strip(text))]
+def detect(flat, stopwords):
+    """The language with the most stopwords in the flat text of governed.flat,
+    or None below MIN_STOPWORDS or on a tie."""
+    words = [w.casefold() for w in WORD.findall(flat)]
     counts = collections.Counter({lang: sum(w in stop for w in words) for lang, stop in stopwords.items()})
     ranked = counts.most_common(2)
     if ranked[0][1] < MIN_STOPWORDS or ranked[1][1] == ranked[0][1]:
@@ -27,4 +24,9 @@ def detect(text, stopwords):
 
 
 if __name__ == "__main__":
-    print(detect(sys.stdin.read(), bans.stopwords(*bans.FILES)))
+    # bans imports this module, so the two imports stay out of its top level.
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import bans
+    import governed
+
+    print(detect(governed.flat(sys.stdin.read())[0], bans.stopwords(*bans.FILES)))

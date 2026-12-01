@@ -102,17 +102,10 @@ class HookTest(HookBase):
         self.assertIn("dramatic-reveal-fr", context)
         self.assertEqual(self.log()[-2]["lang"], "fr")
 
-    def test_english_families_skip_a_french_reply(self):
-        self.reply("Le fichier est robust, et la commande le lit dans le dossier de la session qui est ouverte.")
+    def test_tell_in_indented_code_gets_no_reminder(self):
+        self.reply("The command prints this line of the log, and the tests of the module read it:\n\n    The class serves as a base.\n")
         self.assertIsNone(self.prompt())
-
-    def test_short_reply_runs_only_the_families_of_any_language(self):
-        self.reply("Pushed — CI is green.")
-        context = self.prompt()["hookSpecificOutput"]["additionalContext"]
-        self.assertIn("em-dash", context)
-        self.assertIsNone(self.log()[-2]["lang"])
-        self.reply("The class serves as a base.")
-        self.assertIsNone(self.prompt())
+        self.assertEqual(self.log()[-2]["lang"], "en")
 
     def test_contrast_in_a_longer_reply(self):
         self.reply("I read the log of the run. It is not a bug, it is the expected order of the steps that the tool runs.")

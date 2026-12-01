@@ -6,8 +6,10 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "skills" / "skinsuit" / "scripts"))
 import bans  # noqa: E402
+import governed  # noqa: E402
 
 FAMILIES = bans.load(*bans.FILES)
+SETTINGS = {"families": FAMILIES, "stopwords": bans.stopwords(*bans.FILES)}
 
 PASSES = [
     "The script reads the file and prints the result.",
@@ -61,6 +63,49 @@ class BansTest(unittest.TestCase):
     def test_load_concatenates_files_in_order(self):
         twice = bans.load(*bans.FILES, *bans.FILES)
         self.assertEqual(len(twice), 2 * len(FAMILIES))
+
+
+def find(text):
+    return bans.find(*governed.flat(text), FAMILIES)
+
+
+class FindTest(unittest.TestCase):
+    def test_select_returns_the_language_and_any(self):
+        self.assertEqual({f["lang"] for f in bans.select(FAMILIES, "fr")}, {"fr", "any"})
+        self.assertEqual({f["lang"] for f in bans.select(FAMILIES, None)}, {"any"})
+
+    def test_hit_has_its_family_line_and_start(self):
+        text = "One.\n\n```\ncode\n```\nThe class serves as a base."
+        (hit,) = find(text)
+        self.assertEqual((hit["family"], hit["found"], hit["line"]), ("copula-substitute", "serves as", 6))
+        self.assertTrue(governed.flat(text)[0][hit["start"]:].startswith("serves as"))
+
+    def test_family_has_every_hit_in_the_order_of_the_text(self):
+        hits = find("The wall stands as a border. The class serves as a base.")
+        self.assertEqual([h["found"] for h in hits], ["stands as", "serves as"])
+
+    def test_bullet_after_blank_lines_has_its_own_line(self):
+        (hit,) = find("Intro.\n\n\n- **Label:** text")
+        self.assertEqual((hit["family"], hit["line"]), ("bold-header-bullet", 4))
+        self.assertTrue(hit["found"].startswith("- **Label:**"))
+
+    def test_final_contrast_before_a_run_of_quote_lines(self):
+        hits = find("The script runs, no guessing\n> Build log\n> Exit 0")
+        self.assertEqual([h["family"] for h in hits], ["negative-parallelism"])
+
+    def test_first_keeps_the_first_hit_of_each_family(self):
+        hits = bans.first(find("Fast — and the wall stands as a border. The class serves as a base — yes."))
+        self.assertEqual([(h["family"], h["found"]) for h in hits], [("copula-substitute", "stands as"), ("em-dash", "—")])
+
+    def test_english_families_skip_a_french_reply(self):
+        reply = "Le fichier est robust, et la commande le lit dans le dossier de la session qui est ouverte."
+        self.assertEqual(bans.gate(reply, SETTINGS), ("fr", []))
+
+    def test_short_reply_runs_only_the_families_of_any_language(self):
+        language, hits = bans.gate("Pushed — CI is green.", SETTINGS)
+        self.assertIsNone(language)
+        self.assertEqual([h["family"] for h in hits], ["em-dash"])
+        self.assertEqual(bans.gate("The class serves as a base.", SETTINGS), (None, []))
 
 
 if __name__ == "__main__":

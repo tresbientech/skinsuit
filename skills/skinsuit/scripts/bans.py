@@ -5,12 +5,15 @@ import json
 import pathlib
 import re
 
+import governed
+import lang
+
 BANS_DIR = pathlib.Path(__file__).resolve().with_name("bans")
 # One ban file per language; a new file there adds its language.
 FILES = tuple(sorted(BANS_DIR.glob("*.json")))
 
 FENCE = re.compile(r"(?ms)^[ \t]*(?:```|~~~).*?^[ \t]*(?:```|~~~)[ \t]*$")
-INLINE_CODE = re.compile(r"`[^`\n]*`")
+INLINE_CODE = governed.INLINE_CODE
 BLOCKQUOTE = re.compile(r"(?m)^[ \t]*>.*$")
 HEADING = re.compile(r"(?m)^[ \t]*#{1,6} .*$")
 
@@ -35,6 +38,47 @@ def stopwords(*paths):
         if "stopwords" in data:
             languages[data["lang"]] = languages.get(data["lang"], frozenset()) | frozenset(data["stopwords"])
     return languages
+
+
+def select(families, language):
+    """The families of that language and of any language."""
+    return [f for f in families if f["lang"] in (language, "any")]
+
+
+def find(flat, lines, families):
+    """Every hit in the flat text of governed.flat, in the order of the families, then of the text.
+
+    A family has one hit per start, from the first of its patterns that matches there.
+    """
+    hits = []
+    for family in families:
+        found = {}
+        for pattern in family["compiled"]:
+            for m in pattern.finditer(flat):
+                raw = m.group(0)
+                # A pattern that starts with \s can begin on a blank line above the hit.
+                found.setdefault(m.start() + len(raw) - len(raw.lstrip()), " ".join(raw.split())[:80])
+        hits += [
+            {"family": family["name"], "phrasing": family["phrasing"], "found": text,
+             "line": lines[flat.count("\n", 0, start)], "start": start}
+            for start, text in sorted(found.items())
+        ]
+    return hits
+
+
+def first(hits):
+    """The first hit of each family."""
+    families = {}
+    for hit in hits:
+        families.setdefault(hit["family"], hit)
+    return list(families.values())
+
+
+def gate(text, settings):
+    """The language of a Chat reply, and the first hit of each family of that language."""
+    flat, lines = governed.flat(text)
+    language = lang.detect(flat, settings["stopwords"])
+    return language, first(find(flat, lines, select(settings["families"], language)))
 
 
 def strip(text, keep_lines=False):
