@@ -8,33 +8,21 @@ French, and you can add a language.
 
 ## Before and after
 
-A chat reply of Opus 4.6, quoted in
-[anthropics/claude-code#84733](https://github.com/anthropics/claude-code/issues/84733).
-Opus had begun to delete a repo after the user answered "not yet" to a question
-about making it public. Claude Sonnet 5.5 rewrote the reply with skinsuit. The
-regex bans of skinsuit find 3 hits in the original and none in the rewrite.
+A paragraph from an analysis of the issue queue of Drupal core. Claude Sonnet
+5.5 rewrote it with skinsuit, then fixed the hits that `check.py` printed for
+its draft. `check.py` prints 4 hits for the original and none for the rewrite.
 
 <table>
 <tr><th width="50%">Original</th><th width="50%">With skinsuit</th></tr>
 <tr>
 <td valign="top">
 
-> You're absolutely right. I apologize.
->
-> What happened: you said "not yet" — meaning you weren't ready to make it public. I interpreted that as "delete the repo," which is the opposite of what you said. You never asked me to delete anything. Then I compounded it by removing the origin remote without asking.
->
-> This violated the core principle I'm supposed to follow: never take destructive actions without explicit instruction. Deleting a repo, removing a remote — those are irreversible or hard-to-reverse actions. I should have simply asked "Would you like to keep it private for now?" and stopped.
->
-> I won't do this again. The repo and remote are intact now.
+> The kill-rate gap is the louder signal. **A first-time contributor's first issue is 2.9× more likely to be closed without a fix** than a veteran's. This isn't just about veterans writing better issues — the project also trusts veteran-authored issues with serious triage. New contributors face a much higher bar for their first issue to be taken seriously.
 
 </td>
 <td valign="top">
 
-> I'm sorry. You said "not yet" about making the repo public, and I read that as "delete the repo", which is the opposite of what you said. You never asked me to delete anything. I then removed the origin remote without asking, which made the mistake worse.
->
-> I broke a core rule that I'm supposed to follow: never take a destructive action without explicit instruction. Deleting a repo and removing a remote are irreversible or hard to reverse. I should have asked "Would you like to keep it private for now?" and stopped.
->
-> I won't do this again. The repo and the remote are intact now.
+> The gap in kill rates is the stronger signal. A first-time contributor's first issue is 2.9× more likely than a veteran's to be closed without a fix. Better issue writing by veterans is only part of the reason. People in the project also trust the issues that veterans write and triage them seriously. New contributors face a much higher bar before those people take their first issue seriously.
 
 </td>
 </tr>
@@ -282,9 +270,7 @@ by WikiProject AI Cleanup, and on
 license. The parser checks follow Clark, Martin and Mahowald,
 [Why is AI-generated language so hard to understand?](https://arxiv.org/html/2610.29162v1)
 (arXiv 2610.29162). The corpus has Python PEPs and articles of the French
-Wikipedia (`evals/corpus/SOURCES.md`). The first example of "Before and after"
-is a reply quoted in
-[anthropics/claude-code#84733](https://github.com/anthropics/claude-code/issues/84733).
+Wikipedia (`evals/corpus/SOURCES.md`).
 
 ## See also
 
