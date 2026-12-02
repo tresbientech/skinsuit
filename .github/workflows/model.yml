@@ -1,0 +1,40 @@
+name: Model
+
+# The owner pushes a tag model-*, and the run publishes the release model-<id> with the exported model.
+# The tag name is free: the id comes from the export. The runtime jobs of test.yml pin that id as MODEL_ID.
+on:
+  push:
+    tags: ['model-*']
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install the export packages
+        run: python -m pip install -r scripts/requirements-export.txt
+
+      - name: Export the model
+        run: python scripts/export_model.py "$RUNNER_TEMP/model" | tee "$RUNNER_TEMP/export.out"
+
+      - name: Publish the release
+        run: |
+          id="$(sed -n 's/^model id: //p' "$RUNNER_TEMP/export.out")"
+          if gh release view "model-$id" >/dev/null 2>&1; then
+            echo "the release model-$id exists already: the export gives the same model" >&2
+            exit 1
+          fi
+          tar -czf "$RUNNER_TEMP/model.tar.gz" -C "$RUNNER_TEMP/model" .
+          gh release create "model-$id" "$RUNNER_TEMP/model.tar.gz" --target "$GITHUB_SHA" --title "model-$id" \
+            --notes "The parser model of the id $id. The asset model.tar.gz has the model folder."

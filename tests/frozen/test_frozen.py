@@ -80,6 +80,20 @@ class FrozenTest(unittest.TestCase):
         self.assertEqual((a.returncode, a.stdout), (b.returncode, b.stdout))
         self.assertIn("noun-stack: file path list", a.stdout)
 
+    @unittest.skipUnless(hosts.PARSER_DATA, "needs the parser parts: SKINSUIT_TEST_PARSER_DATA")
+    def test_a_word_list_next_to_the_executable_applies_to_the_same_runtime(self):
+        copy = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, copy, ignore_errors=True)
+        shutil.copytree(TREE, copy / "plugin", symlinks=True)
+        draft = copy / "draft.md"
+        draft.write_text("# Title\n\nThe cache sprints ahead of the loader.\n", encoding="utf-8")
+        check = Side(self, [str(copy / "plugin" / EXE.relative_to(TREE)), "check"], copy, hosts.PARSER_DATA)
+        self.assertNotIn("inanimate-subject", check.run(str(draft)).stdout)
+        logic = copy / "plugin" / "skills" / "skinsuit" / "scripts" / "readability.py"
+        source = logic.read_text(encoding="utf-8")
+        logic.write_text(source.replace("ANIMATE_VERBS = {", 'ANIMATE_VERBS = {"sprint", ', 1), encoding="utf-8")
+        self.assertIn("inanimate-subject: cache sprints", check.run(str(draft)).stdout)
+
     def test_a_ban_file_next_to_the_executable_applies_without_a_rebuild(self):
         copy = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, copy, ignore_errors=True)

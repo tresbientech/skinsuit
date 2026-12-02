@@ -10,7 +10,6 @@ The packages are in requirements-export.txt.
 """
 
 import argparse
-import hashlib
 from pathlib import Path
 import shutil
 import sys
@@ -26,6 +25,7 @@ import srsly
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'skills' / 'skinsuit' / 'scripts'))
+import model_id  # noqa: E402
 from onnx_pipeline import ENCODER_FILE, FACTORY, LISTENER, PIECES_FILE  # noqa: E402
 
 
@@ -116,10 +116,7 @@ def main():
         graph = Path(temp) / 'fp32.onnx'
         export_graph(transformer.get_ref('transformer').shims[0]._model, graph)
         quantize(graph, args.model_dir / 'transformer' / ENCODER_FILE)
-    names = sorted(p.relative_to(args.model_dir).as_posix() for p in args.model_dir.rglob('*') if p.is_file())
-    manifest = ''.join(f'{hashlib.sha256((args.model_dir / name).read_bytes()).hexdigest()}  {name}\n' for name in names)
-    print(manifest, end='')
-    print(f'model id: {hashlib.sha256(manifest.encode()).hexdigest()}')
+    model_id.report(args.model_dir)
 
 
 if __name__ == '__main__':

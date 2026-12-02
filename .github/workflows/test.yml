@@ -2,10 +2,18 @@ name: Tests
 
 on:
   push:
+    tags-ignore: ['model-*']
   pull_request:
 
 permissions:
   contents: read
+
+env:
+  # The id of the published model: the release model-<id> of model.yml. The executable jobs download it.
+  MODEL_ID: 96d467ad76c32a4a773afc2a74da4ac0ef50a99bd3fa665ad7a0f5e187874846
+  # nltk_data at a pinned commit. The runtime build bundles this WordNet.
+  WORDNET_URL: https://raw.githubusercontent.com/nltk/nltk_data/550b6625bcef1f2abff2ff770a5a0d272c9c6b2a/packages/corpora/wordnet.zip
+  WORDNET_SHA256: cbda5ea6eef7f36a97a43d4a75f85e07fccbb4f23657d27b4ccbc93e2646ab59
 
 jobs:
   test:
@@ -28,32 +36,8 @@ jobs:
       - name: Check the rates of the families on the corpus
         run: python3 evals/run.py corpus
 
-  parser:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # The install of the plugin: a private venv with CPU torch, the model and WordNet.
-      - name: Install the parser
-        run: python3 skills/skinsuit/scripts/parser_env.py install
-
-      # A test that skips here means that the parser did not load.
-      - name: Run the unit tests with the parser
-        run: |
-          set -o pipefail
-          "$(python3 skills/skinsuit/scripts/parser_env.py python)" -m unittest discover -s tests -v 2>&1 | tee "$RUNNER_TEMP/tests.log"
-          ! grep -q skipped "$RUNNER_TEMP/tests.log"
-
-      # check.py without site-packages runs again under the venv.
-      - name: Check a draft through the venv
-        run: |
-          printf '# T\n\nThe backup file path list is long.\n' > "$RUNNER_TEMP/draft.md"
-          out="$(python3 -I -S skills/skinsuit/scripts/check.py "$RUNNER_TEMP/draft.md")"
-          echo "$out"
-          echo "$out" | grep -q noun-stack
-
-  # The executable has the regex bans only. It reads the ban files and the Digest from the plugin tree.
+  # The small executable has the regex bans only. It reads the ban files and the Digest from the plugin tree.
+  # The job builds the parser runtime too, and runs the frozen tests against both with the model of MODEL_ID.
   # The folder names are the `${OS:-$(uname -s)}-$(uname -m)` of the hook lines. The Linux builds run in
   # AlmaLinux 8 (glibc 2.28), and its python3.12 has a shared libpython, which PyInstaller needs.
   executable:
@@ -79,7 +63,7 @@ jobs:
     steps:
       - name: Install Python in the container
         if: matrix.container
-        run: dnf install -y python3.12 python3.12-pip git binutils
+        run: dnf install -y python3.12 python3.12-pip git binutils tar
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -95,7 +79,7 @@ jobs:
 
       - name: Build the executable
         run: |
-          "$PY" -m pip install pyinstaller==6.22.3 "$(grep '^markdown-it-py' skills/skinsuit/scripts/requirements-parser.txt)"
+          "$PY" -m pip install "$(grep '^pyinstaller==' skills/skinsuit/scripts/requirements-parser.txt)" "$(grep '^markdown-it-py' skills/skinsuit/scripts/requirements-parser.txt)"
           "$PY" -m PyInstaller --noconfirm --distpath "$RUNNER_TEMP/dist" --workpath "$RUNNER_TEMP/build" scripts/skinsuit.spec
 
       - name: Lay out the plugin tree
@@ -133,12 +117,56 @@ jobs:
       - name: Check that the build has no parser
         run: "! find \"$TREE/executables\" \\( -iname 'spacy*' -o -iname 'nltk*' \\) | grep ."
 
+      # The small executable is built, so the whole list of the runtime can go into this Python.
+      - name: Build the parser runtime
+        run: |
+          "$PY" -m pip install --only-binary=:all: -r skills/skinsuit/scripts/requirements-parser.txt
+          curl -fsSL -o "$RUNNER_TEMP/wordnet.zip" "$WORDNET_URL"
+          "$PY" -c 'import hashlib, sys; sys.exit(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest() != sys.argv[2])' "$RUNNER_TEMP/wordnet.zip" "$WORDNET_SHA256"
+          "$PY" -m zipfile -e "$RUNNER_TEMP/wordnet.zip" "$RUNNER_TEMP/nltk"
+          SKINSUIT_WORDNET="$RUNNER_TEMP/nltk/wordnet" "$PY" -m PyInstaller --noconfirm --distpath "$RUNNER_TEMP/parser-dist" --workpath "$RUNNER_TEMP/parser-build" scripts/runtime.spec
+
+      # The repository is public, so the asset needs no login. The id that scripts/model_id.py computes from
+      # the files must equal MODEL_ID.
+      - name: Download the model
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/model.tar.gz" "https://github.com/$GITHUB_REPOSITORY/releases/download/model-$MODEL_ID/model.tar.gz"
+          mkdir "$RUNNER_TEMP/model"
+          (cd "$RUNNER_TEMP" && tar -xzf model.tar.gz -C model)
+          "$PY" scripts/model_id.py "$RUNNER_TEMP/model" | tee "$RUNNER_TEMP/model.out"
+          [ "$(sed -n 's/^model id: //p' "$RUNNER_TEMP/model.out")" = "$MODEL_ID" ]
+
+      # The data folder of the tests. The runtime id stands in until the build computes it from its files.
+      - name: Install the parser parts
+        run: |
+          parts="$RUNNER_TEMP/data/skinsuit/parser"
+          runtime=0123456789abcdef
+          mkdir -p "$parts/runtime/$runtime" "$parts/model"
+          cp -a "$RUNNER_TEMP/parser-dist/skinsuit-parser/." "$parts/runtime/$runtime/"
+          mv "$RUNNER_TEMP/model" "$parts/model/$MODEL_ID"
+          printf '{"runtime": "%s", "model": "%s"}' "$runtime" "$MODEL_ID" > "$parts/installed.json"
+
+      # A skip means that a test did not find the parts.
       - name: Compare the executable with the scripts
-        run: SKINSUIT_EXE="$TREE/executables/${{ matrix.target }}/${{ matrix.exe }}" SKINSUIT_TREE="$TREE" "$PY" -m unittest discover -s tests/frozen -v
+        env:
+          SKINSUIT_TEST_PARSER_DATA: ${{ runner.temp }}/data
+        run: |
+          set -o pipefail
+          SKINSUIT_EXE="$TREE/executables/${{ matrix.target }}/${{ matrix.exe }}" SKINSUIT_TREE="$TREE" "$PY" -m unittest discover -s tests/frozen -v 2>&1 | tee "$RUNNER_TEMP/frozen.log"
+          ! grep -q skipped "$RUNNER_TEMP/frozen.log"
+
+      - name: Run the unit tests with the parser
+        if: matrix.target == 'Linux-x86_64'
+        env:
+          SKINSUIT_TEST_PARSER_DATA: ${{ runner.temp }}/data
+        run: |
+          set -o pipefail
+          "$PY" -m unittest discover -s tests -v 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          ! grep -q skipped "$RUNNER_TEMP/tests.log"
 
   # main has only the files that ship.py copies: see docs/adr/0001-main-is-the-release-branch.md.
   publish:
-    needs: [test, parser]
+    needs: [test, executable]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/dev' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
