@@ -252,6 +252,9 @@ families to `off` so that the plugin does not install it again.
 The branch `main` has only the files that run on your machine. The work, the
 tests and the evals are on the branch `dev`, so send pull requests to `dev`.
 The [guide for contributors](https://github.com/tresbientech/skinsuit/blob/dev/CONTRIBUTING.md) has the checks to run.
+The data of the Behavioral tests of the skill is in the dataset
+[tresbientech/skinsuit-behavioral-tests](https://huggingface.co/datasets/tresbientech/skinsuit-behavioral-tests)
+on Hugging Face.
 
 ## Credits
 
