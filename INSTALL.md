@@ -20,16 +20,20 @@ was before the install.
 ## Gemini CLI
 
 The extension has the Digest. The installer adds the hooks of the Gate to
-`~/.gemini/settings.json`. According to the site of Gemini CLI, Antigravity
-CLI replaced it on 18 June 2026. The hooks of Gemini CLI start no install of
-the parser, so the last command below installs it.
+`~/.gemini/settings.json`. The hooks run the scripts in the folder of the
+extension, so `gemini extensions update` updates the Gate too. According to
+the site of Gemini CLI, Antigravity CLI replaced it on 18 June 2026. The hooks
+of Gemini CLI start no install of the parser, so the last command below
+installs it.
 
 ```sh
 gemini extensions install https://github.com/tresbientech/skinsuit
-git clone https://github.com/tresbientech/skinsuit
-python3 skinsuit/skills/skinsuit/scripts/install.py gemini
-python3 skinsuit/skills/skinsuit/scripts/parser_env.py install
+python3 ~/.gemini/extensions/skinsuit/skills/skinsuit/scripts/install.py gemini
+python3 ~/.gemini/extensions/skinsuit/skills/skinsuit/scripts/parser_env.py install
 ```
+
+If your hooks run from a clone of the repo, run the second command again. It
+replaces the path of the hooks, and you can then delete the clone.
 
 ## Cursor
 
@@ -37,6 +41,7 @@ The installer writes the rule `.cursor/rules/skinsuit.mdc` in one project.
 Cursor applies it to every chat of that project.
 
 ```sh
+git clone https://github.com/tresbientech/skinsuit
 python3 skinsuit/skills/skinsuit/scripts/install.py cursor --project path/to/project
 ```
 
@@ -46,6 +51,7 @@ The installer adds the Digest to `~/.copilot/copilot-instructions.md`, between
 two marker lines. It honors `COPILOT_HOME`.
 
 ```sh
+git clone https://github.com/tresbientech/skinsuit
 python3 skinsuit/skills/skinsuit/scripts/install.py copilot
 ```
 
