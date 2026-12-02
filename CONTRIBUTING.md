@@ -3,7 +3,7 @@
 ## Branches
 
 The work happens on the branch `dev`, so send pull requests to `dev`. The
-branch `main` has only the files that run on a user's machine, and every host
+branch `main` has only the files that the hosts install, and every host
 installs from it.
 
 ## Run the checks
@@ -44,8 +44,8 @@ List each one with its license in `evals/corpus/SOURCES.md`.
 
 After each push to `dev`, the workflow runs the tests. When they pass on the
 tip of `dev`, it copies the files that `scripts/ship.py` lists onto `main`.
-Add a new file that runs on a user's machine to the list in `ship.py`, or it
-never reaches users.
+Add a new file that the hosts need to the list in `ship.py`, or no host
+installs it.
 
 To release a version:
 
