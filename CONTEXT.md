@@ -96,11 +96,11 @@ An **Arm** that runs the skill of the base **Arm** again under another name,
 to measure the gap between two runs of one skill.
 _Avoid_: control, duplicate run
 
-**A/A limits**:
-The largest gaps between the base **Arm** and an **A/A arm**: on the mean over
-the models, and on one model. An **Arm** passes when its own gaps stay within
-them.
-_Avoid_: noise floor, significance
+**Margins**:
+The largest gaps against the base **Arm** that an **Arm** may have: on the
+mean over the models, and on one model. They are fixed before a run. The
+**A/A arm** checks that two runs of one skill score within them.
+_Avoid_: noise floor, significance, limits
 
 **Operator**:
 The person who prompts the model in the session.
@@ -137,7 +137,7 @@ _Avoid_: summary, activation rule
   skinsuit and one without it.
 - A **Behavioral test** compares several **Arms** on the same cases and
   models.
-- The shortest **Arm** that passes the **A/A limits** becomes the skill.
+- The shortest **Arm** that stays within the **Margins** becomes the skill.
 - The verdicts of one judge count per vendor: those of the **Arbiter** if
   the check finds it fair, and those of the **Vendor judge** if not.
 - The **Digest** covers the **Chat reply**. The full skill covers

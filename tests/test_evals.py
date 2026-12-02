@@ -72,6 +72,14 @@ class ChecksTest(unittest.TestCase):
         self.assertFalse(result["cap:sentence"])
         self.assertTrue(result["cap:block"])
 
+    def test_answer_with_no_language_gets_the_bans_of_its_case(self):
+        french = {**CASE, "input": "Un utilisateur écrit dans le chat que sa tâche ne se lance pas, "
+                                   "et il demande pourquoi elle ne tourne pas la nuit."}
+        _, in_french = run.checks("Ok.", french, SETTINGS)
+        _, in_any = run.checks("Ok.", CASE, SETTINGS)
+        self.assertNotIn("ban:copula-substitute", in_french)
+        self.assertIn("ban:copula-substitute", in_any)
+
     def test_chat_reply_has_no_caps(self):
         _, result = run.checks("The role is part of the cache key.", {**CASE, "surface": "chat"}, SETTINGS)
         self.assertNotIn("cap:sentence", result)
@@ -115,23 +123,23 @@ class ReportTest(unittest.TestCase):
         pooled = {**self.pooled(rates), **(extra or {})}
         return run.aa_check(pooled, "current", ["current-b"])
 
-    def test_limits_come_from_the_aa_arm(self):
-        mean_limit, model_limit, noise, _ = self.verdict({"a": 90, "b": 90})
-        self.assertEqual((mean_limit, model_limit), (0.5, 2.0))
+    def test_aa_gaps_are_measured(self):
+        noise, _ = self.verdict({"a": 90, "b": 90})
         self.assertEqual(noise["current-b"], (0.5, "a", 2.0))
 
-    def test_candidate_at_the_limits_passes(self):
-        self.assertEqual(self.verdict({"a": 88, "b": 91})[3]["short"], (0.5, "a", 2.0, True))
+    def test_candidate_at_the_margins_passes(self):
+        self.assertEqual(self.verdict({"a": 86, "b": 94})[1]["short"], (0.0, "a", 4.0, True))
+        self.assertEqual(self.verdict({"a": 89, "b": 89})[1]["short"], (1.0, "a", 1.0, True))
 
-    def test_mean_gap_over_the_limit_fails(self):
-        self.assertEqual(self.verdict({"a": 89, "b": 89})[3]["short"], (1.0, "a", 1.0, False))
+    def test_mean_gap_over_the_margin_fails(self):
+        self.assertEqual(self.verdict({"a": 88, "b": 89})[1]["short"], (1.5, "a", 2.0, False))
 
-    def test_one_model_over_the_limit_fails(self):
-        self.assertEqual(self.verdict({"a": 87, "b": 93})[3]["short"], (0.0, "a", 3.0, False))
+    def test_one_model_over_the_margin_fails(self):
+        self.assertEqual(self.verdict({"a": 85, "b": 95})[1]["short"], (0.0, "a", 5.0, False))
 
     def test_metric_of_one_arm_only_is_left_out(self):
         result = self.verdict({"a": 89, "b": 89}, {("short", "a", "x"): [100, 100], ("short", "b", "x"): [100, 100]})
-        self.assertEqual(result[3]["short"], (1.0, "a", 1.0, False))
+        self.assertEqual(result[1]["short"], (1.0, "a", 1.0, True))
 
     def test_language_comes_from_the_case_input(self):
         french = {"id": "B09", **CASE, "input": "Un utilisateur écrit dans le chat que sa tâche ne se lance pas, "
@@ -152,6 +160,17 @@ class ReportTest(unittest.TestCase):
             code = run.report(rows, SPEC, SETTINGS, "current", ["current-b"], "vendor")
         self.assertEqual(code, 1)
         self.assertIn("FAIL short", out.getvalue())
+        self.assertIn("margins 1.0 on the mean gap, 4.0 on one model", out.getvalue())
+
+    def test_aa_arm_over_a_margin_exits_1(self):
+        rows = self.rows() + [{**r, "arm": "current-b", "judges": {"vendor": {"by": "vibe:j", "items": {"facts-only": False}},
+                                                                    "arbiter": r["judges"]["arbiter"]}}
+                              for r in self.rows() if r["arm"] == "current"]
+        rows = [r for r in rows if r["arm"] != "short"]
+        with mock.patch.object(run, "parser_hits", return_value={}), mock.patch("sys.stdout", new=io.StringIO()) as out:
+            code = run.report(rows, SPEC, SETTINGS, "current", ["current-b"], "vendor")
+        self.assertEqual(code, 1)
+        self.assertIn("not repeatable", out.getvalue())
 
     def report_command(self, *args):
         with tempfile.TemporaryDirectory() as tmp:
@@ -213,6 +232,16 @@ class GateTest(unittest.TestCase):
 
 
 class BehavioralTest(unittest.TestCase):
+    def test_work_is_shuffled_across_arms(self):
+        arms = [(name, "SKILL", False) for name in ("a", "b", "c", "d")]
+        order = []
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(run, "make_homes"), \
+                mock.patch.object(run, "one", side_effect=lambda key, *rest: order.append(key[0]) or {"seconds": 0}), \
+                mock.patch("sys.stdout", new=io.StringIO()):
+            run.behavioral(SPEC, arms, ["codex:m"], 8, [], pathlib.Path(tmp), 1)
+        self.assertEqual(sorted(order), sorted("abcd" * 8))
+        self.assertNotEqual(order, sorted(order))
+
     def test_refuses_in_ci(self):
         with tempfile.TemporaryDirectory() as tmp:
             result = evals("behavioral", "--out", tmp, env={**os.environ, "CI": "true"})
