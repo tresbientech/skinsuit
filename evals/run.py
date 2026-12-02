@@ -7,8 +7,8 @@ behavioral: asks each model to answer each case of cases.json once per arm and
 run, has judges score the answers, and appends the rows to results.jsonl. It
 spends the tokens of the operator.
 report: prints the pass rate of each metric per arm and model from
-results.jsonl, and whether each arm passes the limits of the A/A arms. It
-exits 1 when an arm fails them on all answers.
+results.jsonl, and whether each arm stays within the margins. It exits 1 when
+an arm fails them on all answers, or when an A/A arm is over them.
 """
 
 import argparse
@@ -16,6 +16,7 @@ import concurrent.futures
 import json
 import os
 import pathlib
+import random
 import re
 import subprocess
 import sys
@@ -41,6 +42,8 @@ YAML_INDICATORS = tuple("-?:,[]{}#&*!|>%@`")
 CORPUS = EVALS / "corpus"
 WORD = re.compile(r"[^\W\d_]+")
 BLOCK_LIMIT = 1.0  # hits per 10,000 words
+MEAN_MARGIN = 1.0  # points of mean gap against the base, fixed before a run
+MODEL_MARGIN = 4.0  # points of gap on one model
 
 RUNNERS = ("claude", "codex", "vibe")
 # One strong and one small model per vendor: a small model drops rules first.
@@ -324,6 +327,7 @@ def behavioral(spec, arms, models, runs, judges, out, jobs):
     todo = [((arm, model, case["id"], run), case, skill, gated)
             for arm, skill, gated in arms for model in models for case in spec["cases"]
             for run in range(1, runs + 1) if (arm, model, case["id"], run) not in done]
+    random.shuffle(todo)  # the arms of one round mix in time
     runners = {m.split(":")[0] for m in models}
     for name in judges:
         runners |= {judge_of(name, m).split(":")[0] for m in models}
@@ -355,7 +359,8 @@ def checks(answer, case, settings):
     """The language of an answer, and its deterministic metrics, each True when the answer passes."""
     language, hits = bans.scan(answer, settings)
     hit = {h["family"] for h in hits}
-    families = settings["families"] if language is None else bans.select(settings["families"], language)
+    of = language or case_language(case, settings)
+    families = settings["families"] if of is None else bans.select(settings["families"], of)
     result = {f"ban:{f['name']}": f["name"] not in hit for f in families}
     lower = answer.lower()
     if case["facts"]:
@@ -388,9 +393,14 @@ def parser_hits(answers):
     return found
 
 
+def case_language(case, settings):
+    """The language of the input of a case, or None."""
+    return bans.detect(governed.flat(case["input"])[0], settings["stopwords"])
+
+
 def case_languages(spec, settings):
     """{case id: the language of its input, or None}."""
-    return {c["id"]: bans.detect(governed.flat(c["input"])[0], settings["stopwords"]) for c in spec["cases"]}
+    return {c["id"]: case_language(c, settings) for c in spec["cases"]}
 
 
 def metrics(rows, spec, settings, judge_name):
@@ -437,12 +447,12 @@ def rate(cell):
 
 
 def aa_check(pooled, base, aa):
-    """(mean limit, model limit, {A/A arm: gaps}, {candidate: gaps and passed}) of a pooled table.
+    """({A/A arm: gaps}, {candidate: gaps and passed}) of a pooled table.
 
     The gaps of an arm are its mean gap and its worst model with that gap. A gap is the score of the
     base minus the score of the arm, at least 0. The score of an arm on a model is its mean pass rate
-    over the metrics that every arm has on that model. A candidate passes when neither gap is over
-    the largest gap of the same kind among the A/A arms."""
+    over the metrics that every arm has on that model. A candidate passes when its mean gap is at most
+    MEAN_MARGIN and its worst model gap is at most MODEL_MARGIN."""
     metrics_of = {}
     for arm, model, metric in pooled:
         metrics_of.setdefault(model, {}).setdefault(arm, set()).add(metric)
@@ -457,13 +467,12 @@ def aa_check(pooled, base, aa):
         return max(0.0, sum(by_model.values()) / len(by_model)), worst, max(0.0, by_model[worst])
 
     noise = {arm: gaps(arm) for arm in aa}
-    mean_limit, model_limit = max(g[0] for g in noise.values()), max(g[2] for g in noise.values())
     candidates = sorted({arm for of_arm in metrics_of.values() for arm in of_arm} - {base, *aa})
     results = {}
     for arm in candidates:
         mean, worst, gap = gaps(arm)
-        results[arm] = (mean, worst, gap, mean <= mean_limit and gap <= model_limit)
-    return mean_limit, model_limit, noise, results
+        results[arm] = (mean, worst, gap, mean <= MEAN_MARGIN and gap <= MODEL_MARGIN)
+    return noise, results
 
 
 def agreement(rows):
@@ -518,14 +527,18 @@ def report(rows, spec, settings, base, aa, judge_name):
                if all((arm, language) in present for arm in (base, *aa))]
     passed_all = True
     for title, of_block in blocks:
-        mean_limit, model_limit, noise, results = aa_check(pool(table, of_block), base, aa)
-        print(f"\nOn {title}, against {base}: mean limit {mean_limit:.1f}, model limit {model_limit:.1f}")
+        noise, results = aa_check(pool(table, of_block), base, aa)
+        print(f"\nOn {title}, against {base}: margins {MEAN_MARGIN:.1f} on the mean gap, {MODEL_MARGIN:.1f} on one model")
         for arm, (mean, worst, gap) in noise.items():
             print(f"  A/A  {arm:20} mean gap {mean:4.1f}, worst model {gap:4.1f} on {worst}")
         for arm, (mean, worst, gap, passed) in results.items():
             n = sum(r["arm"] == arm and language_of[r["case"]] in of_block for r in rows)
             print(f"  {'PASS' if passed else 'FAIL'} {arm:20} mean gap {mean:4.1f}, worst model {gap:4.1f} on {worst}, n={n}")
-        passed_all = passed_all and (of_block is not languages or all(r[3] for r in results.values()))
+        if of_block is languages:
+            passed_all = passed_all and all(r[3] for r in results.values())
+            if any(g[0] > MEAN_MARGIN or g[2] > MODEL_MARGIN for g in noise.values()):
+                print("The run is not repeatable: an A/A arm is over a margin.")
+                passed_all = False
     for line in agreement(rows):
         print(line)
     return 0 if passed_all else 1
