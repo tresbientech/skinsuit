@@ -35,7 +35,8 @@ class ManifestTest(unittest.TestCase):
             self.assertTrue(hook["command"].endswith(f'/skinsuit" hook codex {arg}\''))
             # One line has to run under cmd.exe and PowerShell, so it is an encoded PowerShell command.
             encoded = hook["commandWindows"].removeprefix("powershell.exe -NoProfile -EncodedCommand ")
-            self.assertTrue(base64.b64decode(encoded).decode("utf-16-le").endswith(f'skinsuit.exe" hook codex {arg}'))
+            self.assertEqual(base64.b64decode(encoded).decode("utf-16-le"),
+                             f'& "$env:PLUGIN_ROOT\\executables\\Windows_NT-x86_64\\skinsuit.exe" hook codex {arg}')
         self.assertFalse((ROOT / "hooks" / "hooks.json").exists())
         self.assertFalse((ROOT / "plugin.json").exists())
 

@@ -34,7 +34,7 @@ PLUGIN_ROOT = root.SKILL.parents[1]
 SESSION_ID = re.compile(r"[A-Za-z0-9-]+")
 # Every command that runs this file has this path in it.
 MARK = "skills/skinsuit/scripts/hook.py"
-# Every command of the Claude and Codex manifests has this in it.
+# Every `command` line of the Claude and Codex manifests has this in it.
 EXE_MARK = '/skinsuit" hook '
 MAX_AGE = 7 * 24 * 3600
 DIGEST = root.SKILL / "digest.md"
