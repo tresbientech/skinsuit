@@ -81,6 +81,17 @@ that this limit finds by chance. It also prints the
 share of rubric items on which the arbiter and each vendor judge give the same
 verdict.
 
+The answers and verdicts of the four rounds that trimmed `SKILL.md` are in
+the dataset
+[tresbientech/skinsuit-behavioral-tests](https://huggingface.co/datasets/tresbientech/skinsuit-behavioral-tests/tree/89aafcb8eaad4cdc1f20368341f294007194c500),
+under CC BY 4.0. `report` on its folders prints the tables of those rounds:
+
+```sh
+hf download tresbientech/skinsuit-behavioral-tests --repo-type dataset \
+  --revision 89aafcb8eaad4cdc1f20368341f294007194c500 --local-dir bt
+python3 evals/run.py report bt/data/round1 bt/data/r1claude bt/data/r2b bt/data/r2bclaude bt/data/round4 bt/data/r4claude
+```
+
 This mode spends the tokens of the operator. It exits with an error when the
 `CI` variable is set, so a workflow cannot run it.
 
