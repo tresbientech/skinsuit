@@ -49,19 +49,21 @@ def main():
 
     arms = sorted({r["arm"] for r in rows})
     files = {f.stem: f for f in args.arm}
+    arms_dir, folder = args.copy / "arms", args.copy / "data" / args.name
     for name, f in files.items():
-        target = args.copy / "arms" / f"{name}.md"
+        target = arms_dir / f"{name}.md"
+        # The dataset has one file per arm name, so a new run of current must not overwrite the published one.
         if target.exists() and target.read_bytes() != f.read_bytes():
             ap.error(f"arms/{name}.md differs from {f}: run the arm from a file with a new name")
-    known = set(files) | {p.stem for p in (args.copy / "arms").glob("*.md")}
+    known = set(files) | {p.stem for p in arms_dir.glob("*.md")}
     missing = {a.removesuffix("+gate") for a in arms} - {"none"} - known
     if missing:
         ap.error(f"no skill file for the arms {', '.join(sorted(missing))}: give it with --arm")
 
     for name, f in files.items():
-        shutil.copy(f, args.copy / "arms" / f"{name}.md")
-    (args.copy / "data" / args.name).mkdir(parents=True)
-    shutil.copy(results, args.copy / "data" / args.name / "results.jsonl")
+        shutil.copy(f, arms_dir / f"{name}.md")
+    folder.mkdir(parents=True)
+    shutil.copy(results, folder / "results.jsonl")
     models = sorted({r["model"] for r in rows})
     judges = sorted({f"{k}={j['by']}" for r in rows for k, j in r["judges"].items()})
     runners = sorted({spec.split("=")[-1].split(":")[0] for spec in models + judges})
