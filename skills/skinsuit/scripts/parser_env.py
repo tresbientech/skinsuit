@@ -20,7 +20,14 @@ import urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
 REQUIREMENTS = HERE / "requirements-parser.txt"
-FAMILIES = ("noun-stack", "dropped-that", "inanimate-subject", "long-gaps")
+# The families of the parser, each with the fix that a hit prints.
+PHRASING = {
+    "noun-stack": "Break the stack with a preposition or a clause: the path of the backup file.",
+    "dropped-that": "Put the optional that back: the file that I changed, knew that it failed, so that it runs.",
+    "inanimate-subject": "Say what the program or person does, in literal words: returns False, not swallows the error; has, not holds.",
+    "long-gaps": "Move subjects next to their verbs and split long insertions into their own sentences.",
+}
+FAMILIES = tuple(PHRASING)
 MODEL = "en_core_web_trf"
 LOCK_AGE = 3600  # seconds; an older lock belongs to an install that died
 RETRY = 24 * 3600  # seconds after a failure before the hooks install again

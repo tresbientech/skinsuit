@@ -17,10 +17,8 @@ import os
 import pathlib
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "skills" / "skinsuit" / "scripts"))
-import config  # noqa: E402
-import hook  # noqa: E402
+import config
+import hook
 
 HOOK = hook.HERE / "hook.py"
 TIMEOUT = {"gemini": 10_000}  # milliseconds

@@ -27,7 +27,7 @@ the parser, so the last command below installs it.
 ```sh
 gemini extensions install https://github.com/tresbientech/skinsuit
 git clone https://github.com/tresbientech/skinsuit
-python3 skinsuit/scripts/install.py gemini
+python3 skinsuit/skills/skinsuit/scripts/install.py gemini
 python3 skinsuit/skills/skinsuit/scripts/parser_env.py install
 ```
 
@@ -37,7 +37,7 @@ The installer writes the rule `.cursor/rules/skinsuit.mdc` in one project.
 Cursor applies it to every chat of that project.
 
 ```sh
-python3 skinsuit/scripts/install.py cursor --project path/to/project
+python3 skinsuit/skills/skinsuit/scripts/install.py cursor --project path/to/project
 ```
 
 ## Copilot CLI
@@ -46,7 +46,7 @@ The installer adds the Digest to `~/.copilot/copilot-instructions.md`, between
 two marker lines. It honors `COPILOT_HOME`.
 
 ```sh
-python3 skinsuit/scripts/install.py copilot
+python3 skinsuit/skills/skinsuit/scripts/install.py copilot
 ```
 
 ## Claude apps

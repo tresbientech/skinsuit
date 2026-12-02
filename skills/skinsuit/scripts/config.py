@@ -11,11 +11,9 @@ import json
 import os
 import pathlib
 import re
-import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import bans  # noqa: E402
-import parser_env  # noqa: E402
+import bans
+import parser_env
 
 TYPES = {"bans": list, "families": dict, "digest": str, "gate": str}
 ACTIONS = ("remind", "block", "off")
