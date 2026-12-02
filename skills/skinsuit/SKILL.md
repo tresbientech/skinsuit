@@ -3,7 +3,7 @@ name: skinsuit
 description: Use for every reply in a chat session and for any text that people read, such as docs, READMEs, issues, comments, merge requests, commit messages, code comments, reports, emails, blog posts and announcements, in any language. Gives the rules for plain text without AI tells, a rule for rewriting existing text, and a checker to run on a draft.
 ---
 
-# Write text that people read with little effort
+# Write text that is easy to read
 
 <!-- digest -->
 Follow George Orwell's six rules for writers. Apply them in the language of the text.

@@ -605,9 +605,11 @@ cases after round 5 scored them.
 ### 8. The text that ships never ran in a full round
 
 `SKILL.md` at eb30ca8 has the same bytes as `arms/orwell+verbs.md`
-(`analysis/claims.py`). A later commit changed one line outside the
-Digest: "the steps of a rewrite" became "the rule for a rewrite", because
-`references/writing.md` has no steps. Round 8 stopped at 1,097 of 2,484 answers. Its
+(`analysis/claims.py`). Two later commits changed lines outside the Digest.
+"the steps of a rewrite" became "the rule for a rewrite", because
+`references/writing.md` has no steps. The title "Write text that people read
+with little effort" became "Write text that is easy to read", which has one
+reading. Round 8 stopped at 1,097 of 2,484 answers. Its
 predecessor of 301 words ran in full on opus alone, in round 7. On the other
 five models, the last full round ran the 251-word list of round 6.
 
