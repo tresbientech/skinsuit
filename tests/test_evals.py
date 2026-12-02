@@ -113,6 +113,13 @@ class ReportTest(unittest.TestCase):
     def test_arbiter_sees_no_drop(self):
         self.assertEqual(run.drops(self.table("arbiter", 10), "current"), [])
 
+    def test_counted_judge_is_the_arbiter_for_codex_and_the_vendor_for_claude(self):
+        self.assertEqual(run.drops(self.table("counted", 10), "current"), [])
+        rows = [{**r, "model": "claude:m"} for r in self.rows(10)]
+        with mock.patch.object(run, "parser_hits", return_value={}):
+            table = run.metrics(rows, SPEC, SETTINGS, "counted")
+        self.assertEqual([(a, m) for a, m, *_ in run.drops(table, "current")], [("short", "judge:facts-only")])
+
     def test_fisher_matches_known_values(self):
         self.assertEqual(run.fisher_lower([20, 20], [20, 20]), 1.0)
         self.assertLess(run.fisher_lower([10, 20], [20, 20]), 0.001)

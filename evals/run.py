@@ -51,6 +51,9 @@ VENDOR_JUDGE = {"codex": "vibe:mistral-large-4-0", "vibe": "codex:gpt-6.2-sol", 
 # The arbiter judges every answer blind. Opus answers too, so Fable arbitrates the claude answers.
 ARBITER = {"codex": "claude:opus", "vibe": "claude:opus", "claude": "claude:fable"}
 JUDGES = {"vendor": VENDOR_JUDGE, "arbiter": ARBITER}
+# Opus agreed with the vendor judges on 90% of items. Fable passed claude answers 13 points more
+# often than the vendor judge, so the vendor judge counts for them.
+COUNTED = {"codex": "arbiter", "vibe": "arbiter", "claude": "vendor"}
 SENTENCE_CAP, BLOCK_CAP = 25, 180
 # A run of the base arm against a second run of it gives the share of false drops at this limit.
 P_LIMIT = 0.05
@@ -395,8 +398,9 @@ def metrics(rows, spec, settings, judge_name):
         language, result = checks(row["answer"], cases[row["case"]], settings)
         if language in ("en", None):
             english[i] = row["answer"]
-        if judge_name in row["judges"]:
-            result.update({f"judge:{k}": v for k, v in row["judges"][judge_name]["items"].items()})
+        name = COUNTED[row["model"].split(":")[0]] if judge_name == "counted" else judge_name
+        if name in row["judges"]:
+            result.update({f"judge:{k}": v for k, v in row["judges"][name]["items"].items()})
         scored.append(result)
     hits = parser_hits(english)
     if hits is None:
@@ -534,7 +538,8 @@ def main():
     r = sub.add_parser("report")
     r.add_argument("out", nargs="+", type=pathlib.Path, help="folders of results.jsonl")
     r.add_argument("--base", default="current", help="arm that the others are compared with")
-    r.add_argument("--judge", choices=tuple(JUDGES), default="vendor", help="judge whose verdicts count")
+    r.add_argument("--judge", choices=("counted", *JUDGES), default="counted",
+                   help="judge whose verdicts count; counted picks the judge of COUNTED per runner")
     args = ap.parse_args()
 
     if args.mode == "static":

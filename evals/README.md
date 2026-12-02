@@ -30,7 +30,7 @@ files to measure your families. CI runs this mode.
 
 ```sh
 python3 evals/run.py behavioral --out DIR [--arm ARM ...] [--model RUNNER:MODEL ...]
-python3 evals/run.py report DIR [DIR ...] [--base current] [--judge vendor|arbiter]
+python3 evals/run.py report DIR [DIR ...] [--base current] [--judge counted|vendor|arbiter]
 ```
 
 An arm is one version of the skill: `none`, `current` or the path of a
@@ -54,6 +54,13 @@ Two judges score each answer against the rubric items of its case:
   for claude answers, because Opus answers too
 
 The judges see the task and the answer, but neither the model nor the arm.
+`report` counts the verdicts of one judge per runner, as `COUNTED` in `run.py`
+lists them: the arbiter for codex and vibe answers, and the vendor judge for
+claude answers. Opus agreed with the vendor judges on 90% of items. Fable
+passed claude answers 13 points more often than the vendor judge, so its
+verdicts do not count. `--judge vendor` or `--judge arbiter` counts one judge
+for every answer.
+
 Each row goes to `DIR/results.jsonl`. A second call skips the rows that it
 finds there, so it retries the ones that failed.
 
