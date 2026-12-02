@@ -31,7 +31,7 @@ class StaticTest(unittest.TestCase):
     def test_repo_passes(self):
         result = evals("static")
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn("11/11 checks pass", result.stdout)
+        self.assertIn("7/7 checks pass", result.stdout)
 
     def test_broken_skill_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -40,11 +40,11 @@ class StaticTest(unittest.TestCase):
             shutil.copytree(ROOT / "evals", copy / "evals")
             skill = copy / "skills" / "skinsuit" / "SKILL.md"
             text = skill.read_text(encoding="utf-8")
-            skill.write_text(text.replace("## Base rules", "## Base").replace("name: skinsuit", "name: other"), encoding="utf-8")
+            skill.write_text(text.replace("references/writing.md", "references/rules.md").replace("name: skinsuit", "name: other"), encoding="utf-8")
             result = evals("static", script=copy / "evals" / "run.py")
         self.assertEqual(result.returncode, 1)
         self.assertIn("FAIL S02", result.stdout)
-        self.assertIn("FAIL S03", result.stdout)
+        self.assertIn("FAIL S12", result.stdout)
 
     def test_unquoted_colon_fails(self):
         text = "---\nname: skinsuit\ndescription: Use it: always\n---\n"
@@ -277,7 +277,7 @@ class ArgumentsTest(unittest.TestCase):
     def test_gate_suffix_names_a_gated_arm(self):
         name, skill, gated = run.arm_text("current+gate")
         self.assertEqual((name, gated), ("current+gate", True))
-        self.assertIn("## Base rules", skill)
+        self.assertIn("references/writing.md", skill)
 
 
 class GateTest(unittest.TestCase):
