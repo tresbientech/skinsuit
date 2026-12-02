@@ -68,9 +68,10 @@ def in_venv():
 
 def spawn(cmd, log):
     """Start cmd apart from the caller, with its output appended to log, and return its Popen at once."""
-    # A new session or process group outlives the hook that starts it.
+    # A new session or process group outlives the hook that starts it. On Windows, the child gets a console with no
+    # window: under DETACHED_PROCESS, the interpreter that the launcher of a venv starts opens a visible console.
     if os.name == "nt":
-        flags = {"creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP}
+        flags = {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP}
     else:
         flags = {"start_new_session": True}
     log.parent.mkdir(parents=True, exist_ok=True)
