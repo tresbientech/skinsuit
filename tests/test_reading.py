@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import os
 import pathlib
@@ -5,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 READING = ROOT / "evals" / "reading.py"
@@ -48,6 +51,19 @@ class ReadingTest(unittest.TestCase):
         result = self.reading("build", "--out", str(self.root / "out.json"), env=env)
         self.assertEqual(result.returncode, 2)
         self.assertFalse(marker.exists())
+
+    def test_build_asks_the_model_each_task_in_both_arms(self):
+        sys.path.insert(0, str(READING.parent))
+        import reading
+        calls = []
+        with mock.patch.object(reading.run, "ask", lambda spec, text, homes: calls.append((spec, homes)) or "reply"), \
+                contextlib.redirect_stdout(io.StringIO()):
+            reading.build("claude:haiku", self.root / "out.json")
+        texts = json.loads((self.root / "out.json").read_text())["texts"]
+        self.assertEqual({spec for spec, _ in calls}, {"claude:haiku"})
+        self.assertEqual(len(calls), len(texts))
+        self.assertEqual({t["arm"] for t in texts}, {"plain", "skinsuit"})
+        self.assertEqual({t["text"] for t in texts}, {"reply"})
 
     def test_run_records_one_answer_per_task_shown(self):
         result = self.run_session("ann", 0, ["5173", ""])

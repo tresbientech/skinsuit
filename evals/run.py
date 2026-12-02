@@ -50,6 +50,7 @@ MODELS = ["codex:gpt-6.2-sol", "codex:gpt-6-luna", "vibe:mistral-medium-3.5", "v
 VENDOR_JUDGE = {"codex": "vibe:mistral-large-4-0", "vibe": "codex:gpt-6.2-sol", "claude": "codex:gpt-6.2-sol"}
 # The arbiter judges every answer blind. Opus answers too, so Fable arbitrates the claude answers.
 ARBITER = {"codex": "claude:opus", "vibe": "claude:opus", "claude": "claude:fable"}
+JUDGES = {"vendor": VENDOR_JUDGE, "arbiter": ARBITER}
 SENTENCE_CAP, BLOCK_CAP = 25, 180
 # A run of the base arm against a second run of it gives the share of false drops at this limit.
 P_LIMIT = 0.05
@@ -252,7 +253,7 @@ def judge(spec, case, answer, rubric, homes):
 
 def judge_of(name, spec):
     """The model of the judge NAME, vendor or arbiter, for answers of the model spec."""
-    return (VENDOR_JUDGE if name == "vendor" else ARBITER)[spec.split(":")[0]]
+    return JUDGES[name][spec.split(":")[0]]
 
 
 class Gate:
@@ -312,15 +313,13 @@ def one(key, case, skill, gate, judges, rubric, homes):
 
 
 def read_rows(path):
-    if not path.is_file():
-        return []
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
 def behavioral(spec, arms, models, runs, judges, out, jobs):
     """Answer and judge every missing row, so that a second call resumes a broken run."""
     path = out / "results.jsonl"
-    done = {(r["arm"], r["model"], r["case"], r["run"]) for r in read_rows(path)}
+    done = {(r["arm"], r["model"], r["case"], r["run"]) for r in (read_rows(path) if path.exists() else [])}
     todo = [((arm, model, case["id"], run), case, skill, gated)
             for arm, skill, gated in arms for model in models for case in spec["cases"]
             for run in range(1, runs + 1) if (arm, model, case["id"], run) not in done]
@@ -446,7 +445,7 @@ def drops(table, base):
 
 def agreement(rows):
     """Lines that compare the arbiter with the vendor judge, on the rows that have both."""
-    both = [r for r in rows if {"vendor", "arbiter"} <= set(r["judges"])]
+    both = [r for r in rows if set(JUDGES) <= set(r["judges"])]
     if not both:
         return []
     same, passes = {}, {}
@@ -527,7 +526,7 @@ def main():
     b.add_argument("--arm", action="append", type=arm_text,
                    help=f"none, current or a skill file, with {GATE_SUFFIX} at the end to run the Gate; repeat it")
     b.add_argument("--model", action="append", type=model_spec, help=f"RUNNER:MODEL; repeat it; default {' '.join(MODELS)}")
-    b.add_argument("--judge", action="append", choices=("vendor", "arbiter"), help="judges to ask; default both")
+    b.add_argument("--judge", action="append", choices=tuple(JUDGES), help="judges to ask; default both")
     b.add_argument("--case", action="append", help="case ids to run; default all")
     b.add_argument("--runs", type=int, default=3)
     b.add_argument("--jobs", type=int, default=4, help="answers in flight at once")
@@ -535,7 +534,7 @@ def main():
     r = sub.add_parser("report")
     r.add_argument("out", nargs="+", type=pathlib.Path, help="folders of results.jsonl")
     r.add_argument("--base", default="current", help="arm that the others are compared with")
-    r.add_argument("--judge", choices=("vendor", "arbiter"), default="vendor", help="judge whose verdicts count")
+    r.add_argument("--judge", choices=tuple(JUDGES), default="vendor", help="judge whose verdicts count")
     args = ap.parse_args()
 
     if args.mode == "static":
@@ -565,7 +564,7 @@ def main():
 
     # CI must never spend the tokens of the operator.
     if os.environ.get("CI"):
-        ap.error("the behavioral evals call models, so they do not run in CI")
+        ap.error("the Behavioral tests call models, so they do not run in CI")
     arms = args.arm or [arm_text("current")]
     if len({name for name, _, _ in arms}) < len(arms):
         ap.error("two arms have the same name")
@@ -575,7 +574,7 @@ def main():
             ap.error(f"unknown cases: {' '.join(sorted(unknown))}")
         spec["cases"] = [c for c in spec["cases"] if c["id"] in args.case]
     args.out.mkdir(parents=True, exist_ok=True)
-    failed = behavioral(spec, arms, args.model or MODELS, args.runs, args.judge or ["vendor", "arbiter"], args.out, args.jobs)
+    failed = behavioral(spec, arms, args.model or MODELS, args.runs, args.judge or list(JUDGES), args.out, args.jobs)
     return 1 if failed else 0
 
 

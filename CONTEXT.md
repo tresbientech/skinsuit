@@ -76,7 +76,8 @@ _Avoid_: eval, battery, benchmark
 
 **Arm**:
 One version of the skill in a **Behavioral test** or a **Reading test**: no
-skill, the current skill, or a shorter form of it.
+skill, the current skill or another skill file, with or without the
+**Gate**.
 _Avoid_: variant, condition
 
 **Operator**:

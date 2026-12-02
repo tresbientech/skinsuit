@@ -19,9 +19,9 @@ python3 scripts/compile_digest.py --check
 python3 evals/run.py corpus
 ```
 
-CI runs these four. The behavioral evals and the build of the Reading test
-call the claude CLI, so they spend tokens, and they refuse to run in CI. See
-`evals/README.md`.
+CI runs these four. The Behavioral tests call the codex, vibe and claude
+CLIs, and the build of the Reading test calls the claude CLI. So they spend
+tokens, and they refuse to run in CI. See `evals/README.md`.
 
 ## Add a language
 

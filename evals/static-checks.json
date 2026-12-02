@@ -63,7 +63,7 @@
     },
     {
       "id": "S11",
-      "description": "Has the Rewrite flow",
+      "description": "Has the Rewrite rule",
       "check": "contains",
       "text": "## Rewrite"
     }

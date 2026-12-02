@@ -1,6 +1,6 @@
 ---
 name: skinsuit
-description: Use for every reply in a chat session and for any text that people read, such as docs, READMEs, issues, comments, merge requests, commit messages, code comments, reports, emails, blog posts and announcements, in any language. Gives the rules for plain text without AI tells, a rewrite flow for existing text, and a checker to run on a draft.
+description: Use for every reply in a chat session and for any text that people read, such as docs, READMEs, issues, comments, merge requests, commit messages, code comments, reports, emails, blog posts and announcements, in any language. Gives the rules for plain text without AI tells, a rule for rewriting existing text, and a checker to run on a draft.
 ---
 
 # Write text that people read with little effort
@@ -11,7 +11,8 @@ Written content is text for someone other than the operator, or text that
 outlives the session. Technical writing is for a reader who does a task,
 checks a claim or decides: docs, READMEs, issues, commits, code comments,
 reports and plans. Voiced writing speaks for its author: blog posts, emails
-and announcements. Its author keeps opinions and a voice.
+and announcements. Its author keeps opinions and a voice. A draft that you
+show in the chat follows the rules of the draft.
 
 | Passage | Rules |
 |---|---|
@@ -30,6 +31,10 @@ and announcements. Its author keeps opinions and a voice.
 
 <!-- digest -->
 ## Base rules
+
+Leave out the shapes that mark text by a model, such as any em dash, a
+contrast with a claim that nobody made (`not just X but Y`) and buzzwords
+(`robust`, `seamless`). `references/tells.md` lists them all.
 
 ### Readable sentences
 

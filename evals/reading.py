@@ -1,7 +1,7 @@
 """The Reading test: do people find an answer faster in a reply written with skinsuit?
 
-build [--model M] [--out texts.json]
-    asks the claude CLI each task of reading-tasks.json twice, without the skill
+build [--model RUNNER:MODEL] [--out texts.json]
+    asks the model, claude:opus by default, each task of reading-tasks.json twice, without the skill
     ("plain") and with it ("skinsuit"). It spends the tokens of the operator.
 run texts.json --out session.jsonl --reader NAME --seed N
     shows one reader one reply per task, in random order, and records the time
@@ -21,6 +21,7 @@ import random
 import re
 import statistics
 import sys
+import tempfile
 import time
 
 EVALS = pathlib.Path(__file__).resolve().parent
@@ -37,10 +38,12 @@ def normal(text):
 def build(model, out):
     skill = "\n\n".join(p.read_text(encoding="utf-8") for p in (run.SKILL_DIR / "SKILL.md", run.SKILL_DIR / "digest.md"))
     texts = []
-    for task in json.loads((EVALS / "reading-tasks.json").read_text(encoding="utf-8"))["tasks"]:
-        for arm, prompt in (("plain", task["prompt"]), ("skinsuit", f"{skill}\n\nFollow the skill above.\n\n{task['prompt']}")):
-            texts.append({**task, "arm": arm, "text": run.ask(prompt, model)})
-            print(f"{task['id']} {arm}")
+    with tempfile.TemporaryDirectory() as tmp:
+        homes = run.make_homes(pathlib.Path(tmp), {model.split(":")[0]})
+        for task in json.loads((EVALS / "reading-tasks.json").read_text(encoding="utf-8"))["tasks"]:
+            for arm, prompt in (("plain", task["prompt"]), ("skinsuit", f"{skill}\n\nFollow the skill above.\n\n{task['prompt']}")):
+                texts.append({**task, "arm": arm, "text": run.ask(model, prompt, homes)})
+                print(f"{task['id']} {arm}")
     out.write_text(json.dumps({"texts": texts}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
@@ -97,7 +100,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="mode", required=True)
     b = sub.add_parser("build")
-    b.add_argument("--model")
+    b.add_argument("--model", type=run.model_spec, default="claude:opus")
     b.add_argument("--out", type=pathlib.Path, default=pathlib.Path("texts.json"))
     r = sub.add_parser("run")
     r.add_argument("texts", type=pathlib.Path)
@@ -110,7 +113,7 @@ def main():
     if args.mode == "build":
         # CI must never spend the tokens of the operator.
         if os.environ.get("CI"):
-            ap.error("build calls the claude CLI, so it does not run in CI")
+            ap.error("build calls a model, so it does not run in CI")
         build(args.model, args.out)
     elif args.mode == "run":
         session(args.texts, args.out, args.reader, args.seed)

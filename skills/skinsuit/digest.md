@@ -6,6 +6,10 @@ when it is installed.
 
 ## Base rules
 
+Leave out the shapes that mark text by a model, such as any em dash, a
+contrast with a claim that nobody made (`not just X but Y`) and buzzwords
+(`robust`, `seamless`). `references/tells.md` lists them all.
+
 ### Readable sentences
 
 - Keep the optional `that`: `the file that I changed`, `so that it runs`.
