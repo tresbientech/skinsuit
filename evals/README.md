@@ -122,6 +122,10 @@ python3 evals/run.py report bt/data/round1 bt/data/r1claude bt/data/r2b bt/data/
   --aa current-b
 ```
 
+[`REPORT.md`](REPORT.md) covers rounds 1 to 8 as exploratory work: the
+evidence for the 316-word `SKILL.md`, the flaws of the method, and a round
+that could test the claim.
+
 This mode spends the tokens of the operator. It exits with an error when the
 `CI` variable is set, so a workflow cannot run it.
 
