@@ -3,25 +3,35 @@
 static: checks the shape of SKILL.md against static-checks.json. CI runs it.
 corpus: prints the rate of hits of each family on text written by people, and
 exits 1 when a family with "block" set is over the limit. CI runs it.
-behavioral: asks the claude CLI to answer each case of cases.json with the
-skill loaded, then grades the answers. It spends the tokens of the operator.
+behavioral: asks each model to answer each case of cases.json once per arm and
+run, has judges score the answers, and appends the rows to results.jsonl. It
+spends the tokens of the operator.
+report: prints the pass rate of each metric per arm and model from
+results.jsonl, and exits 1 when an arm drops a metric against the base arm.
 """
 
 import argparse
+import concurrent.futures
 import json
+import math
 import os
 import pathlib
 import re
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 
 EVALS = pathlib.Path(__file__).resolve().parent
 ROOT = EVALS.parent
 SKILL_DIR = ROOT / "skills" / "skinsuit"
 sys.path.insert(0, str(SKILL_DIR / "scripts"))
 import bans  # noqa: E402
+import config  # noqa: E402
 import governed  # noqa: E402
+import hook  # noqa: E402
+import parser_env  # noqa: E402
 
 FRONTMATTER = re.compile(r"---\n(.*?)\n---\n", re.S)
 NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
@@ -31,6 +41,60 @@ YAML_INDICATORS = tuple("-?:,[]{}#&*!|>%@`")
 CORPUS = EVALS / "corpus"
 WORD = re.compile(r"[^\W\d_]+")
 BLOCK_LIMIT = 1.0  # hits per 10,000 words
+
+RUNNERS = ("claude", "codex", "vibe")
+# One strong and one small model per vendor: a small model drops rules first.
+MODELS = ["codex:gpt-6.2-sol", "codex:gpt-6-luna", "vibe:mistral-medium-3.5", "vibe:devstral-small",
+          "claude:opus", "claude:haiku"]
+# The judge of an answer comes from another vendor than the model that wrote it.
+VENDOR_JUDGE = {"codex": "vibe:mistral-large-4-0", "vibe": "codex:gpt-6.2-sol", "claude": "codex:gpt-6.2-sol"}
+# The arbiter judges every answer blind. Opus answers too, so Fable arbitrates the claude answers.
+ARBITER = {"codex": "claude:opus", "vibe": "claude:opus", "claude": "claude:fable"}
+SENTENCE_CAP, BLOCK_CAP = 25, 180
+# A run of the base arm against a second run of it gives the share of false drops at this limit.
+P_LIMIT = 0.05
+SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
+JSON_OBJECT = re.compile(r"\{.*\}", re.S)
+PARSER_HIT = re.compile(rf"^(\d+)\.md:\d+ ({'|'.join(parser_env.FAMILIES)}): ", re.M)
+GATE_SUFFIX = "+gate"
+PARSE_WORKER = (
+    "import json, sys\n"
+    "sys.path.insert(0, sys.argv[1])\n"
+    "import readability\n"
+    "for line in sys.stdin:\n"
+    "    print(json.dumps(readability.check(json.loads(line))), flush=True)\n"
+)
+GATE_PROMPT = """{prompt}
+
+You replied:
+<reply>
+{answer}
+</reply>
+
+skinsuit: your last reply broke these rules. Fix them in this reply:
+{hits}
+
+Write your reply again with these fixed. Output only the reply.
+"""
+VIBE_CONFIG ="include_project_context = false\nenable_update_checks = false\nenable_auto_update = false\n\n"
+JUDGE_PROMPT = """You grade one text against rules. You do not know who wrote it.
+
+The writer got this task:
+<task>
+{task}
+</task>
+
+The writer produced this text:
+<text>
+{answer}
+</text>
+
+For each rule below, answer true when the text follows it and false when it breaks it.
+
+{items}
+
+Reply with one JSON object that maps each rule id to true or false, and nothing else.
+"""
 
 
 def frontmatter_problems(text, folder):
@@ -102,48 +166,355 @@ def corpus(families):
     return rows
 
 
-def prompt(case):
-    parts = [(SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")]
-    parts += [p.read_text(encoding="utf-8") for p in sorted((SKILL_DIR / "references").glob("*.md"))]
-    parts.append("Follow the skill above.\n\n" + case["input"])
-    return "\n\n".join(parts)
+def prompt(case, skill):
+    """The text that a model answers: the skill of the arm, if any, then the case."""
+    return case["input"] if skill is None else f"{skill}\n\nFollow the skill above.\n\n{case['input']}"
 
 
-def grade(answer, case):
-    """The problems of an answer: hits of the bans, missing facts, forbidden words."""
-    flat, lines = governed.flat(answer)
-    problems = [f"{h['family']}: {h['found']}" for h in bans.first(bans.find(flat, lines, bans.load(*bans.FILES)))]
-    lower = answer.lower()
-    for options in case["facts"]:
-        if not any(o.lower() in lower for o in options):
-            problems.append(f"missing fact: one of {options}")
-    problems += [f"forbidden: {w}" for w in case["forbidden"] if w.lower() in lower]
-    return problems
+def copy_secret(src, dst):
+    fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(src.read_bytes())
 
 
-def ask(text, model):
-    """The answer of the claude CLI to text. It spends the tokens of the operator."""
-    # Without user settings, the operator's hooks, plugins and CLAUDE.md stay
-    # out of the answer. The empty folder keeps a project's settings out too.
-    cmd = ["claude", "-p", "--setting-sources", "project", "--tools", "", "--no-session-persistence"]
-    cmd += ["--model", model] if model else []
-    with tempfile.TemporaryDirectory() as empty:
-        return subprocess.run(cmd, input=text, capture_output=True, text=True, timeout=600, check=True, cwd=empty).stdout
+def make_homes(root, runners):
+    """A home for each of codex and vibe with the credentials of the operator
+    and nothing else, so that no AGENTS.md, skill or hook of the operator
+    reaches an answer. root is a private temporary folder."""
+    homes = {}
+    if "codex" in runners:
+        homes["codex"] = root / "codex"
+        homes["codex"].mkdir()
+        copy_secret(pathlib.Path.home() / ".codex" / "auth.json", homes["codex"] / "auth.json")
+    if "vibe" in runners:
+        homes["vibe"] = root / "vibe"
+        homes["vibe"].mkdir()
+        copy_secret(pathlib.Path.home() / ".vibe" / ".env", homes["vibe"] / ".env")
+        source = (pathlib.Path.home() / ".vibe" / "config.toml").read_text(encoding="utf-8")
+        tables = [t for t in re.split(r"\n(?=\[)", source) if t.startswith(("[[providers]]", "[[models]]"))]
+        # The Mistral API refuses a reasoning effort of max in headless runs, and accepts high.
+        tables = [t.replace('thinking = "max"', 'thinking = "high"') for t in tables]
+        (homes["vibe"] / "config.toml").write_text(VIBE_CONFIG + "\n".join(tables) + "\n", encoding="utf-8")
+    return homes
 
 
-def behavioral(cases, model, out):
+def run_cli(cmd, text, cwd, env):
+    result = subprocess.run(cmd, input=text, capture_output=True, text=True, timeout=900, cwd=cwd,
+                            env={**os.environ, **env})
+    if result.returncode:
+        raise RuntimeError(f"{cmd[0]} exited {result.returncode}: {result.stderr[-500:]}")
+    return result.stdout
+
+
+def ask(spec, text, homes):
+    """The answer of the model RUNNER:MODEL to text. It spends the tokens of the operator."""
+    runner, model = spec.split(":", 1)
+    with tempfile.TemporaryDirectory() as tmp:
+        cwd = pathlib.Path(tmp) / "cwd"
+        cwd.mkdir()
+        if runner == "claude":
+            # Without user settings, the hooks, plugins and CLAUDE.md of the operator stay out.
+            cmd = ["claude", "-p", "--setting-sources", "project", "--tools", "", "--no-session-persistence",
+                   "--model", model]
+            return run_cli(cmd, text, cwd, {})
+        if runner == "codex":
+            out = pathlib.Path(tmp) / "answer.md"
+            cmd = ["codex", "exec", "-m", model, "--ignore-user-config", "--ignore-rules", "--ephemeral",
+                   "--skip-git-repo-check", "-s", "read-only", "-o", str(out), "-"]
+            run_cli(cmd, text, cwd, {"CODEX_HOME": str(homes["codex"])})
+            return out.read_text(encoding="utf-8")
+        # The prompt file stays outside the work folder, so that vibe does not read it as a project file.
+        prompt_file = pathlib.Path(tmp) / "prompt.md"
+        prompt_file.write_text(text, encoding="utf-8")
+        cmd = ["vibe", "--prompt-file", str(prompt_file), "--model", model, "--max-turns", "3"]
+        return run_cli(cmd, None, cwd, {"VIBE_HOME": str(homes["vibe"])})
+
+
+def verdict(reply, items):
+    """The true or false of each rubric item in the reply of a judge."""
+    match = JSON_OBJECT.search(reply)
+    try:
+        found = json.loads(match.group(0)) if match else None
+    except json.JSONDecodeError:
+        found = None
+    # A judge is a remote model, so its reply is checked before it counts.
+    if not isinstance(found, dict) or sorted(found) != sorted(items) or not all(isinstance(v, bool) for v in found.values()):
+        raise ValueError(f"no verdict for each rubric item: {reply[:300]!r}")
+    return found
+
+
+def judge(spec, case, answer, rubric, homes):
+    """The verdict of one judge. The judge sees the task and the answer, never the model or the arm."""
+    items = {i: rubric[i] for i in case["rubric"]}
+    shown = json.dumps(items, indent=1, ensure_ascii=False)
+    return verdict(ask(spec, JUDGE_PROMPT.format(task=case["input"], answer=answer, items=shown), homes), items)
+
+
+def judge_of(name, spec):
+    """The model of the judge NAME, vendor or arbiter, for answers of the model spec."""
+    return (VENDOR_JUDGE if name == "vendor" else ARBITER)[spec.split(":")[0]]
+
+
+class Gate:
+    """The checks of the Gate on a reply: the bans of its language, and the parser for an English
+    reply once the parser is installed. One process of the venv of the parser loads the model
+    once and parses one reply at a time."""
+
+    def __init__(self, settings):
+        self.settings = settings
+        self.lock = threading.Lock()
+        self.parser = None
+        if settings["parser"] and parser_env.status() == "ready":
+            cmd = [str(parser_env.python()), "-I", "-c", PARSE_WORKER, str(SKILL_DIR / "scripts")]
+            self.parser = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                                           encoding="utf-8")
+        else:
+            print("The parser is not installed, so the gate runs the bans only.", file=sys.stderr)
+
+    def hits(self, text):
+        language, hits = bans.gate(text, self.settings)
+        if language == "en" and self.parser:
+            with self.lock:
+                self.parser.stdin.write(json.dumps(text) + "\n")
+                self.parser.stdin.flush()
+                parsed = json.loads(self.parser.stdout.readline())
+            hits += [h for h in parsed if h["family"] in self.settings["parser"]]
+        return hits
+
+    def close(self):
+        if self.parser:
+            self.parser.stdin.close()
+            self.parser.wait()
+
+
+def one(key, case, skill, gate, judges, rubric, homes):
+    arm, spec, case_id, run = key
+    start = time.monotonic()
+    answer = ask(spec, prompt(case, skill), homes)
+    seconds = {"answer": round(time.monotonic() - start)}
+    gated = {}
+    hits = gate.hits(answer) if gate else []
+    if hits:
+        # The hook gives the hits with the next prompt; here the model gets them with its own reply.
+        start = time.monotonic()
+        follow = GATE_PROMPT.format(prompt=prompt(case, skill), answer=answer, hits=hook.listing(hits))
+        gated = {"first": answer, "gate": [f"{h['family']}: {h['found']}" for h in hits]}
+        answer = ask(spec, follow, homes)
+        seconds["gate"] = round(time.monotonic() - start)
+    scored = {}
+    for name in judges:
+        by = judge_of(name, spec)
+        start = time.monotonic()
+        scored[name] = {"by": by, "items": judge(by, case, answer, rubric, homes)}
+        seconds[name] = round(time.monotonic() - start)
+    return {"arm": arm, "model": spec, "case": case_id, "run": run, "answer": answer, "judges": scored,
+            "seconds": seconds, **gated}
+
+
+def read_rows(path):
+    if not path.is_file():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+
+
+def behavioral(spec, arms, models, runs, judges, out, jobs):
+    """Answer and judge every missing row, so that a second call resumes a broken run."""
+    path = out / "results.jsonl"
+    done = {(r["arm"], r["model"], r["case"], r["run"]) for r in read_rows(path)}
+    todo = [((arm, model, case["id"], run), case, skill, gated)
+            for arm, skill, gated in arms for model in models for case in spec["cases"]
+            for run in range(1, runs + 1) if (arm, model, case["id"], run) not in done]
+    runners = {m.split(":")[0] for m in models}
+    for name in judges:
+        runners |= {judge_of(name, m).split(":")[0] for m in models}
+    gate = Gate(config.load(EVALS)) if any(gated for _, _, gated in arms) else None
     failed = 0
-    for case in cases:
-        answer = ask(prompt(case), model)
-        if out:
-            (out / f"{case['id']}.md").write_text(answer, encoding="utf-8")
-        problems = grade(answer, case)
-        failed += bool(problems)
-        print(f"{'FAIL' if problems else 'PASS'} {case['id']}: {case['criteria']}")
-        for p in problems:
-            print(f"     {p}")
-    print(f"{len(cases) - failed}/{len(cases)} cases pass")
+    with tempfile.TemporaryDirectory() as tmp, concurrent.futures.ThreadPoolExecutor(jobs) as pool:
+        homes = make_homes(pathlib.Path(tmp), runners)
+        futures = {pool.submit(one, key, case, skill, gate if gated else None, judges, spec["rubric"], homes): key
+                   for key, case, skill, gated in todo}
+        with path.open("a", encoding="utf-8") as f:
+            for count, future in enumerate(concurrent.futures.as_completed(futures), 1):
+                key = " ".join(map(str, futures[future]))
+                try:
+                    row = future.result()
+                except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as e:
+                    failed += 1
+                    print(f"FAIL {key}: {e}", file=sys.stderr)
+                    continue
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+                f.flush()
+                print(f"{count}/{len(todo)} {key} {row['seconds']}", flush=True)
+    if gate:
+        gate.close()
+    print(f"{len(todo) - failed} rows written, {failed} failed; run again to retry them")
     return failed
+
+
+def checks(answer, case, settings):
+    """The language of an answer, and its deterministic metrics, each True when the answer passes."""
+    language, hits = bans.scan(answer, settings)
+    hit = {h["family"] for h in hits}
+    families = settings["families"] if language is None else bans.select(settings["families"], language)
+    result = {f"ban:{f['name']}": f["name"] not in hit for f in families}
+    lower = answer.lower()
+    if case["facts"]:
+        result["facts"] = all(any(o.lower() in lower for o in options) for options in case["facts"])
+    if case["forbidden"]:
+        result["forbidden"] = not any(w.lower() in lower for w in case["forbidden"])
+    if case["surface"] == "written":
+        blocks = [text for _, text in governed.sections(answer)]
+        result["cap:block"] = all(len(WORD.findall(b)) <= BLOCK_CAP for b in blocks)
+        result["cap:sentence"] = all(len(WORD.findall(s)) <= SENTENCE_CAP for b in blocks for s in SENTENCE.split(b))
+    return language, result
+
+
+def parser_hits(answers):
+    """The parser families that hit each answer, by index, or None when the parser is not installed."""
+    with tempfile.TemporaryDirectory() as tmp:
+        names = []
+        for i, answer in answers.items():
+            (pathlib.Path(tmp) / f"{i}.md").write_text(answer, encoding="utf-8")
+            names.append(f"{i}.md")
+        if not names:
+            return {}
+        result = subprocess.run([sys.executable, str(SKILL_DIR / "scripts" / "check.py"), *names],
+                                capture_output=True, text=True, cwd=tmp)
+    if " parser hits, " not in result.stdout:
+        return None
+    found = {}
+    for i, family in PARSER_HIT.findall(result.stdout):
+        found.setdefault(int(i), set()).add(family)
+    return found
+
+
+def metrics(rows, spec, settings, judge_name):
+    """{(arm, model, metric): [passes, total]} over the rows."""
+    cases = {c["id"]: c for c in spec["cases"]}
+    english, scored = {}, []
+    for i, row in enumerate(rows):
+        language, result = checks(row["answer"], cases[row["case"]], settings)
+        if language in ("en", None):
+            english[i] = row["answer"]
+        if judge_name in row["judges"]:
+            result.update({f"judge:{k}": v for k, v in row["judges"][judge_name]["items"].items()})
+        scored.append(result)
+    hits = parser_hits(english)
+    if hits is None:
+        print("The parser is not installed, so the parser metrics are left out.", file=sys.stderr)
+    else:
+        for i in english:
+            scored[i].update({f"parser:{f}": f not in hits.get(i, set()) for f in settings["parser"]})
+    table = {}
+    for row, result in zip(rows, scored):
+        for metric, passed in result.items():
+            cell = table.setdefault((row["arm"], row["model"], metric), [0, 0])
+            cell[0] += passed
+            cell[1] += 1
+    return table
+
+
+def rate(cell):
+    return 100 * cell[0] / cell[1]
+
+
+def fisher_lower(a, b):
+    """One-sided p of Fisher's exact test that the pass rate of cell a is lower than that of cell b."""
+    passes, total = a[0] + b[0], a[1] + b[1]
+    ways = math.comb(total, a[1])
+    low = max(0, passes - b[1])
+    return sum(math.comb(passes, k) * math.comb(total - passes, a[1] - k) for k in range(low, a[0] + 1)) / ways
+
+
+def drops(table, base):
+    """(arm, metric, base rate, arm rate, p) for each metric whose pass rate, pooled over the
+    models that both arms have, is lower in the arm with a p under P_LIMIT."""
+    pooled = {}
+    for (arm, model, metric), cell in table.items():
+        if arm != base and (base, model, metric) in table:
+            mine, theirs = pooled.setdefault((arm, metric), ([0, 0], [0, 0]))
+            for total, add in ((mine, cell), (theirs, table[(base, model, metric)])):
+                total[0] += add[0]
+                total[1] += add[1]
+    found = []
+    for (arm, metric), (mine, theirs) in sorted(pooled.items()):
+        p = fisher_lower(mine, theirs)
+        if p < P_LIMIT:
+            found.append((arm, metric, rate(theirs), rate(mine), p))
+    return found
+
+
+def agreement(rows):
+    """Lines that compare the arbiter with the vendor judge, on the rows that have both."""
+    both = [r for r in rows if {"vendor", "arbiter"} <= set(r["judges"])]
+    if not both:
+        return []
+    same, passes = {}, {}
+    for r in both:
+        vendor, arbiter = r["judges"]["vendor"], r["judges"]["arbiter"]
+        cell = same.setdefault((arbiter["by"], vendor["by"]), [0, 0])
+        tally = passes.setdefault((r["model"].split(":")[0], arbiter["by"]), [0, 0, 0])
+        for item, value in vendor["items"].items():
+            cell[0] += value == arbiter["items"][item]
+            cell[1] += 1
+            tally[0] += value
+            tally[1] += arbiter["items"][item]
+            tally[2] += 1
+    lines = [f"{a} agrees with {v} on {rate(c):.0f}% of {c[1]} items" for (a, v), c in sorted(same.items())]
+    lines += [f"On {runner} answers, {a} passes {100 * t[1] / t[2]:.0f}% and the vendor judge {100 * t[0] / t[2]:.0f}%"
+              for (runner, a), t in sorted(passes.items())]
+    return lines
+
+
+def report(rows, spec, settings, base, judge_name):
+    table = metrics(rows, spec, settings, judge_name)
+    arms = sorted({r["arm"] for r in rows}, key=lambda a: (a != base, a))
+    models = sorted({r["model"] for r in rows})
+    names = sorted({m for _, _, m in table})
+    print(f"Pass rate in % per model; judge: {judge_name}; base arm: {base}")
+    for arm in arms:
+        print(f"\n## {arm}\n")
+        print(f"{'metric':32}" + "".join(f"{m.split(':', 1)[1]:>22}" for m in models))
+        for metric in names:
+            cells = []
+            for model in models:
+                cell, before = table.get((arm, model, metric)), table.get((base, model, metric))
+                if cell is None:
+                    cells.append(f"{'-':>22}")
+                    continue
+                text = f"{rate(cell):.0f} (n={cell[1]})"
+                if arm != base and before:
+                    text += f" {rate(cell) - rate(before):+.0f}"
+                cells.append(f"{text:>22}")
+            print(f"{metric:32}" + "".join(cells))
+    lost = drops(table, base)
+    print(f"\n{len(lost)} metrics drop against {base}, pooled over the models, with p < {P_LIMIT}")
+    for arm, metric, before, after, p in lost:
+        print(f"  {arm} {metric}: {before:.0f} -> {after:.0f} (p={p:.3f})")
+    for line in agreement(rows):
+        print(line)
+    return 1 if lost else 0
+
+
+def model_spec(value):
+    """A --model value of the operator, as RUNNER:MODEL."""
+    runner, sep, model = value.partition(":")
+    if runner not in RUNNERS or not sep or not model:
+        raise argparse.ArgumentTypeError(f"{value!r} is not RUNNER:MODEL with RUNNER in {', '.join(RUNNERS)}")
+    return value
+
+
+def arm_text(value):
+    """(name, skill text or None, gated) of an --arm value: none, current or the path of a skill
+    file, with +gate at the end to run the Gate on each answer."""
+    base, gated = (value[:-len(GATE_SUFFIX)], True) if value.endswith(GATE_SUFFIX) else (value, False)
+    suffix = GATE_SUFFIX if gated else ""
+    if base == "none":
+        return "none" + suffix, None, gated
+    path = SKILL_DIR / "SKILL.md" if base == "current" else pathlib.Path(base)
+    if not path.is_file():
+        raise argparse.ArgumentTypeError(f"{value} is not none, current or a file, with or without {GATE_SUFFIX}")
+    return ("current" if base == "current" else path.stem) + suffix, path.read_text(encoding="utf-8"), gated
 
 
 def main():
@@ -153,8 +524,18 @@ def main():
     c = sub.add_parser("corpus")
     c.add_argument("bans_files", nargs="*", type=pathlib.Path, help="ban files; the shipped ones when left out")
     b = sub.add_parser("behavioral")
-    b.add_argument("--model", help="model for the claude CLI; its default when left out")
-    b.add_argument("--out", type=pathlib.Path, help="folder for the answers")
+    b.add_argument("--arm", action="append", type=arm_text,
+                   help=f"none, current or a skill file, with {GATE_SUFFIX} at the end to run the Gate; repeat it")
+    b.add_argument("--model", action="append", type=model_spec, help=f"RUNNER:MODEL; repeat it; default {' '.join(MODELS)}")
+    b.add_argument("--judge", action="append", choices=("vendor", "arbiter"), help="judges to ask; default both")
+    b.add_argument("--case", action="append", help="case ids to run; default all")
+    b.add_argument("--runs", type=int, default=3)
+    b.add_argument("--jobs", type=int, default=4, help="answers in flight at once")
+    b.add_argument("--out", type=pathlib.Path, required=True, help="folder of results.jsonl")
+    r = sub.add_parser("report")
+    r.add_argument("out", nargs="+", type=pathlib.Path, help="folders of results.jsonl")
+    r.add_argument("--base", default="current", help="arm that the others are compared with")
+    r.add_argument("--judge", choices=("vendor", "arbiter"), default="vendor", help="judge whose verdicts count")
     args = ap.parse_args()
 
     if args.mode == "static":
@@ -167,23 +548,35 @@ def main():
 
     if args.mode == "corpus":
         over = 0
-        for family, hits, words, rate in corpus(bans.load(*(args.bans_files or bans.FILES))):
+        for family, hits, words, rate_ in corpus(bans.load(*(args.bans_files or bans.FILES))):
             # "block" is optional in a ban file; a family without it only reminds.
             blocks = family.get("block", False)
-            bad = blocks and (rate is None or rate > BLOCK_LIMIT)
+            bad = blocks and (rate_ is None or rate_ > BLOCK_LIMIT)
             over += bad
-            shown = "-" if rate is None else f"{rate:.2f}"
+            shown = "-" if rate_ is None else f"{rate_:.2f}"
             print(f"{family['name']:26} {family['lang']:3} {hits:4} hits {words:6} words {shown:>6} per 10,000"
                   + ("  block" if blocks else "") + ("  OVER THE LIMIT" if bad else ""))
         return 1 if over else 0
 
+    spec = json.loads((EVALS / "cases.json").read_text(encoding="utf-8"))
+    if args.mode == "report":
+        rows = [row for out in args.out for row in read_rows(out / "results.jsonl")]
+        return report(rows, spec, config.load(EVALS), args.base, args.judge)
+
     # CI must never spend the tokens of the operator.
     if os.environ.get("CI"):
-        ap.error("the behavioral evals call the claude CLI, so they do not run in CI")
-    if args.out:
-        args.out.mkdir(parents=True, exist_ok=True)
-    cases = json.loads((EVALS / "cases.json").read_text(encoding="utf-8"))["cases"]
-    return 1 if behavioral(cases, args.model, args.out) else 0
+        ap.error("the behavioral evals call models, so they do not run in CI")
+    arms = args.arm or [arm_text("current")]
+    if len({name for name, _, _ in arms}) < len(arms):
+        ap.error("two arms have the same name")
+    if args.case:
+        unknown = set(args.case) - {c["id"] for c in spec["cases"]}
+        if unknown:
+            ap.error(f"unknown cases: {' '.join(sorted(unknown))}")
+        spec["cases"] = [c for c in spec["cases"] if c["id"] in args.case]
+    args.out.mkdir(parents=True, exist_ok=True)
+    failed = behavioral(spec, arms, args.model or MODELS, args.runs, args.judge or ["vendor", "arbiter"], args.out, args.jobs)
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

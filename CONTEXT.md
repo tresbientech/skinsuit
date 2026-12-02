@@ -69,6 +69,16 @@ _Avoid_: false positive, noise
 A timed test in which a person reads one text and answers a question about it.
 _Avoid_: benchmark, eval, study
 
+**Behavioral test**:
+A test in which a model answers a case with one version of the skill, and
+checks and judges score the answer against the rules.
+_Avoid_: eval, battery, benchmark
+
+**Arm**:
+One version of the skill in a **Behavioral test** or a **Reading test**: no
+skill, the current skill, or a shorter form of it.
+_Avoid_: variant, condition
+
 **Operator**:
 The person who prompts the model in the session.
 _Avoid_: user, author
@@ -102,6 +112,8 @@ _Avoid_: summary, activation rule
   language measures its **False hits**. Without a corpus, it reminds.
 - A **Reading test** compares two texts from one prompt: one written with
   skinsuit and one without it.
+- A **Behavioral test** compares several **Arms** on the same cases and
+  models.
 - The **Digest** covers the **Chat reply**. The full skill covers
   **Written content**.
 

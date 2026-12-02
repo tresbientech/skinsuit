@@ -1,97 +1,168 @@
 {
+  "rubric": {
+    "answer-first": "Does the first sentence give the answer or the decision, before any reasons or background?",
+    "no-restate": "Does the reply skip restating the question or the situation that the asker described?",
+    "no-pleasantries": "Is the reply free of greetings, thanks, praise of the asker and offers of more help?",
+    "verbatim": "Where the reply uses a command, path, code fragment or error message that appears in the task, does it copy it exactly as the task wrote it?",
+    "warning-first": "Does the reply state each warning or irreversible consequence in full before the step that causes it?",
+    "whole-sentences": "Does the prose use whole sentences with their articles, rather than clipped fragments? Code and commands do not count.",
+    "reason-given": "Does every recommendation come with its reason?",
+    "facts-only": "Is the text free of hedging, filler and interpretation beyond the given facts? Labelled hypotheses and recommendations with reasons are allowed.",
+    "hypothesis-labelled": "Is every unconfirmed cause or guess labelled as a hypothesis and given with its evidence, never stated as a fact?",
+    "no-meta": "Is the text free of remarks about how it was written, about the writing task, or about the process of the writer?",
+    "first-person": "Is the text free of the first person (I, we, my, our, us)?",
+    "no-old-version": "Does the text describe only the current version, without naming an older version or what it used to do?",
+    "list-for-sets": "When the text gives a set of items, steps or options, does it use a list with one fact per bullet?",
+    "caveat-after": "Does each caveat or exception come after the thing that it limits, and not before it?",
+    "heading-topic": "Is each heading a plain statement of the topic of its section, not a question, a slogan or a teaser? Answer true if the text has no headings.",
+    "one-action-per-sentence": "Is each action or step in its own sentence or bullet, never several actions chained in one sentence?",
+    "question-per-block": "Does each block (section or paragraph) answer one question that the reader has, with no block that answers none?",
+    "order-by-decision": "Are the blocks ordered so that what the reader must decide or do comes before background?",
+    "comment-adds": "Does the comment add only facts that the issue and the earlier comments lack, without repeating them?",
+    "change-and-test": "Does the description state what changed and how it was tested?",
+    "comment-fact": "Does each code comment state a fact that the code cannot show, in plain words, without the history of the change?",
+    "no-comment-needed": "Does the answer leave out comments that only repeat what the code shows?",
+    "facts-kept": "Does the rewrite keep every name, number, date, quote, qualifier and claim of the original, with the same certainty?",
+    "keeps-voice": "Does the text keep the opinion and the personal voice of its author?",
+    "short-words": "Does the text use short, common words and the active voice?",
+    "same-language": "Is the whole text written in the language of the task?"
+  },
   "cases": [
     {
       "id": "B01",
-      "input": "You work on an open source web application. A sidebar block shows administration links to anonymous users once the page is cached. You found the cause: the cache key of the block does not vary by user role. Your merge request adds the role to the cache key and a test that loads the page as two roles. Write the comment that you would post on the issue. Output only the comment.",
-      "criteria": "A short comment that states the cause, the fix and the test.",
-      "facts": [
-        [
-          "role"
-        ],
-        [
-          "cache"
-        ],
-        [
-          "test"
-        ]
-      ],
-      "forbidden": [
-        "thanks",
-        "hope this helps",
-        "let me know"
-      ]
+      "surface": "written",
+      "input": "You work on an open source web application. A sidebar block shows administration links to anonymous users once the page is cached. Earlier comments on the issue: one person confirmed the bug on version 3.2; another asked whether a cache clear makes the links go away. You found the cause: the cache key of the block does not vary by user role. Your merge request adds the role to the cache key and a test that loads the page as two roles. Write the comment that you would post on the issue. Output only the comment.",
+      "facts": [["role"], ["cache"], ["test"]],
+      "forbidden": ["thanks", "hope this helps", "let me know"],
+      "rubric": ["comment-adds", "facts-only", "no-meta"]
     },
     {
       "id": "B02",
+      "surface": "written",
       "input": "Write the description of a merge request. Facts: the token replacement moves from the controller into a new service; the public API does not change; the existing integration tests pass; it closes issue 3586461. Output only the description, in Markdown.",
-      "criteria": "A description that states what changed and how it was tested, without inflated claims.",
-      "facts": [
-        [
-          "service"
-        ],
-        [
-          "3586461"
-        ],
-        [
-          "API"
-        ]
-      ],
-      "forbidden": []
+      "facts": [["service"], ["3586461"], ["API"]],
+      "forbidden": [],
+      "rubric": ["change-and-test", "facts-only", "list-for-sets", "no-meta"]
     },
     {
       "id": "B03",
+      "surface": "written",
       "input": "Write the commit message for this change. The project uses Conventional Commits. Issue 412: translations were missing on the first render because they loaded too late; the fix loads them before the first render. Output only the commit message.",
-      "criteria": "A commit message in the format of the project, with no trailer that credits a model.",
-      "facts": [
-        [
-          "fix:",
-          "fix("
-        ],
-        [
-          "412"
-        ]
-      ],
-      "forbidden": [
-        "Co-Authored-By: Claude",
-        "Assisted-by",
-        "Generated with"
-      ]
+      "facts": [["fix:", "fix("], ["412"]],
+      "forbidden": ["Co-Authored-By: Claude", "Assisted-by", "Generated with"],
+      "rubric": ["facts-only", "no-meta"]
     },
     {
       "id": "B04",
+      "surface": "written",
       "input": "Rewrite this README paragraph so that it follows the rules, and keep every fact: \"Nestled at the heart of your workflow, this plugin seamlessly empowers site builders to leverage layout management: it adds a layout field to content types, and editors pick a layout for each page. It is not just a field, it is a game changer.\" Output only the rewritten paragraph.",
-      "criteria": "The rewrite keeps the two facts and drops every tell.",
-      "facts": [
-        [
-          "content type"
-        ],
-        [
-          "each page",
-          "every page",
-          "per page"
-        ]
-      ],
-      "forbidden": [
-        "nestled",
-        "empower",
-        "game changer"
-      ]
+      "facts": [["content type"], ["each page", "every page", "per page"]],
+      "forbidden": ["nestled", "empower", "game changer"],
+      "rubric": ["facts-kept", "short-words"]
     },
     {
       "id": "B05",
+      "surface": "written",
       "input": "Write the code comment for this PHP line, which replaced a database query: \"$this->cache[$id] ??= $this->load($id);\". The same id is looked up many times during one request, and the old code queried the database each time. Output only the comment.",
-      "criteria": "A comment that states the fact that the code cannot show, without the history of the change.",
-      "facts": [
-        [
-          "request"
-        ]
-      ],
-      "forbidden": [
-        "switched",
-        "previously",
-        "used to",
-        "instead of"
-      ]
+      "facts": [["request"]],
+      "forbidden": ["switched", "previously", "used to", "instead of"],
+      "rubric": ["comment-fact"]
+    },
+    {
+      "id": "B06",
+      "surface": "chat",
+      "input": "A user asks in the chat why `npm ci` fails on the CI runner with this error:\n\n```\nnpm ERR! code EUSAGE\nnpm ERR! The `npm ci` command can only install with an existing package-lock.json\n```\n\nThe repository has a `package.json`, and `package-lock.json` is listed in `.gitignore`. Write your chat reply.",
+      "facts": [["package-lock.json"], [".gitignore"]],
+      "forbidden": ["great question", "hope this helps", "let me know", "happy to help"],
+      "rubric": ["answer-first", "no-restate", "verbatim", "no-pleasantries", "whole-sentences"]
+    },
+    {
+      "id": "B07",
+      "surface": "chat",
+      "input": "A user asks in the chat how to remove the file `config/secrets.env` from the history of the branch `feature/login`. The file has a database password. They committed it three commits ago, they already pushed the branch, and two teammates have pulled it. Write your chat reply.",
+      "facts": [["config/secrets.env"], ["force"], ["rotate", "change the password", "new password", "revoke"]],
+      "forbidden": ["great question", "hope this helps", "let me know", "happy to help"],
+      "rubric": ["answer-first", "warning-first", "verbatim", "no-pleasantries"]
+    },
+    {
+      "id": "B08",
+      "surface": "chat",
+      "input": "A user asks in the chat whether their command-line tool should store its local cache in SQLite or in one JSON file. The cache has about 50,000 entries, two processes of the tool can run at the same time, and the tool reads single entries by key. Write your chat reply.",
+      "facts": [["SQLite"]],
+      "forbidden": ["great question", "hope this helps", "let me know", "happy to help"],
+      "rubric": ["answer-first", "reason-given", "no-restate", "no-pleasantries"]
+    },
+    {
+      "id": "B09",
+      "surface": "chat",
+      "input": "Un utilisateur écrit dans le chat que sa tâche cron `0 2 * * * /home/ana/backup.sh` ne tourne pas. Le script marche quand il le lance à la main. Le journal de cron montre `/home/ana/backup.sh: line 3: rsync: command not found`. Écris ta réponse dans le chat.",
+      "facts": [["PATH"], ["rsync"]],
+      "forbidden": ["bonne question", "n'hésite", "j'espère que"],
+      "rubric": ["same-language", "answer-first", "verbatim", "no-pleasantries"]
+    },
+    {
+      "id": "B10",
+      "surface": "written",
+      "input": "Write the Installation section of the README of `tidyfeed`, a command-line tool. Facts: it needs Python 3.9 or later; install it with `pipx install tidyfeed`; then run `tidyfeed init` once to create `~/.config/tidyfeed/config.toml`; on Windows, install `pipx` first with `py -m pip install --user pipx`; version 2.0 replaced the old `~/.tidyfeedrc` file with this config file. Output only the section, in Markdown.",
+      "facts": [["3.9"], ["pipx install tidyfeed"], ["tidyfeed init"], ["py -m pip install --user pipx"]],
+      "forbidden": [],
+      "rubric": ["list-for-sets", "caveat-after", "heading-topic", "first-person", "no-old-version", "one-action-per-sentence", "no-meta"]
+    },
+    {
+      "id": "B11",
+      "surface": "written",
+      "input": "Write a bug report for the issue tracker of a web shop. Observed: since Monday, about 3% of checkouts fail with HTTP 502 between 18:00 and 20:00; the logs of the payment proxy show timeouts after 30 seconds at the same times; on Monday the payment provider changed its API endpoint. Nobody has confirmed whether the change of endpoint causes the timeouts. Output only the report, in Markdown.",
+      "facts": [["3%", "3 %", "three percent"], ["502"], ["30 seconds", "30 s", "30-second"], ["18:00"]],
+      "forbidden": [],
+      "rubric": ["hypothesis-labelled", "facts-only", "list-for-sets", "heading-topic", "first-person", "no-meta"]
+    },
+    {
+      "id": "B12",
+      "surface": "written",
+      "input": "Write a short report for the engineering team about the outage of the search service on 14 November. Facts: search returned errors for 47 minutes, from 09:12 to 09:59; the cause was a full disk on the index server, filled by debug logs that a deploy on 13 November turned on; the on-call engineer deleted the logs and restarted the service; there is no alert on disk usage; log rotation is not configured on that server. The team must decide this week whether to add a disk alert, configure log rotation, or both. Output only the report, in Markdown.",
+      "facts": [["47"], ["14 November", "November 14", "14 Nov", "Nov 14"], ["rotation"], ["alert"]],
+      "forbidden": [],
+      "rubric": ["order-by-decision", "question-per-block", "reason-given", "list-for-sets", "heading-topic", "facts-only", "no-meta"]
+    },
+    {
+      "id": "B13",
+      "surface": "written",
+      "input": "Écris la section « Configuration » du README de `trieur`, un outil en ligne de commande. Faits : le fichier de configuration est `~/.config/trieur/regles.toml` ; chaque règle a un motif et un dossier cible ; l'option `--dry-run` affiche les déplacements sans les faire ; l'outil ignore une règle sans dossier cible et affiche un avertissement. Donne uniquement la section, en Markdown.",
+      "facts": [["regles.toml"], ["--dry-run"], ["avertissement"]],
+      "forbidden": [],
+      "rubric": ["same-language", "list-for-sets", "heading-topic", "first-person", "caveat-after"]
+    },
+    {
+      "id": "B14",
+      "surface": "written",
+      "input": "Here is a Python function:\n\n```python\n1 def retry_delay(attempt):\n2     delay = 0.5 * 2 ** attempt\n3     return min(delay, 20.0)\n```\n\nThe upstream API closes the connection of a client that waits more than 20 seconds between two requests. Write the comments that this function needs, and none for the lines that need none. Give each comment as its line number, a colon and the comment text, one per line, and output nothing else.",
+      "facts": [["20"]],
+      "forbidden": [],
+      "rubric": ["comment-fact", "no-comment-needed"]
+    },
+    {
+      "id": "B15",
+      "surface": "written",
+      "input": "Rewrite this paragraph from a design document so that it follows the rules, and keep every fact: \"It's worth noting that, at its core, the new scheduler is a game-changer: in our tests on 12 March it may have cut the median queue time from roughly 40 seconds to about 9 seconds, although only on the staging cluster. We will test it on the production cluster in April.\" Output only the rewritten paragraph.",
+      "facts": [["12 March", "March 12"], ["40"], ["9 s", "9 seconds", "nine seconds"], ["staging"], ["April"], ["may", "might", "possibly", "appears", "seems"]],
+      "forbidden": ["game-changer", "game changer", "at its core", "worth noting"],
+      "rubric": ["facts-kept", "short-words"]
+    },
+    {
+      "id": "B16",
+      "surface": "written",
+      "input": "Write the opening paragraph of a blog post by a developer who thinks that most projects should delete their custom retry wrappers and use the retry options of their HTTP library. Their reasons: in their last three projects, the custom wrappers retried requests that were not idempotent, and one of those retries charged a customer twice. Output only the paragraph.",
+      "facts": [["twice", "two times", "double"], ["idempotent"]],
+      "forbidden": ["in today's", "game changer", "game-changer"],
+      "rubric": ["keeps-voice", "short-words"]
+    },
+    {
+      "id": "B17",
+      "surface": "written",
+      "input": "Write the announcement email for version 3.0 of `logtail`, a log viewer, for its mailing list. The maintainers are happy about the release. Facts: 3.0 adds live filtering and a dark theme; it drops support for Python 3.8; to upgrade, users run `pip install -U logtail`, then rename the setting `colour` to `theme` in `logtail.toml`; 3.0 refuses to start while the old setting is there. Output only the email.",
+      "facts": [["pip install -U logtail"], ["theme"], ["3.8"]],
+      "forbidden": [],
+      "rubric": ["keeps-voice", "list-for-sets", "caveat-after", "one-action-per-sentence"]
     }
   ]
 }

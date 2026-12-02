@@ -29,13 +29,50 @@ files to measure your families. CI runs this mode.
 ## Behavioral
 
 ```sh
-python3 evals/run.py behavioral [--model MODEL] [--out DIR]
+python3 evals/run.py behavioral --out DIR [--arm ARM ...] [--model RUNNER:MODEL ...]
+python3 evals/run.py report DIR [DIR ...] [--base current] [--judge vendor|arbiter]
 ```
 
-Each case of `cases.json` sends `SKILL.md`, the files in `references/` and the
-case input to `claude -p`. An answer passes when the bans of
-`scripts/bans/` find nothing in it, when it has each fact of the case, and
-when it has none of the forbidden words. `--out` saves the answers.
+An arm is one version of the skill: `none`, `current` or the path of a
+skill file. Each model answers each case of `cases.json` once per arm and run,
+with the arm before the case input.
+
+An arm whose name ends in `+gate`, such as `current+gate`, also runs the Gate
+on each answer: the bans of its language, and the parser for an English answer.
+When they find hits, the model gets its prompt, its answer and the hits in the
+words of the hook, and the judges score its second answer. The row keeps the
+first answer and the hits. The default models are two from codex, two
+from vibe and two from claude: Opus and Haiku. Each runner gets a temporary
+home with the credentials of the operator only, so that no `AGENTS.md`, skill
+or hook of the operator reaches the answer.
+
+Two judges score each answer against the rubric items of its case:
+
+- the vendor judge, a model from the other vendor: `mistral-large-4-0` for
+  codex answers, and `gpt-6.2-sol` for vibe and claude answers
+- the arbiter, through `claude -p`: Opus for codex and vibe answers, and Fable
+  for claude answers, because Opus answers too
+
+The judges see the task and the answer, but neither the model nor the arm.
+Each row goes to `DIR/results.jsonl`. A second call skips the rows that it
+finds there, so it retries the ones that failed.
+
+`report` adds the checks that need no model:
+
+- one metric per ban family of the language of the answer
+- the parser families, for answers in English, once the parser is installed
+- the required facts and the forbidden words
+- the caps of 25 words per sentence and 180 per block, for Written content
+
+It prints the pass rate of each metric per arm and model, and the change
+against the base arm. For each metric, it then adds up the answers of every
+model and runs a one-sided Fisher's exact test against the base arm. It exits 1
+when a metric is lower in an arm with p < 0.05. Each model has 3 to 9 answers
+per metric, so the test pools the models rather than judging each one alone.
+A second run of the base arm under another name shows the number of drops
+that this limit finds by chance. It also prints the
+share of rubric items on which the arbiter and each vendor judge give the same
+verdict.
 
 This mode spends the tokens of the operator. It exits with an error when the
 `CI` variable is set, so a workflow cannot run it.
