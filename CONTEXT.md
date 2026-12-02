@@ -33,8 +33,8 @@ The rules that apply on every **Surface**: no AI tells, and readable sentences.
 _Avoid_: core rules, common rules
 
 **Technical rules**:
-The rules that only **Technical writing** adds: facts only and the
-structure.
+The rules that only **Technical writing** adds: the structure and the code
+comments.
 _Avoid_: strict mode
 
 **Gate**:

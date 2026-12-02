@@ -23,7 +23,7 @@ class DigestTest(unittest.TestCase):
             shutil.copytree(ROOT / "scripts", root / "scripts")
             shutil.copy(ROOT / "AGENTS.md", root / "AGENTS.md")
             skill = root / "skills" / "skinsuit" / "SKILL.md"
-            skill.write_text(skill.read_text(encoding="utf-8").replace("These shapes mark text by a model.", "These shapes mark model text."), encoding="utf-8")
+            skill.write_text(skill.read_text(encoding="utf-8").replace("Open with the answer or the decision.", "Open with the answer."), encoding="utf-8")
             digest = (root / "skills" / "skinsuit" / "digest.md").read_bytes()
             result = self.compile(root, "--check")
             self.assertEqual(result.returncode, 1)
