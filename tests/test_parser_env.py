@@ -118,6 +118,16 @@ class ParserEnvTest(unittest.TestCase):
         signal.touch()
         self.assertEqual(proc.wait(timeout=30), 0)
 
+    def test_spawn_on_windows_gives_the_child_no_console_window(self):
+        # The python.exe of a venv is a launcher. Under DETACHED_PROCESS it has no console, so Windows opens a
+        # visible one for the interpreter that it starts. The values are those of the Windows API.
+        flags = {"CREATE_NO_WINDOW": 0x08000000, "CREATE_NEW_PROCESS_GROUP": 0x200, "DETACHED_PROCESS": 0x8}
+        with mock.patch.object(parser_env.os, "name", "nt"), \
+                mock.patch.multiple(parser_env.subprocess, create=True, **flags), \
+                mock.patch.object(parser_env.subprocess, "Popen") as popen:
+            parser_env.spawn(["child"], self.root / "log")
+        self.assertEqual(popen.call_args.kwargs["creationflags"], 0x08000000 | 0x200)
+
     def test_ready_needs_the_python_and_the_build_of_the_venv(self):
         self.make_ready()
         parser_env.python().unlink()
