@@ -142,3 +142,29 @@ def sections(text):
             found[-1][1].append("")
         previous = kind
     return [(first, "\n".join(body)) for first, body in found if "".join(body).strip()]
+
+
+LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
+EMPHASIS = re.compile(r"\*\*|__")
+LIST_ITEM = re.compile(r"^[ \t]*(?:[-*+]|\d+\.)[ \t]+")
+TABLE_ROW = re.compile(r"^[ \t]*\|")
+
+
+def prose(section):
+    """One section of governed.sections as one sentence-ended block per paragraph or list item.
+
+    A list item without a final period would otherwise run into the next one as one sentence.
+    """
+    text = EMPHASIS.sub("", LINK.sub(r"\1", section))
+    blocks, current = [], []
+    for line in text.splitlines() + [""]:
+        item = LIST_ITEM.match(line)
+        if item or not line.strip() or TABLE_ROW.match(line):
+            if current:
+                blocks.append(" ".join(current))
+            current = []
+            if not item:
+                continue
+            line = line[item.end():]
+        current.append(line.strip())
+    return "\n\n".join(b if b.endswith((".", "!", "?")) else b.rstrip(":;,") + "." for b in blocks)

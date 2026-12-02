@@ -15,19 +15,20 @@ the False hits list (--allow), or a parser rate above --rate-cap.
 
 import argparse
 import fnmatch
-import functools
+import json
 import os
 import pathlib
 import re
 import subprocess
 import sys
+import tempfile
 
 # Under python -I, the directory of this script is not on the import path.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import bans  # noqa: E402
 import config  # noqa: E402
 import governed  # noqa: E402
-import parser_env  # noqa: E402
+import parser_parts  # noqa: E402
 
 NO_PARSER = (
     "note: the parser checks need the venv of the parser "
@@ -36,18 +37,6 @@ NO_PARSER = (
 INSTALLED = re.compile(r"(^|/)(vendor|node_modules|contrib)/|^web/core/")
 NUMBER = re.compile(r"(?:(?<!\w)[+-])?[0-9]+(?:[.,:/-][0-9]+)*[%‰]?")
 ALLOWED_LINE = re.compile(r"^- `(.+?)` ([\w-]+): `(.*)`$")
-
-
-@functools.lru_cache(maxsize=None)
-def load_parser():
-    """(readability module, spaCy pipeline, markdown-it parser), or None when one is missing."""
-    try:
-        import readability  # looks up WordNet at import
-        from markdown_it import MarkdownIt
-        nlp = readability.spacy.load(readability.MODEL)
-    except (ImportError, LookupError, OSError):
-        return None
-    return readability, nlp, MarkdownIt("commonmark").enable("table")
 
 
 def git(repo, *args):
@@ -106,19 +95,20 @@ def allowed(path):
     return {m.groups() for m in map(ALLOWED_LINE.match, lines) if m}
 
 
-def parser_hits(units, families, readability, nlp):
-    """Hits of the parser families and word count for (name, line, section) units, parsed in one batch."""
-    prepared = [readability.prose(section) for _, _, section in units]
-    docs = iter(nlp.pipe([p for p in prepared if p], batch_size=32))
-    hits, words = [], 0
-    for (name, line, _), prose in zip(units, prepared):
-        words += len(prose.split())
-        if prose:
-            doc = next(docs)
-            for family in families:
-                # A long-gaps finding quotes a sentence that can span lines; one line fits a False hits entry.
-                hits += [(name, line, family, " ".join(found.split())) for found in readability.CHECKS[family](doc)]
-    return hits, words
+def parser_hits(units, families, installed):
+    """Hits of the parser families and word count for (name, line, section) units, parsed in one run of the runtime."""
+    prepared = [governed.prose(section) for _, _, section in units]
+    with tempfile.TemporaryDirectory() as tmp:
+        src, out = pathlib.Path(tmp, "texts.json"), pathlib.Path(tmp, "found.json")
+        src.write_text(json.dumps(prepared), encoding="utf-8")
+        subprocess.run(parser_parts.command(installed, src, out), capture_output=True, text=True, check=True)
+        found = json.loads(out.read_text(encoding="utf-8"))
+    hits = []
+    for (name, line, _), result in zip(units, found):
+        for family in families:
+            # A long-gaps finding quotes a sentence that can span lines; one line fits a False hits entry.
+            hits += [(name, line, family, " ".join(text.split())) for text in result[family]]
+    return hits, sum(len(p.split()) for p in prepared)
 
 
 def main(argv):
@@ -134,16 +124,14 @@ def main(argv):
     repo = pathlib.Path(args.target) if pathlib.Path(args.target).is_dir() else None
     if repo is None and (args.against or args.skip):
         ap.error("--against and --skip need a git repo as TARGET")
-    parser = load_parser()
-    if parser is None and parser_env.status() == "ready" and not parser_env.in_venv():
-        # The venv of the plugin has the parser; -S would hide its site-packages.
-        cmd = [str(parser_env.python()), "-I", str(pathlib.Path(__file__).resolve()), *argv]
-        return subprocess.run(cmd).returncode
-    if parser is None:
+    installed = parser_parts.parts()
+    if installed is None:
         if args.against or args.allow or args.rate_cap is not None:
             ap.error("--against, --allow and --rate-cap need the parser. " + NO_PARSER)
         print(NO_PARSER, file=sys.stderr)
-    readability, nlp, md = parser or (None, None, None)
+    if args.against:
+        from markdown_it import MarkdownIt  # the executable bundles it; a source run installs it
+        md = MarkdownIt("commonmark").enable("table")
     # The Gate walks up from the folder of the session as the host gives it, so no symlink is resolved here.
     root = pathlib.Path(os.path.abspath(repo or pathlib.Path(args.target).parent))
     try:
@@ -176,13 +164,18 @@ def main(argv):
             old = git(repo, "show", f"{rev}:{name}").decode()
             problems += [f"{name}: {d}" for d in differences(old, text, md)]
 
-    parsed, words = parser_hits(units, settings["parser"], readability, nlp) if parser else ([], 0)
+    parsed, words = [], 0
+    if installed:
+        try:
+            parsed, words = parser_hits(units, settings["parser"], installed)
+        except subprocess.CalledProcessError as e:
+            ap.exit(2, f"skinsuit: the parser failed with exit code {e.returncode}: {e.stderr}\n")
     for name, line, family, found in regex + parsed:
         print(f"{name}:{line} {family}: {found}")
     for problem in problems:
         print(problem)
     rate = len(parsed) / words * 1000 if words else 0
-    if parser:
+    if installed:
         print(f"{words} words, {len(parsed)} parser hits, {rate:.1f} per 1,000 words")
 
     unlisted = []

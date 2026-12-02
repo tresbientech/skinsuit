@@ -155,7 +155,7 @@ class ParserFamiliesTest(unittest.TestCase):
         return config.load(str(self.dir))
 
     def test_all_parser_families_are_on_by_default(self):
-        self.assertEqual(self.load({})["parser"], list(config.parser_env.FAMILIES))
+        self.assertEqual(self.load({})["parser"], list(config.parser_families.FAMILIES))
 
     def test_off_drops_a_parser_family(self):
         self.assertNotIn("noun-stack", self.load({"families": {"noun-stack": "off"}})["parser"])

@@ -23,14 +23,6 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import root  # noqa: E402
 
 REQUIREMENTS = root.SKILL / "scripts" / "requirements-parser.txt"
-# The families of the parser, each with the fix that a hit prints.
-PHRASING = {
-    "noun-stack": "Break the stack with a preposition or a clause: the path of the backup file.",
-    "dropped-that": "Put the optional that back: the file that I changed, knew that it failed, so that it runs.",
-    "inanimate-subject": "Say what the program or person does, in literal words: returns False, not swallows the error; has, not holds.",
-    "long-gaps": "Move subjects next to their verbs and split long insertions into their own sentences.",
-}
-FAMILIES = tuple(PHRASING)
 MODEL = "en_core_web_trf"
 LOCK_AGE = 3600  # seconds; an older lock belongs to an install that died
 RETRY = 24 * 3600  # seconds after a failure before the hooks install again
@@ -61,12 +53,6 @@ def python():
 
 def nltk_data():
     return root() / "nltk_data"
-
-
-def in_venv():
-    """True when this process runs on the Python of the venv."""
-    # The parent folder stays the same under -S, and a resolved executable can be the base Python.
-    return pathlib.Path(sys.executable).parent.resolve() == python().parent.resolve()
 
 
 def spawn(cmd, log):

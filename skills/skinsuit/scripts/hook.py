@@ -26,7 +26,10 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import bans  # noqa: E402
 import config  # noqa: E402
+import governed  # noqa: E402
 import parser_env  # noqa: E402
+import parser_families  # noqa: E402
+import parser_parts  # noqa: E402
 import root  # noqa: E402
 
 PLUGIN_ROOT = root.SKILL.parents[1]
@@ -43,6 +46,8 @@ DIGEST_LIMIT = 10_000
 OFF_PHRASES = ("stop skinsuit", "normal mode")
 ON_PHRASE = "skinsuit"
 STALE = 120  # seconds; a parse job deletes its reply file within seconds of its start
+FOUND_LIMIT = 3
+FOUND_CHARS = 200
 
 # Codex CLI uses the events and fields of Claude Code.
 CLAUDE = {
@@ -128,16 +133,29 @@ def listing(hits):
     return "\n".join(f'  {h["family"]}: "{h["found"]}" -> {h["phrasing"][:200]}' for h in hits)
 
 
-def start_parse(path, text):
-    """Write the reply next to the state of its session and start the parser on it, without a wait."""
+def reply_prose(text):
+    """The reply as one text for one parse: the limits of long-gaps were measured on whole replies."""
+    return "\n\n".join(p for p in (governed.prose(section) for _, section in governed.sections(text)) if p)
+
+
+def findings(found, families):
+    """The hits of the families that are on, from the object that the runtime wrote for one text."""
+    return [
+        {"family": f, "phrasing": parser_families.PHRASING[f], "found": "; ".join(found[f][:FOUND_LIMIT])[:FOUND_CHARS]}
+        for f in families if found[f]
+    ]
+
+
+def start_parse(path, text, installed):
+    """Write the prose of the reply next to the state of its session and start the parser runtime on it, without a wait."""
     folder = path.parent / "parser"
     folder.mkdir(mode=0o700, exist_ok=True)
     name = f"{path.stem}.{uuid.uuid4().hex}"
     reply, out = folder / f"{name}.reply", folder / f"{name}.parsed.json"
     # The file has the reply, so only the owner may read it. A host can send a lone surrogate.
     with os.fdopen(os.open(reply, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8", errors="replace") as f:
-        f.write(text)
-    parser_env.spawn([parser_env.python(), "-I", root.SKILL / "scripts" / "readability.py", "--job", reply, out], state_dir() / "parser.log")
+        json.dump([reply_prose(text)], f, ensure_ascii=False)
+    parser_env.spawn(parser_parts.command(installed, reply, out), state_dir() / "parser.log")
 
 
 def parsed_hits(path, settings):
@@ -151,7 +169,8 @@ def parsed_hits(path, settings):
             parser_env.break_ready(f"a parse did not start; see {state_dir() / 'parser.log'}")
     hits = []
     for result in sorted(folder.glob(f"{path.stem}.*.parsed.json")):
-        hits += [h for h in json.loads(result.read_text(encoding="utf-8")) if h["family"] in settings["parser"]]
+        [found] = json.loads(result.read_text(encoding="utf-8"))
+        hits += findings(found, settings["parser"])
         result.unlink()
     return hits
 
@@ -214,9 +233,10 @@ def on_reply(host, payload, path, entry, settings):
         return {"decision": HOSTS[host]["decision"], "reason": reason}
     state["pending"] = hits
     write_state(path, state)
-    if language == "en" and settings["parser"] and parser_env.status() == "ready":
+    installed = parser_parts.parts() if language == "en" and settings["parser"] else None
+    if installed:
         try:
-            start_parse(path, text)
+            start_parse(path, text, installed)
             entry["parse"] = True
         except OSError as e:  # the regex hits are saved above; the parse skips this reply
             entry["parse_error"] = f"{type(e).__name__}: {e}"

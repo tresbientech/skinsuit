@@ -1,7 +1,7 @@
 """Repo mode of check.py. Builds small git repos in a temporary folder.
 
-Cases that need the parser skip when spaCy, the model, WordNet or markdown-it
-is missing. Cases without the parser run check.py under python3 -I -S.
+Cases that need the parser skip when SKINSUIT_TEST_PARSER_DATA is unset (see test_hosts.py)
+or markdown-it is missing. Cases without the parser run check.py under python3 -I -S.
 """
 
 import contextlib
@@ -16,9 +16,10 @@ from unittest import mock
 
 SCRIPTS = pathlib.Path(__file__).resolve().parents[1] / "skills" / "skinsuit" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import check  # noqa: E402
+from test_hosts import PARSER_DATA  # noqa: E402
 
-PARSER = check.load_parser() is not None
 CLEAN = "# Title\n\nThe script reads the file and prints the result.\n"
 REGEX_HIT = "# Title\n\nThe class serves as a base for the others.\n"
 NOUN_STACKS = "# Title\n\n" + "The backup file path list is long.\n\n" * 12
@@ -51,7 +52,7 @@ class RepoTest(unittest.TestCase):
     def scan(self, *args):
         """In-process run with the parser: (exit code, stdout)."""
         out = io.StringIO()
-        with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": self.config}), \
+        with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": self.config, "XDG_DATA_HOME": PARSER_DATA or ""}), \
                 contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
             try:
                 code = check.main([*args, self.repo])
@@ -106,7 +107,7 @@ class WithoutParserTest(RepoTest):
         self.assertEqual(self.isolated(self.repo).returncode, 0)
 
 
-@unittest.skipUnless(PARSER, "needs spaCy, en_core_web_trf, WordNet and markdown-it-py")
+@unittest.skipUnless(PARSER_DATA, "needs the parser parts: SKINSUIT_TEST_PARSER_DATA")
 class WithParserTest(RepoTest):
     def test_rate_above_cap_exits_1(self):
         self.write("a.md", NOUN_STACKS)

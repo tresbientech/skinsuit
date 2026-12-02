@@ -35,12 +35,12 @@ DRAFT = "# Title\n\nThe class serves as a base for the parser, and the tests of 
 class Side:
     """One way to run skinsuit, with its own state, config and data folders."""
 
-    def __init__(self, testcase, command, cwd):
+    def __init__(self, testcase, command, cwd, data=None):
         root = pathlib.Path(tempfile.mkdtemp())
         testcase.addCleanup(shutil.rmtree, root, ignore_errors=True)
         self.command, self.cwd = command, cwd
         self.env = {**os.environ, "XDG_STATE_HOME": str(root / "state"), "XDG_CONFIG_HOME": str(root / "config"),
-                    "XDG_DATA_HOME": hosts.no_download(root)}
+                    "XDG_DATA_HOME": data or hosts.no_download(root)}
 
     def run(self, *args, stdin=""):
         return subprocess.run([*self.command, *args], input=stdin, capture_output=True, text=True, env=self.env, cwd=self.cwd)
@@ -69,6 +69,16 @@ class FrozenTest(unittest.TestCase):
         self.assertEqual((a.returncode, a.stdout), (b.returncode, b.stdout))
         self.assertEqual(a.returncode, 1)
         self.assertIn("copula-substitute", a.stdout)
+
+    @unittest.skipUnless(hosts.PARSER_DATA, "needs the parser parts: SKINSUIT_TEST_PARSER_DATA")
+    def test_check_prints_the_parser_hit_of_the_script(self):
+        draft = pathlib.Path(tempfile.mkdtemp()) / "draft.md"
+        self.addCleanup(shutil.rmtree, draft.parent, ignore_errors=True)
+        draft.write_text("# Title\n\nThe backup file path list is long.\n", encoding="utf-8")
+        a = Side(self, [str(EXE), "check"], TREE, hosts.PARSER_DATA).run(str(draft))
+        b = Side(self, [sys.executable, "-s", str(SCRIPTS / "check.py")], TREE, hosts.PARSER_DATA).run(str(draft))
+        self.assertEqual((a.returncode, a.stdout), (b.returncode, b.stdout))
+        self.assertIn("noun-stack: file path list", a.stdout)
 
     def test_a_ban_file_next_to_the_executable_applies_without_a_rebuild(self):
         copy = pathlib.Path(tempfile.mkdtemp())

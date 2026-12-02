@@ -20,7 +20,6 @@ import re
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 
 EVALS = pathlib.Path(__file__).resolve().parent
@@ -31,7 +30,8 @@ import bans  # noqa: E402
 import config  # noqa: E402
 import governed  # noqa: E402
 import hook  # noqa: E402
-import parser_env  # noqa: E402
+import parser_families  # noqa: E402
+import parser_parts  # noqa: E402
 
 FRONTMATTER = re.compile(r"---\n(.*?)\n---\n", re.S)
 NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
@@ -59,15 +59,8 @@ SENTENCE_CAP, BLOCK_CAP = 25, 180
 P_LIMIT = 0.05
 SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
 JSON_OBJECT = re.compile(r"\{.*\}", re.S)
-PARSER_HIT = re.compile(rf"^(\d+)\.md:\d+ ({'|'.join(parser_env.FAMILIES)}): ", re.M)
+PARSER_HIT = re.compile(rf"^(\d+)\.md:\d+ ({'|'.join(parser_families.FAMILIES)}): ", re.M)
 GATE_SUFFIX = "+gate"
-PARSE_WORKER = (
-    "import json, sys\n"
-    "sys.path.insert(0, sys.argv[1])\n"
-    "import readability\n"
-    "for line in sys.stdin:\n"
-    "    print(json.dumps(readability.check(json.loads(line))), flush=True)\n"
-)
 GATE_PROMPT = """{prompt}
 
 You replied:
@@ -261,34 +254,24 @@ def judge_of(name, spec):
 
 class Gate:
     """The checks of the Gate on a reply: the bans of its language, and the parser for an English
-    reply once the parser is installed. One process of the venv of the parser loads the model
-    once and parses one reply at a time."""
+    reply once the parser is installed. Each reply starts one run of the parser runtime."""
 
     def __init__(self, settings):
         self.settings = settings
-        self.lock = threading.Lock()
-        self.parser = None
-        if settings["parser"] and parser_env.status() == "ready":
-            cmd = [str(parser_env.python()), "-I", "-c", PARSE_WORKER, str(SKILL_DIR / "scripts")]
-            self.parser = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
-                                           encoding="utf-8")
-        else:
+        self.parser = parser_parts.parts() if settings["parser"] else None
+        if settings["parser"] and not self.parser:
             print("The parser is not installed, so the gate runs the bans only.", file=sys.stderr)
 
     def hits(self, text):
         language, hits = bans.gate(text, self.settings)
         if language == "en" and self.parser:
-            with self.lock:
-                self.parser.stdin.write(json.dumps(text) + "\n")
-                self.parser.stdin.flush()
-                parsed = json.loads(self.parser.stdout.readline())
-            hits += [h for h in parsed if h["family"] in self.settings["parser"]]
+            with tempfile.TemporaryDirectory() as tmp:
+                src, out = pathlib.Path(tmp, "texts.json"), pathlib.Path(tmp, "found.json")
+                src.write_text(json.dumps([hook.reply_prose(text)]), encoding="utf-8")
+                subprocess.run(parser_parts.command(self.parser, src, out), capture_output=True, text=True, check=True)
+                [found] = json.loads(out.read_text(encoding="utf-8"))
+            hits += hook.findings(found, self.settings["parser"])
         return hits
-
-    def close(self):
-        if self.parser:
-            self.parser.stdin.close()
-            self.parser.wait()
 
 
 def one(key, case, skill, gate, judges, rubric, homes):
@@ -347,8 +330,6 @@ def behavioral(spec, arms, models, runs, judges, out, jobs):
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
                 f.flush()
                 print(f"{count}/{len(todo)} {key} {row['seconds']}", flush=True)
-    if gate:
-        gate.close()
     print(f"{len(todo) - failed} rows written, {failed} failed; run again to retry them")
     return failed
 

@@ -12,6 +12,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 HOOK = ROOT / "skills" / "skinsuit" / "scripts" / "hook.py"
 sys.path.insert(0, str(HOOK.parent))
 import hook  # noqa: E402
+from test_hosts import PARSER_DATA  # noqa: E402
 HIT = "The class serves as a base for the parser, and the tests of the module use it for the checks."
 DIGEST = (ROOT / "skills" / "skinsuit" / "digest.md").read_text(encoding="utf-8")
 
@@ -181,40 +182,31 @@ class WiringTest(unittest.TestCase):
 
 
 
-SCRIPTS = ROOT / "skills" / "skinsuit" / "scripts"
 EN_STACK = ("The backup file path list of the project is long, and the tool reads it "
             "when it starts, so that the files are in the order that we want.")
 FR = "Le fichier de la sauvegarde est dans le dossier du projet, et le script le lit quand il démarre, avec les autres."
+RUNTIME_ID, MODEL_ID = "a1b2", "c3d4"
+FOUND = {"noun-stack": ["file path list"], "dropped-that": [], "inanimate-subject": [], "long-gaps": []}
 
 
-def nltk_paths():
-    """The WordNet folders of an isolated Python that loads the parser, or None when it does not."""
-    probe = subprocess.run(
-        [sys.executable, "-I", "-c", f"import os, sys; sys.path.insert(0, {str(SCRIPTS)!r}); "
-         "import nltk, readability; print(os.pathsep.join(nltk.data.path))"],
-        capture_output=True, text=True,
-    )
-    return probe.stdout.strip() if probe.returncode == 0 else None
-
-
-@unittest.skipIf(os.name == "nt", "the fake venv is a shell script")
+@unittest.skipIf(os.name == "nt", "the fake runtime is a shell script")
 class ParserGateTest(HookBase):
     def ready(self, body="exit 0"):
-        """A parser venv marked ready, whose Python runs body."""
+        """Installed parser parts whose runtime is a shell script that runs body."""
         root = pathlib.Path(self.env["XDG_DATA_HOME"]) / "skinsuit" / "parser"
-        python = root / "venv" / "bin" / "python"
-        python.parent.mkdir(parents=True, exist_ok=True)
-        python.write_text(f"#!/bin/sh\n{body}\n")
-        python.chmod(0o755)
-        (root / "ready").write_text(json.dumps({"build": hook.parser_env.build_id()}))
-        return root
+        runtime = root / "runtime" / RUNTIME_ID / "skinsuit-parser"
+        runtime.parent.mkdir(parents=True, exist_ok=True)
+        runtime.write_text(f"#!/bin/sh\n{body}\n")
+        runtime.chmod(0o755)
+        (root / "installed.json").write_text(json.dumps({"runtime": RUNTIME_ID, "model": MODEL_ID}))
+        return runtime
 
     def results(self, suffix):
         return sorted((self.state / "claude" / "parser").glob(f"s1.*.{suffix}"))
 
-    def put_result(self, hits):
+    def put_result(self, found):
         (self.state / "claude" / "parser").mkdir(parents=True, exist_ok=True)
-        (self.state / "claude" / "parser" / "s1.abc.parsed.json").write_text(json.dumps(hits))
+        (self.state / "claude" / "parser" / "s1.abc.parsed.json").write_text(json.dumps([found]))
 
     def test_english_reply_starts_a_parse(self):
         self.ready()
@@ -222,6 +214,7 @@ class ParserGateTest(HookBase):
         self.assertTrue(self.log()[-1]["parse"])
         [reply] = self.results("reply")
         self.assertEqual(reply.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(json.loads(reply.read_text(encoding="utf-8")), [EN_STACK])
 
     def test_no_parse_without_venv_french_short_or_families_off(self):
         self.reply(EN_STACK, session="missing")
@@ -236,21 +229,27 @@ class ParserGateTest(HookBase):
         self.assertFalse(any(e.get("parse") for e in self.log()))
 
     def test_parser_only_hits_reach_the_next_prompt_once(self):
-        self.put_result([{"family": "noun-stack", "phrasing": "Break the stack.", "found": "file path list"}])
+        self.put_result(FOUND)
         out = self.prompt()
-        self.assertIn('noun-stack: "file path list"', out["hookSpecificOutput"]["additionalContext"])
+        self.assertIn('noun-stack: "file path list" -> Break the stack', out["hookSpecificOutput"]["additionalContext"])
         self.assertEqual(self.results("parsed.json"), [])
         self.assertIsNone(self.prompt())
+
+    def test_a_finding_list_is_cut_to_three_and_200_characters(self):
+        self.put_result({**FOUND, "noun-stack": ["a b c", "d e f", "g h i", "j k l"], "long-gaps": ["x" * 300]})
+        context = self.prompt()["hookSpecificOutput"]["additionalContext"]
+        self.assertIn('noun-stack: "a b c; d e f; g h i" ->', context)
+        self.assertIn(f'long-gaps: "{"x" * 200}" ->', context)
 
     def test_families_off_drop_parser_hits(self):
         config = pathlib.Path(self.env["XDG_CONFIG_HOME"]) / "skinsuit" / "config.json"
         config.parent.mkdir(parents=True)
         config.write_text(json.dumps({"families": {"noun-stack": "off"}}))
-        self.put_result([{"family": "noun-stack", "phrasing": "Break the stack.", "found": "file path list"}])
+        self.put_result(FOUND)
         self.assertIsNone(self.prompt())
 
     def test_off_switch_deletes_parser_results(self):
-        self.put_result([{"family": "noun-stack", "phrasing": "Break the stack.", "found": "file path list"}])
+        self.put_result(FOUND)
         self.prompt(text="stop skinsuit")
         self.assertEqual(self.results("parsed.json"), [])
 
@@ -265,7 +264,8 @@ class ParserGateTest(HookBase):
         self.assertEqual(sorted(p.name for p in folder.iterdir() if p.name.startswith("x.")), [])
 
     def test_unread_reply_marks_the_venv_broken(self):
-        root = self.ready()
+        root = pathlib.Path(self.env["XDG_DATA_HOME"]) / "skinsuit" / "parser"
+        (root / "ready").write_text("{}")
         folder = self.state / "claude" / "parser"
         folder.mkdir(parents=True)
         (folder / "s1.abc.reply").write_text("text")
@@ -276,8 +276,7 @@ class ParserGateTest(HookBase):
         self.assertIn("did not start", json.loads((root / "failed").read_text())["error"])
 
     def test_failed_parse_start_keeps_the_regex_hits(self):
-        root = self.ready()
-        (root / "venv" / "bin" / "python").chmod(0o644)
+        self.ready().chmod(0o644)
         self.reply(HIT)
         self.assertIn("parse_error", self.log()[-1])
         self.assertIn("copula-substitute", self.prompt()["hookSpecificOutput"]["additionalContext"])
@@ -286,11 +285,9 @@ class ParserGateTest(HookBase):
         self.assertIn("parser: installing in", self.hook("doctor", "claude").stdout)
 
     def test_parse_round_trip(self):
-        paths = nltk_paths()
-        if paths is None:
-            self.skipTest("needs spaCy, en_core_web_trf and WordNet in an isolated Python")
-        self.env["NLTK_DATA"] = paths
-        self.ready(f'exec "{sys.executable}" "$@"')
+        if not PARSER_DATA:
+            self.skipTest("needs the parser parts: SKINSUIT_TEST_PARSER_DATA")
+        self.env["XDG_DATA_HOME"] = PARSER_DATA
         self.reply(EN_STACK)
         deadline = time.time() + 120
         while not self.results("parsed.json") and time.time() < deadline:
@@ -351,7 +348,7 @@ class ParserInstallTest(unittest.TestCase):
 
     def test_no_install_with_the_parser_families_off(self):
         (self.dir / "config" / "skinsuit").mkdir(parents=True)
-        off = {name: "off" for name in hook.parser_env.FAMILIES}
+        off = {name: "off" for name in hook.parser_families.FAMILIES}
         (self.dir / "config" / "skinsuit" / "config.json").write_text(json.dumps({"families": off}))
         self.assertIsNone(self.start())
         self.spawn.assert_not_called()

@@ -176,13 +176,6 @@ class ParserEnvTest(unittest.TestCase):
         self.assertEqual(parser_env.install(reserved=True), 0)
         self.assertFalse((self.root / "lock").exists())
 
-    def test_readability_names_the_families_of_parser_env(self):
-        try:
-            import readability
-        except (ImportError, LookupError):
-            self.skipTest("needs spaCy and WordNet")
-        self.assertEqual(set(readability.CHECKS), set(parser_env.FAMILIES))
-
 
 if __name__ == "__main__":
     unittest.main()

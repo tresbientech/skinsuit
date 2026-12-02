@@ -1,12 +1,12 @@
 """Run as `python3 -m unittest discover -s tests` from the repo root. Calls check.py as a command."""
 
+import json
 import os
 import pathlib
 import subprocess
 import sys
 import tempfile
 import unittest
-from unittest import mock
 
 SCRIPTS = pathlib.Path(__file__).resolve().parents[1] / "skills" / "skinsuit" / "scripts"
 CHECK = SCRIPTS / "check.py"
@@ -85,32 +85,46 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stdout)
 
 
-class ReRunTest(unittest.TestCase):
-    """check.py without the parser runs itself again under a ready venv."""
+@unittest.skipIf(os.name == "nt", "the fake runtime is a Python script with a shebang")
+class RuntimeTest(unittest.TestCase):
+    """check.py with a fake parser runtime: the four paths in, one object of findings per text out."""
 
-    def test_runs_again_under_the_venv(self):
-        with mock.patch.object(check, "load_parser", return_value=None), \
-                mock.patch.object(check.parser_env, "status", return_value="ready"), \
-                mock.patch.object(check.parser_env, "in_venv", return_value=False), \
-                mock.patch.object(check.subprocess, "run", return_value=mock.Mock(returncode=1)) as run:
-            self.assertEqual(check.main(["draft.md"]), 1)
-        cmd = run.call_args.args[0]
-        self.assertEqual(cmd[:2], [str(check.parser_env.python()), "-I"])
-        self.assertEqual(cmd[-1], "draft.md")
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = pathlib.Path(tmp.name)
+        self.env = {**os.environ, "XDG_DATA_HOME": str(self.dir / "data"), "XDG_CONFIG_HOME": str(self.dir / "config")}
 
-    def test_no_second_run_from_the_venv(self):
-        # The run reads the settings, so its draft and its config folder are in a temporary folder.
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": os.path.join(tmp, "config")}), \
-                mock.patch.object(check, "load_parser", return_value=None), \
-                mock.patch.object(check.parser_env, "status", return_value="ready"), \
-                mock.patch.object(check.parser_env, "in_venv", return_value=True), \
-                mock.patch.object(check.subprocess, "run") as run, \
-                mock.patch("sys.stderr"), mock.patch("sys.stdout"):
-            draft = pathlib.Path(tmp, "draft.md")
-            draft.write_text(CLEAN, encoding="utf-8")
-            check.main([str(draft)])
-        run.assert_not_called()
+    def install(self, body):
+        root = self.dir / "data" / "skinsuit" / "parser"
+        runtime = root / "runtime" / "ab" / "skinsuit-parser"
+        runtime.parent.mkdir(parents=True)
+        runtime.write_text(f"#!{sys.executable}\nimport json, sys\nlogic, model, src, out = sys.argv[1:]\n{body}\n")
+        runtime.chmod(0o755)
+        (root / "installed.json").write_text(json.dumps({"runtime": "ab", "model": "cd"}))
+
+    def check(self, text, *args):
+        draft = self.dir / "draft.md"
+        draft.write_text(text, encoding="utf-8")
+        return subprocess.run([sys.executable, str(CHECK), *args, str(draft)], capture_output=True, text=True, env=self.env)
+
+    def test_findings_map_back_to_the_line_of_their_section(self):
+        self.install(
+            "texts = json.load(open(src))\n"
+            "assert logic.endswith('scripts') and model.endswith('cd') and len(texts) == 2, texts\n"
+            "empty = {'noun-stack': [], 'dropped-that': [], 'inanimate-subject': [], 'long-gaps': []}\n"
+            "json.dump([empty, {**empty, 'noun-stack': ['backup file\\npath list']}], open(out, 'w'))"
+        )
+        out = self.check("# One\n\nThe script reads the file.\n\n# Two\n\nThe path is long.\n")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("draft.md:5 noun-stack: backup file path list", out.stdout)
+        self.assertIn("1 parser hits", out.stdout)
+
+    def test_a_failed_runtime_fails_check_with_its_stderr(self):
+        self.install("sys.exit('the model is missing')")
+        out = self.check(CLEAN)
+        self.assertEqual(out.returncode, 2)
+        self.assertIn("the model is missing", out.stderr)
 
 
 if __name__ == "__main__":
