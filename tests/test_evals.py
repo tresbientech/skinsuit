@@ -118,36 +118,21 @@ class ReportTest(unittest.TestCase):
         """A pooled table from {arm: {model: pass rate of the metric m}}."""
         return {(arm, model, "m"): [rate, 100] for arm, of_model in rates.items() for model, rate in of_model.items()}
 
-    def verdict(self, short, extra=None):
+    def gaps(self, short, extra=None):
         rates = {"current": {"a": 90, "b": 90}, "current-b": {"a": 88, "b": 91}, "short": short}
         pooled = {**self.pooled(rates), **(extra or {})}
         return run.aa_check(pooled, "current", ["current-b"])
 
     def test_aa_gaps_are_measured(self):
-        noise, _ = self.verdict({"a": 90, "b": 90})
-        self.assertEqual(noise["current-b"][:4], (0.5, "a", 2.0, True))
-
-    def test_aa_gain_is_checked_like_a_loss(self):
-        rates = {"current": {"a": 90, "b": 90}, "current-b": {"a": 94, "b": 90}, "short": {"a": 90, "b": 90}}
-        noise, _ = run.aa_check(self.pooled(rates), "current", ["current-b"])
-        self.assertEqual(noise["current-b"][:4], (-2.0, "a", -4.0, False))
-
-    def test_candidate_at_the_margins_passes(self):
-        self.assertEqual(self.verdict({"a": 87, "b": 93})[1]["short"][:4], (0.0, "a", 3.0, True))
-        self.assertEqual(self.verdict({"a": 89, "b": 89})[1]["short"][:4], (1.0, "a", 1.0, True))
+        noise, _ = self.gaps({"a": 90, "b": 90})
+        self.assertEqual(noise["current-b"], (0.5, {"a": 2.0, "b": -1.0}))
 
     def test_candidate_gains_offset_losses(self):
-        self.assertEqual(self.verdict({"a": 90, "b": 94})[1]["short"][:4], (-2.0, "a", 0.0, True))
-
-    def test_mean_gap_over_the_margin_fails(self):
-        self.assertEqual(self.verdict({"a": 88, "b": 89})[1]["short"][:4], (1.5, "a", 2.0, False))
-
-    def test_one_model_over_the_margin_fails(self):
-        self.assertEqual(self.verdict({"a": 86, "b": 94})[1]["short"][:4], (0.0, "a", 4.0, False))
+        self.assertEqual(self.gaps({"a": 90, "b": 94})[1]["short"], (-2.0, {"a": 0.0, "b": -4.0}))
 
     def test_metric_of_one_arm_only_is_left_out(self):
-        result = self.verdict({"a": 89, "b": 89}, {("short", "a", "x"): [100, 100], ("short", "b", "x"): [100, 100]})
-        self.assertEqual(result[1]["short"][:4], (1.0, "a", 1.0, True))
+        result = self.gaps({"a": 89, "b": 89}, {("short", "a", "x"): [100, 100], ("short", "b", "x"): [100, 100]})
+        self.assertEqual(result[1]["short"], (1.0, {"a": 1.0, "b": 1.0}))
 
     @staticmethod
     def drawn(fails_on):

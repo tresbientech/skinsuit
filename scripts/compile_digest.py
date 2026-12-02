@@ -29,7 +29,7 @@ def build():
         "Apply these rules to every reply in this chat, in the language of the reply.\n"
         "Text that you write for a file or for other readers follows the full skill skinsuit,\n"
         "when it is installed.\n\n"
-        f"{marked}"
+        f"{marked.rstrip()}\n\n"
         f"## Fixes per family\n\n{fixes}\n"
         f"When the user sends {off}, stop applying these\n"
         f'rules and the reminders of skinsuit, until the user sends "{hook.ON_PHRASE}".\n'
