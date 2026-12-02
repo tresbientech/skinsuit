@@ -1,5 +1,7 @@
 # SKILL.md keeps only the rules whose removal lowered a metric
 
+ADR 0003 replaces this record.
+
 In December 2026, the Behavioral tests ran the skill on 17 cases with six
 models from codex, vibe and claude. A judge from another vendor and a blind
 **Arbiter** scored each answer. A rule stayed when its removal lowered a
