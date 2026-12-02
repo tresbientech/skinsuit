@@ -21,6 +21,4 @@ onto `main`, and a version tag makes a GitHub release for Gemini CLI.
 - The history of `main` continues from `a0999a6`, with no force push.
 - GitHub opens a pull request against `main` by default, so contributors must
   pick `dev`.
-- `main` has no workflow file. A maintainer pushes the first trim of `main`,
-  because GitHub refuses a push from the workflow token that deletes a workflow
-  file.
+- `main` has no workflow file, so no workflow runs on a push to `main`.
