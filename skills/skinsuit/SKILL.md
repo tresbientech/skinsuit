@@ -27,7 +27,7 @@ Follow George Orwell's six rules for writers. Apply them in the language of the 
 - When you rewrite a text, keep every name, number, date, link and claim.
 <!-- /digest -->
 
-The caps, the structure, the code comments and the steps of a rewrite are in
+The caps, the structure, the code comments and the rule for a rewrite are in
 `references/writing.md`.
 
 Run `python3 scripts/check.py draft.md` before you post a text, and fix each

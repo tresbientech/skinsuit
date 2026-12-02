@@ -104,7 +104,9 @@ claude (`MODELS` in `evals/run.py`). The claude models run as aliases, so no
 row records their exact version.
 
 Each answer is one turn: the text of the arm, the line "You cannot run
-commands or read files here.", then the input of the case. No model has tools.
+commands or read files here.", then the input of the case. Claude and vibe
+run with no tools. Codex has no flag for that, so it runs with its read tools
+in a read-only sandbox.
 Each call runs in a new folder. Codex and vibe get a temporary home, and
 claude runs in the real home of the operator, for its credentials
 (`evals/README.md`). For an arm with a name that ends in `+gate`, the Gate
@@ -596,7 +598,9 @@ cases after round 5 scored them.
 ### 8. The text that ships never ran in a full round
 
 `SKILL.md` at eb30ca8 has the same bytes as `arms8/orwell+verbs.md`
-(`report-work/claims.py`). Round 8 stopped at 1,097 of 2,484 answers. Its
+(`report-work/claims.py`). A later commit changed one line outside the
+Digest: "the steps of a rewrite" became "the rule for a rewrite", because
+`references/writing.md` has no steps. Round 8 stopped at 1,097 of 2,484 answers. Its
 predecessor of 301 words ran in full on opus alone, in round 7. On the other
 five models, the last full round ran the 251-word list of round 6.
 
