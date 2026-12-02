@@ -37,6 +37,9 @@ An arm is one version of the skill: `none`, `current` or the path of a
 skill file. Each model answers each case of `cases.json` once per arm and run,
 with the arm before the case input.
 
+The cases W01 to W06 reuse situations from a session published by webchick at
+https://webchick.tech/that-time-i-cyber-bullied-claude-into-blue-teaming.
+
 An arm whose name ends in `+gate`, such as `current+gate`, also runs the Gate
 on each answer: the bans of its language, and the parser for an English answer.
 When they find hits, the model gets its prompt, its answer and the hits in the
