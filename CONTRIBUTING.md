@@ -6,6 +6,10 @@ The work happens on the branch `dev`, so send pull requests to `dev`. The
 branch `main` has only the files that the hosts install, and every host
 installs from it.
 
+Start each branch from `dev`. Never commit to `main`: the workflow replaces
+the whole tree of `main` at the next push of `dev`, so a commit made there
+by hand disappears.
+
 ## Run the checks
 
 ```sh
