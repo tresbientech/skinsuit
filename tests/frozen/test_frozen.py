@@ -56,7 +56,8 @@ class FrozenTest(unittest.TestCase):
                     a, b = frozen.run(host, event, stdin=stdin), script.run(host, event, stdin=stdin)
                     self.assertEqual((a.returncode, a.stderr), (b.returncode, b.stderr))
                     self.assertEqual(json.loads(a.stdout) if a.stdout else None, json.loads(b.stdout) if b.stdout else None)
-            self.assertIn("copula-substitute", a.stdout)
+                    if event == "prompt":
+                        self.assertIn("copula-substitute", a.stdout)
 
     def test_check_prints_the_hit_of_the_script(self):
         draft = pathlib.Path(tempfile.mkdtemp()) / "draft.md"
