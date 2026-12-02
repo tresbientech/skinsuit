@@ -8,8 +8,7 @@ import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-DEV_ONLY = ("tests", "evals", ".github", "docs", "CONTEXT.md", "CONTRIBUTING.md", "scripts/compile_digest.py",
-            "scripts/ship.py")
+DEV_ONLY = ("tests", "evals", ".github", "docs", "CONTEXT.md", "CONTRIBUTING.md", "scripts")
 # A link to the branch dev reaches the files that main lacks.
 DEV_LINK = re.compile(r"https://github\.com/tresbientech/skinsuit/(?:blob|tree)/dev/\S+")
 DEV_NAME = re.compile(r"evals/|compile_digest|CONTEXT\.md|CONTRIBUTING\.md|tests/test_|discover -s tests|\.github/")

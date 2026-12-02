@@ -181,7 +181,6 @@ class ParserEnvTest(unittest.TestCase):
             import readability
         except (ImportError, LookupError):
             self.skipTest("needs spaCy and WordNet")
-        self.assertEqual(set(readability.PHRASING), set(parser_env.FAMILIES))
         self.assertEqual(set(readability.CHECKS), set(parser_env.FAMILIES))
 
 

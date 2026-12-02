@@ -1,16 +1,18 @@
-"""Matcher for the regex bans. Standard library only."""
+"""Matcher for the regex bans, and the language of a text. Standard library only."""
 
+import collections
 import functools
 import json
 import pathlib
 import re
 
 import governed
-import lang
 
 BANS_DIR = pathlib.Path(__file__).resolve().with_name("bans")
 # One ban file per language; a new file there adds its language.
 FILES = tuple(sorted(BANS_DIR.glob("*.json")))
+WORD = re.compile(r"[^\W\d_]+")
+MIN_STOPWORDS = 8
 
 
 @functools.lru_cache(maxsize=None)
@@ -33,6 +35,17 @@ def stopwords(*paths):
         if "stopwords" in data:
             languages[data["lang"]] = languages.get(data["lang"], frozenset()) | frozenset(data["stopwords"])
     return languages
+
+
+def detect(flat, stopwords):
+    """The language with the most stopwords in the flat text of governed.flat,
+    or None below MIN_STOPWORDS or on a tie."""
+    words = [w.casefold() for w in WORD.findall(flat)]
+    counts = collections.Counter({lang: sum(w in stop for w in words) for lang, stop in stopwords.items()})
+    ranked = counts.most_common(2)
+    if ranked[0][1] < MIN_STOPWORDS or ranked[1][1] == ranked[0][1]:
+        return None
+    return ranked[0][0]
 
 
 def select(families, language):
@@ -72,13 +85,13 @@ def first(hits):
 def gate(text, settings):
     """The language of a Chat reply, and the first hit of each family of that language."""
     flat, lines = governed.flat(text)
-    language = lang.detect(flat, settings["stopwords"])
+    language = detect(flat, settings["stopwords"])
     return language, first(find(flat, lines, select(settings["families"], language)))
 
 
 def scan(text, settings):
     """The language of a file, and every hit. A file with no detected language gets every family."""
     flat, lines = governed.flat(text)
-    language = lang.detect(flat, settings["stopwords"])
+    language = detect(flat, settings["stopwords"])
     families = settings["families"] if language is None else select(settings["families"], language)
     return language, find(flat, lines, families)

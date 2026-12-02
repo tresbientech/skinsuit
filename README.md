@@ -207,7 +207,7 @@ To write one:
 1. Copy `skills/skinsuit/scripts/bans/fr.json` to a file named after the code
    of the language, such as `es.json`.
 2. Set `lang` to that code. Replace `stopwords` with about 50 common function
-   words of the language, which `lang.py` counts to detect it.
+   words of the language, which `bans.py` counts to detect it.
 3. Write the families. Each one has `lang` set to the code, a `phrasing` in
    the language, and its regular expressions in `patterns`.
 

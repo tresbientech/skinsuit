@@ -51,13 +51,6 @@ WEIGHTS = {"1-5": 0.0147, "6-10": 0.1011, "11-15": 0.2013, "16-20": 0.2515, "21-
 # 95th percentile of the standardized mean arc of those posts, by the post's count of binned sentences.
 LIMITS = [(4, 2.935), (9, 2.712), (14, 2.604), (10**6, 2.530)]
 
-PHRASING = {
-    "noun-stack": "Break the stack with a preposition or a clause: the path of the backup file.",
-    "dropped-that": "Put the optional that back: the file that I changed, knew that it failed, so that it runs.",
-    "inanimate-subject": "Say what the program or person does, in literal words: returns False, not swallows the error; has, not holds.",
-    "long-gaps": "Move subjects next to their verbs and split long insertions into their own sentences.",
-}
-
 LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
 EMPHASIS = re.compile(r"\*\*|__")
 LIST_ITEM = re.compile(r"^[ \t]*(?:[-*+]|\d+\.)[ \t]+")
@@ -199,7 +192,7 @@ def check(text):
     for family, fn in CHECKS.items():
         found = fn(doc)
         if found:
-            hits.append({"family": family, "phrasing": PHRASING[family], "found": "; ".join(found[:FOUND_LIMIT])[:200]})
+            hits.append({"family": family, "phrasing": parser_env.PHRASING[family], "found": "; ".join(found[:FOUND_LIMIT])[:200]})
     return hits
 
 

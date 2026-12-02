@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-INSTALL = ROOT / "scripts" / "install.py"
+INSTALL = ROOT / "skills" / "skinsuit" / "scripts" / "install.py"
 DIGEST = (ROOT / "skills" / "skinsuit" / "digest.md").read_bytes()
 NOTES = b"# My notes\n\nAnswer in French.\n"
 OWN = b'{\n    "hooks": {\n        "Stop": [{"hooks": [{"type": "command", "command": "python3 mine.py"}]}]\n    },\n    "theme": "dark"\n}\n'

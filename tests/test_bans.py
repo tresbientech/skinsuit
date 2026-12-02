@@ -120,5 +120,28 @@ class FindTest(unittest.TestCase):
         self.assertEqual([(h["found"], h["line"]) for h in hits], [("stands as", 2), ("serves as", 4)])
 
 
+class DetectTest(unittest.TestCase):
+    ENGLISH = "The hook reads the reply from the host, and it stores the hits for the next prompt of the session."
+    FRENCH = "Le hook lit la réponse de l'hôte, et il garde les erreurs pour la prochaine demande de la session."
+
+    def detect(self, text):
+        return bans.detect(governed.flat(text)[0], SETTINGS["stopwords"])
+
+    def test_english(self):
+        self.assertEqual(self.detect(self.ENGLISH), "en")
+
+    def test_french(self):
+        self.assertEqual(self.detect(self.FRENCH), "fr")
+
+    def test_short_reply_has_no_language(self):
+        self.assertIsNone(self.detect("It is not a bug, it is the expected order."))
+
+    def test_code_does_not_count(self):
+        self.assertIsNone(self.detect("```\n" + self.ENGLISH + "\n```\nLe fichier est là."))
+
+    def test_a_tie_has_no_language(self):
+        self.assertIsNone(self.detect("the the the the the the the the le le le le le le le le"))
+
+
 if __name__ == "__main__":
     unittest.main()
