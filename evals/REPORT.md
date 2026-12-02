@@ -49,7 +49,10 @@ fewer words (`docs/adr/0003-the-skill-is-a-short-list.md`).
 ## Sources of the numbers
 
 A path that starts with a folder of this repo, such as `evals/run.py`, is a
-file of the repo at commit eb30ca8. Any other path, such as
+file of the repo at commit eb30ca8. The tag `eval-rounds-5-8` has every
+commit that this report and the reviews cite. `dev` has the same changes
+under other hashes, because they were rebased before the merge. Any other
+path, such as
 `data/round6/results.jsonl`, `reports/round6-report.txt` or
 `analysis/sens.py`, is a file of the dataset
 `tresbientech/skinsuit-behavioral-tests` on Hugging Face. Its folders are
