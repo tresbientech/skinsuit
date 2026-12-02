@@ -128,14 +128,14 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(noise["current-b"], (0.5, "a", 2.0))
 
     def test_candidate_at_the_margins_passes(self):
-        self.assertEqual(self.verdict({"a": 86, "b": 94})[1]["short"], (0.0, "a", 4.0, True))
+        self.assertEqual(self.verdict({"a": 87, "b": 93})[1]["short"], (0.0, "a", 3.0, True))
         self.assertEqual(self.verdict({"a": 89, "b": 89})[1]["short"], (1.0, "a", 1.0, True))
 
     def test_mean_gap_over_the_margin_fails(self):
         self.assertEqual(self.verdict({"a": 88, "b": 89})[1]["short"], (1.5, "a", 2.0, False))
 
     def test_one_model_over_the_margin_fails(self):
-        self.assertEqual(self.verdict({"a": 85, "b": 95})[1]["short"], (0.0, "a", 5.0, False))
+        self.assertEqual(self.verdict({"a": 86, "b": 94})[1]["short"], (0.0, "a", 4.0, False))
 
     def test_metric_of_one_arm_only_is_left_out(self):
         result = self.verdict({"a": 89, "b": 89}, {("short", "a", "x"): [100, 100], ("short", "b", "x"): [100, 100]})
@@ -160,7 +160,7 @@ class ReportTest(unittest.TestCase):
             code = run.report(rows, SPEC, SETTINGS, "current", ["current-b"], "vendor")
         self.assertEqual(code, 1)
         self.assertIn("FAIL short", out.getvalue())
-        self.assertIn("margins 1.0 on the mean gap, 4.0 on one model", out.getvalue())
+        self.assertIn("margins 1.0 on the mean gap, 3.0 on one model", out.getvalue())
 
     def test_aa_arm_over_a_margin_exits_1(self):
         rows = self.rows() + [{**r, "arm": "current-b", "judges": {"vendor": {"by": "vibe:j", "items": {"facts-only": False}},
