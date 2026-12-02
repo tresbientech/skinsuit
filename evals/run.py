@@ -5,10 +5,12 @@ corpus: prints the rate of hits of each family on text written by people, and
 exits 1 when a family with "block" set is over the limit. CI runs it.
 behavioral: asks each model to answer each case of cases.json once per arm and
 run, has judges score the answers, and appends the rows to results.jsonl. It
-spends the tokens of the operator.
+saves each answer in answers.jsonl before the judges run. It spends the tokens
+of the operator.
 report: prints the pass rate of each metric per arm and model from
-results.jsonl, and whether each arm stays within the margins. It exits 1 when
-an arm fails them on all answers, or when an A/A arm is over them.
+results.jsonl, and a verdict per arm from the bootstrap intervals of its gaps
+against the margins. It exits 0 when every candidate and every A/A arm passes
+on all answers, 1 otherwise, and 2 when the rows are incomplete.
 """
 
 import argparse
@@ -44,6 +46,17 @@ WORD = re.compile(r"[^\W\d_]+")
 BLOCK_LIMIT = 1.0  # hits per 10,000 words
 MEAN_MARGIN = 1.0  # points of mean gap against the base, fixed before a run
 MODEL_MARGIN = 3.0  # points of gap on one model
+DRAWS = 1000  # draws of the bootstrap of the gaps
+FIELD = 16  # bits of one count in the packed counts of the bootstrap
+# The names of the environment variables that a CLI of a run gets: the shell, and the keys of the
+# providers. Nothing else of the environment of the operator reaches a model, such as the CLAUDE_*
+# variables of an agent shell. It covers the process environment only. The files of the real HOME,
+# which claude reads for its credentials, are outside this boundary.
+ENV_NAMES = ("PATH", "LANG", "LC_ALL", "TERM", "TMPDIR", "HOME",
+             "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY", "MISTRAL_API_KEY")
+# In headless mode, vibe turns off every tool that --enabled-tools does not name. No tool has this name.
+VIBE_NO_TOOLS = "none"
+NO_COMMANDS = "You cannot run commands or read files here."
 
 RUNNERS = ("claude", "codex", "vibe")
 # One strong and one small model per vendor: a small model drops rules first.
@@ -172,8 +185,10 @@ def corpus(families):
 
 
 def prompt(case, skill):
-    """The text that a model answers: the skill of the arm, if any, then the case."""
-    return case["input"] if skill is None else f"{skill}\n\nFollow the skill above.\n\n{case['input']}"
+    """The text that a model answers: the skill of the arm, if any, the line on tools, then the case."""
+    if skill is None:
+        return f"{NO_COMMANDS}\n\n{case['input']}"
+    return f"{skill}\n\nFollow the skill above.\n\n{NO_COMMANDS}\n\n{case['input']}"
 
 
 def copy_secret(src, dst):
@@ -204,8 +219,9 @@ def make_homes(root, runners):
 
 
 def run_cli(cmd, text, cwd, env):
+    base = {name: os.environ[name] for name in ENV_NAMES if name in os.environ}
     result = subprocess.run(cmd, input=text, capture_output=True, text=True, timeout=900, cwd=cwd,
-                            env={**os.environ, **env})
+                            env={**base, **env})
     if result.returncode:
         raise RuntimeError(f"{cmd[0]} exited {result.returncode}: {result.stderr[-500:]}")
     return result.stdout
@@ -226,13 +242,14 @@ def ask(spec, text, homes):
             out = pathlib.Path(tmp) / "answer.md"
             cmd = ["codex", "exec", "-m", model, "--ignore-user-config", "--ignore-rules", "--ephemeral",
                    "--skip-git-repo-check", "-s", "read-only", "-o", str(out), "-"]
-            run_cli(cmd, text, cwd, {"CODEX_HOME": str(homes["codex"])})
+            run_cli(cmd, text, cwd, {"CODEX_HOME": str(homes["codex"]), "HOME": str(homes["codex"])})
             return out.read_text(encoding="utf-8")
         # The prompt file stays outside the work folder, so that vibe does not read it as a project file.
         prompt_file = pathlib.Path(tmp) / "prompt.md"
         prompt_file.write_text(text, encoding="utf-8")
-        cmd = ["vibe", "--prompt-file", str(prompt_file), "--model", model, "--max-turns", "3"]
-        return run_cli(cmd, None, cwd, {"VIBE_HOME": str(homes["vibe"])})
+        cmd = ["vibe", "--prompt-file", str(prompt_file), "--model", model, "--max-turns", "3",
+               "--enabled-tools", VIBE_NO_TOOLS]
+        return run_cli(cmd, None, cwd, {"VIBE_HOME": str(homes["vibe"]), "HOME": str(homes["vibe"])})
 
 
 def verdict(reply, items):
@@ -292,20 +309,32 @@ class Gate:
             self.parser.wait()
 
 
-def one(key, case, skill, gate, judges, rubric, homes):
+ANSWERS_LOCK = threading.Lock()
+
+
+def one(key, case, skill, gate, judges, rubric, homes, answers, saved):
+    """The row of one key. The answer goes to the file answers before the judges run, so that a
+    judge that fails costs no new answer. saved is the line of that file for the key, or None."""
     arm, spec, case_id, run = key
-    start = time.monotonic()
-    answer = ask(spec, prompt(case, skill), homes)
-    seconds = {"answer": round(time.monotonic() - start)}
-    gated = {}
-    hits = gate.hits(answer) if gate else []
-    if hits:
-        # The hook gives the hits with the next prompt; here the model gets them with its own reply.
+    if saved:
+        answer, gated, seconds = saved["answer"], saved["gated"], saved["seconds"]
+    else:
         start = time.monotonic()
-        follow = GATE_PROMPT.format(prompt=prompt(case, skill), answer=answer, hits=hook.listing(hits))
-        gated = {"first": answer, "gate": [f"{h['family']}: {h['found']}" for h in hits]}
-        answer = ask(spec, follow, homes)
-        seconds["gate"] = round(time.monotonic() - start)
+        answer = ask(spec, prompt(case, skill), homes)
+        seconds = {"answer": round(time.monotonic() - start)}
+        gated = {}
+        hits = gate.hits(answer) if gate else []
+        if hits:
+            # The hook gives the hits with the next prompt; here the model gets them with its own reply.
+            start = time.monotonic()
+            follow = GATE_PROMPT.format(prompt=prompt(case, skill), answer=answer, hits=hook.listing(hits))
+            gated = {"first": answer, "gate": [f"{h['family']}: {h['found']}" for h in hits]}
+            answer = ask(spec, follow, homes)
+            seconds["gate"] = round(time.monotonic() - start)
+        line = {"arm": arm, "model": spec, "case": case_id, "run": run, "answer": answer, "gated": gated,
+                "seconds": seconds}
+        with ANSWERS_LOCK, answers.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(line, ensure_ascii=False) + "\n")
     scored = {}
     for name in judges:
         by = judge_of(name, spec)
@@ -321,9 +350,11 @@ def read_rows(path):
 
 
 def behavioral(spec, arms, models, runs, judges, out, jobs):
-    """Answer and judge every missing row, so that a second call resumes a broken run."""
-    path = out / "results.jsonl"
+    """Answer and judge every missing row, so that a second call resumes a broken run. A row that
+    has an answer in answers.jsonl and no line in results.jsonl runs its judges again only."""
+    path, answers = out / "results.jsonl", out / "answers.jsonl"
     done = {(r["arm"], r["model"], r["case"], r["run"]) for r in (read_rows(path) if path.exists() else [])}
+    saved = {(r["arm"], r["model"], r["case"], r["run"]): r for r in (read_rows(answers) if answers.exists() else [])}
     todo = [((arm, model, case["id"], run), case, skill, gated)
             for arm, skill, gated in arms for model in models for case in spec["cases"]
             for run in range(1, runs + 1) if (arm, model, case["id"], run) not in done]
@@ -335,7 +366,8 @@ def behavioral(spec, arms, models, runs, judges, out, jobs):
     failed = 0
     with tempfile.TemporaryDirectory() as tmp, concurrent.futures.ThreadPoolExecutor(jobs) as pool:
         homes = make_homes(pathlib.Path(tmp), runners)
-        futures = {pool.submit(one, key, case, skill, gate if gated else None, judges, spec["rubric"], homes): key
+        futures = {pool.submit(one, key, case, skill, gate if gated else None, judges, spec["rubric"], homes,
+                               answers, saved.get(key)): key
                    for key, case, skill, gated in todo}
         with path.open("a", encoding="utf-8") as f:
             for count, future in enumerate(concurrent.futures.as_completed(futures), 1):
@@ -375,7 +407,7 @@ def checks(answer, case, settings):
 
 
 def parser_hits(answers):
-    """The parser families that hit each answer, by index, or None when the parser is not installed."""
+    """The parser families that hit each answer, by index. The parser must be installed: main checks it."""
     with tempfile.TemporaryDirectory() as tmp:
         names = []
         for i, answer in answers.items():
@@ -386,7 +418,7 @@ def parser_hits(answers):
         result = subprocess.run([sys.executable, str(SKILL_DIR / "scripts" / "check.py"), *names],
                                 capture_output=True, text=True, cwd=tmp)
     if " parser hits, " not in result.stdout:
-        return None
+        raise RuntimeError(f"the parser did not run: {result.stdout[-300:]!r} {result.stderr[-300:]!r}")
     found = {}
     for i, family in PARSER_HIT.findall(result.stdout):
         found.setdefault(int(i), set()).add(family)
@@ -403,10 +435,9 @@ def case_languages(spec, settings):
     return {c["id"]: case_language(c, settings) for c in spec["cases"]}
 
 
-def metrics(rows, spec, settings, judge_name):
-    """{(arm, model, language of the case, metric): [passes, total]} over the rows."""
+def score_rows(rows, spec, settings, judge_name):
+    """One {metric: passed} per row, in the order of rows."""
     cases = {c["id"]: c for c in spec["cases"]}
-    language_of = case_languages(spec, settings)
     english, scored = {}, []
     for i, row in enumerate(rows):
         language, result = checks(row["answer"], cases[row["case"]], settings)
@@ -417,11 +448,13 @@ def metrics(rows, spec, settings, judge_name):
             result.update({f"judge:{k}": v for k, v in row["judges"][name]["items"].items()})
         scored.append(result)
     hits = parser_hits(english)
-    if hits is None:
-        print("The parser is not installed, so the parser metrics are left out.", file=sys.stderr)
-    else:
-        for i in english:
-            scored[i].update({f"parser:{f}": f not in hits.get(i, set()) for f in settings["parser"]})
+    for i in english:
+        scored[i].update({f"parser:{f}": f not in hits.get(i, set()) for f in settings["parser"]})
+    return scored
+
+
+def tabulate(rows, scored, language_of):
+    """{(arm, model, language of the case, metric): [passes, total]} over the rows."""
     table = {}
     for row, result in zip(rows, scored):
         for metric, passed in result.items():
@@ -429,6 +462,10 @@ def metrics(rows, spec, settings, judge_name):
             cell[0] += passed
             cell[1] += 1
     return table
+
+
+def metrics(rows, spec, settings, judge_name):
+    return tabulate(rows, score_rows(rows, spec, settings, judge_name), case_languages(spec, settings))
 
 
 def pool(table, languages):
@@ -447,12 +484,15 @@ def rate(cell):
 
 
 def aa_check(pooled, base, aa):
-    """({A/A arm: gaps}, {candidate: gaps and passed}) of a pooled table.
+    """({A/A arm: gaps}, {candidate: gaps}) of a pooled table, as point estimates.
 
-    The gaps of an arm are its mean gap and its worst model with that gap. A gap is the score of the
-    base minus the score of the arm, at least 0. The score of an arm on a model is its mean pass rate
-    over the metrics that every arm has on that model. A candidate passes when its mean gap is at most
-    MEAN_MARGIN and its worst model gap is at most MODEL_MARGIN."""
+    A gap is the score of the base minus the score of the arm, signed. The score of an arm on a model
+    is its mean pass rate over the metrics that every arm has on that model. The gaps of an arm are
+    (mean gap, worst model, gap of that model, within the margins, {model: gap}). The mean gap is
+    signed, so that gains offset losses. A candidate is within the margins when its mean gap is at
+    most MEAN_MARGIN and its worst model gap is at most MODEL_MARGIN. An A/A arm is within them when
+    the absolute value of its mean gap and of each model gap is at most the margin, and its worst
+    model is the one with the largest absolute gap."""
     metrics_of = {}
     for arm, model, metric in pooled:
         metrics_of.setdefault(model, {}).setdefault(arm, set()).add(metric)
@@ -461,18 +501,97 @@ def aa_check(pooled, base, aa):
     def score(arm, model):
         return sum(rate(pooled[(arm, model, metric)]) for metric in shared[model]) / len(shared[model])
 
-    def gaps(arm):
+    def gaps(arm, absolute):
         by_model = {m: score(base, m) - score(arm, m) for m, of_arm in metrics_of.items() if {arm, base} <= set(of_arm)}
-        worst = max(by_model, key=by_model.get)
-        return max(0.0, sum(by_model.values()) / len(by_model)), worst, max(0.0, by_model[worst])
+        mean = sum(by_model.values()) / len(by_model)
+        worst = max(by_model, key=(lambda m: abs(by_model[m])) if absolute else by_model.get)
+        if absolute:
+            within = abs(mean) <= MEAN_MARGIN and all(abs(g) <= MODEL_MARGIN for g in by_model.values())
+        else:
+            within = mean <= MEAN_MARGIN and by_model[worst] <= MODEL_MARGIN
+        return mean, worst, by_model[worst], within, by_model
 
-    noise = {arm: gaps(arm) for arm in aa}
+    noise = {arm: gaps(arm, True) for arm in aa}
     candidates = sorted({arm for of_arm in metrics_of.values() for arm in of_arm} - {base, *aa})
-    results = {}
-    for arm in candidates:
-        mean, worst, gap = gaps(arm)
-        results[arm] = (mean, worst, gap, mean <= MEAN_MARGIN and gap <= MODEL_MARGIN)
-    return noise, results
+    return noise, {arm: gaps(arm, False) for arm in candidates}
+
+
+def bootstrap(rows, scored, language_of, of_block, base):
+    """{arm: (draws of the mean gap, {model: draws of the gap})} against base, over DRAWS paired
+    draws. A draw picks the cases of a model with replacement, the same for every arm of the model,
+    then the runs of each picked case with replacement, per arm. random.Random(0) makes the draws
+    repeat. The pass counts of a row are packed in one integer, FIELD bits per metric, so that a sum
+    of integers adds all metrics at once."""
+    index = {m: i for i, m in enumerate(sorted({m for result in scored for m in result}))}
+    cells = {}
+    for row, result in zip(rows, scored):
+        if language_of[row["case"]] not in of_block:
+            continue
+        passes = sum(int(v) << (FIELD * index[m]) for m, v in result.items())
+        totals = sum(1 << (FIELD * index[m]) for m in result)
+        runs = cells.setdefault(row["model"], {}).setdefault(row["arm"], {}).setdefault(row["case"], [])
+        runs.append((passes, totals))
+    mask = (1 << FIELD) - 1
+    shared = {}
+    for model, of_arm in cells.items():
+        present = []
+        for of_case in of_arm.values():
+            total = sum(t for runs in of_case.values() for _, t in runs)
+            present.append({i for i in index.values() if total >> (FIELD * i) & mask})
+        shared[model] = sorted(set.intersection(*present))
+    rng = random.Random(0)
+    out = {}
+    for _ in range(DRAWS):
+        by_arm = {}
+        for model in sorted(cells):
+            of_arm = cells[model]
+            picked = rng.choices(sorted(of_arm[base]), k=len(of_arm[base]))
+            sums = {}
+            for arm in sorted(of_arm):
+                passes = totals = 0
+                for case in picked:
+                    for p, t in rng.choices(of_arm[arm][case], k=len(of_arm[arm][case])):
+                        passes += p
+                        totals += t
+                sums[arm] = (passes, totals)
+            usable = [i for i in shared[model] if all(t >> (FIELD * i) & mask for _, t in sums.values())]
+            for arm, (passes, totals) in sums.items():
+                by_arm.setdefault(arm, {})[model] = sum(
+                    100 * (passes >> (FIELD * i) & mask) / (totals >> (FIELD * i) & mask) for i in usable) / len(usable)
+        for arm in by_arm:
+            if arm == base:
+                continue
+            gaps = {m: by_arm[base][m] - s for m, s in by_arm[arm].items()}
+            means, of_model = out.setdefault(arm, ([], {}))
+            means.append(sum(gaps.values()) / len(gaps))
+            for m, g in gaps.items():
+                of_model.setdefault(m, []).append(g)
+    return out
+
+
+def interval(draws):
+    """The 95% interval of the draws of one gap."""
+    s = sorted(draws)
+    return s[int(0.025 * len(s))], s[int(0.975 * len(s)) - 1]
+
+
+def candidate_verdict(mean, by_model):
+    """PASS, FAIL or UNDECIDED of a candidate from the intervals (low, high) of its gaps."""
+    if mean[1] <= MEAN_MARGIN and all(hi <= MODEL_MARGIN for _, hi in by_model.values()):
+        return "PASS"
+    if mean[0] > MEAN_MARGIN or any(lo > MODEL_MARGIN for lo, _ in by_model.values()):
+        return "FAIL"
+    return "UNDECIDED"
+
+
+def aa_verdict(mean, by_model):
+    """PASS, NOT REPEATABLE or UNDECIDED of an A/A arm from the intervals of its signed gaps."""
+    pairs = [(mean, MEAN_MARGIN), *((iv, MODEL_MARGIN) for iv in by_model.values())]
+    if any(lo > margin or hi < -margin for (lo, hi), margin in pairs):
+        return "NOT REPEATABLE"
+    if all(lo >= -margin and hi <= margin for (lo, hi), margin in pairs):
+        return "PASS"
+    return "UNDECIDED"
 
 
 def agreement(rows):
@@ -498,8 +617,9 @@ def agreement(rows):
 
 
 def report(rows, spec, settings, base, aa, judge_name):
-    table = metrics(rows, spec, settings, judge_name)
+    scored = score_rows(rows, spec, settings, judge_name)
     language_of = case_languages(spec, settings)
+    table = tabulate(rows, scored, language_of)
     languages = set(language_of.values())
     pooled = pool(table, languages)
     arms = sorted({r["arm"] for r in rows}, key=lambda a: (a != base, a))
@@ -509,6 +629,7 @@ def report(rows, spec, settings, base, aa, judge_name):
     for arm in arms:
         print(f"\n## {arm}\n")
         print(f"{'metric':32}" + "".join(f"{m.split(':', 1)[1]:>22}" for m in models))
+        falls = []
         for metric in names:
             cells = []
             for model in models:
@@ -519,8 +640,12 @@ def report(rows, spec, settings, base, aa, judge_name):
                 text = f"{rate(cell):.0f} (n={cell[1]})"
                 if arm != base and before:
                     text += f" {rate(cell) - rate(before):+.0f}"
+                    falls.append((rate(cell) - rate(before), metric, model, rate(before), rate(cell)))
                 cells.append(f"{text:>22}")
             print(f"{metric:32}" + "".join(cells))
+        if falls and min(falls)[0] < 0:
+            _, metric, model, before, after = min(falls)
+            print(f"\nLargest fall against {base}: {metric} on {model}, from {before:.0f} to {after:.0f}")
     present = {(r["arm"], language_of[r["case"]]) for r in rows}
     blocks = [("all answers", languages)]
     blocks += [(f"{language} answers, printed only", {language}) for language in sorted(languages, key=str)
@@ -528,20 +653,45 @@ def report(rows, spec, settings, base, aa, judge_name):
     passed_all = True
     for title, of_block in blocks:
         noise, results = aa_check(pool(table, of_block), base, aa)
-        print(f"\nOn {title}, against {base}: margins {MEAN_MARGIN:.1f} on the mean gap, {MODEL_MARGIN:.1f} on one model")
-        for arm, (mean, worst, gap) in noise.items():
-            print(f"  A/A  {arm:20} mean gap {mean:4.1f}, worst model {gap:4.1f} on {worst}")
-        for arm, (mean, worst, gap, passed) in results.items():
+        draws = bootstrap(rows, scored, language_of, of_block, base)
+        print(f"\nOn {title}, against {base}: margins {MEAN_MARGIN:.1f} on the mean gap, {MODEL_MARGIN:.1f} on one model;"
+              f" gaps with their {DRAWS}-draw 95% intervals")
+        verdicts = []
+        for arm, points in [*noise.items(), *results.items()]:
+            is_aa = arm in noise
+            mean = interval(draws[arm][0])
+            by_model = {m: interval(g) for m, g in draws[arm][1].items()}
+            verdict = (aa_verdict if is_aa else candidate_verdict)(mean, by_model)
             n = sum(r["arm"] == arm and language_of[r["case"]] in of_block for r in rows)
-            print(f"  {'PASS' if passed else 'FAIL'} {arm:20} mean gap {mean:4.1f}, worst model {gap:4.1f} on {worst}, n={n}")
+            print(f"  {'A/A ' if is_aa else ''}{verdict} {arm:20} mean gap {points[0]:+5.1f} [{mean[0]:+.1f}, {mean[1]:+.1f}], n={n}")
+            for model, gap in points[4].items():
+                print(f"      {model:28} gap {gap:+5.1f} [{by_model[model][0]:+.1f}, {by_model[model][1]:+.1f}]")
+            verdicts.append((is_aa, verdict))
         if of_block is languages:
-            passed_all = passed_all and all(r[3] for r in results.values())
-            if any(g[0] > MEAN_MARGIN or g[2] > MODEL_MARGIN for g in noise.values()):
-                print("The run is not repeatable: an A/A arm is over a margin.")
-                passed_all = False
+            passed_all = all(v == "PASS" for _, v in verdicts)
+            if any(v == "NOT REPEATABLE" for is_aa, v in verdicts if is_aa):
+                print("The run is not repeatable: an A/A arm is outside a margin.")
     for line in agreement(rows):
         print(line)
     return 0 if passed_all else 1
+
+
+def cell_problems(rows):
+    """The cells (arm, model) that do not have each case and run of their arm exactly once."""
+    pairs, counts = {}, {}
+    for r in rows:
+        pairs.setdefault(r["arm"], set()).add((r["case"], r["run"]))
+        counts.setdefault((r["arm"], r["model"]), []).append((r["case"], r["run"]))
+    problems = []
+    for (arm, model), of_cell in sorted(counts.items()):
+        cases = {c for c, _ in pairs[arm]}
+        runs = {n for _, n in pairs[arm]}
+        want = len(cases) * len(runs)
+        if len(set(of_cell)) < want:
+            problems.append(f"{arm} on {model} has {len(set(of_cell))} distinct rows, not {want}: run behavioral again")
+        if len(of_cell) != len(set(of_cell)):
+            problems.append(f"{arm} on {model} has {len(of_cell) - len(set(of_cell))} duplicate rows")
+    return problems
 
 
 def model_spec(value):
@@ -622,6 +772,10 @@ def main():
             missing = sorted(wanted - models.get(arm, set()))
             if arm not in models or missing:
                 ap.error(f"the arm {arm} has no rows" + (f" on {', '.join(missing)}" if missing else ""))
+        for problem in cell_problems(rows):
+            ap.error(problem)
+        if parser_env.status() != "ready":
+            ap.error("the parser is not installed, so the parser metrics would be left out")
         return report(rows, spec, config.load(EVALS), args.base, args.aa, args.judge)
 
     # CI must never spend the tokens of the operator.

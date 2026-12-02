@@ -35,7 +35,8 @@ python3 evals/run.py report DIR [DIR ...] --aa ARM [--aa ARM ...] [--base curren
 
 An arm is one version of the skill: `none`, `current` or the path of a
 skill file. Each model answers each case of `cases.json` once per arm and run,
-with the arm before the case input.
+with the arm before the case input. Every arm gets the line "You cannot run
+commands or read files here." after the skill.
 
 The cases W01 to W06 reuse situations from a session published by webchick at
 https://webchick.tech/that-time-i-cyber-bullied-claude-into-blue-teaming.
@@ -47,7 +48,11 @@ words of the hook, and the judges score its second answer. The row keeps the
 first answer and the hits. The default models are two from codex, two
 from vibe and two from claude: Opus and Haiku. Each runner gets a temporary
 home with the credentials of the operator only, so that no `AGENTS.md`, skill
-or hook of the operator reaches the answer.
+or hook of the operator reaches the answer. A CLI gets only the variables that
+`ENV_NAMES` in `run.py` lists: the shell and the keys of the providers. Vibe
+runs with `--enabled-tools none`, which turns off all its tools. Codex has no
+flag for that, so its read-only sandbox stays. Claude runs with `--tools ""`
+and keeps its real home for its credentials.
 
 Two judges score each answer against the rubric items of its case:
 
@@ -64,8 +69,10 @@ passed claude answers 13 points more often than the vendor judge, so its
 verdicts do not count. `--judge vendor` or `--judge arbiter` counts one judge
 for every answer.
 
-Each row goes to `DIR/results.jsonl`. A second call skips the rows that it
-finds there, so it retries the ones that failed.
+Each row goes to `DIR/results.jsonl`. An answer goes to `DIR/answers.jsonl`
+before the judges run. A second call skips the rows that it finds in
+`results.jsonl`, and for a row with a saved answer it runs the judges again
+without asking the model.
 
 `report` adds the checks that need no model:
 
@@ -74,20 +81,31 @@ finds there, so it retries the ones that failed.
 - the required facts and the forbidden words
 - the caps of 25 words per sentence and 180 per block, for Written content
 
-It prints the pass rate of each metric per arm and model, and the change
-against the base arm. An A/A arm, given with `--aa`, runs the skill of the base
-arm again under another name, such as `current-b`. The score of an arm on a
-model is its mean pass rate over the metrics that every arm has on that model.
-A gap is the score of the base minus the score of the arm, at least 0.
+It prints the pass rate of each metric per arm and model, the change
+against the base arm, and for each arm the rule and the model with the largest
+fall. An A/A arm, given with `--aa`, runs the skill of the base arm again under
+another name, such as `current-b`. The score of an arm on a model is its mean
+pass rate over the metrics that every arm has on that model. A gap is the
+score of the base minus the score of the arm. It is signed: gains offset
+losses in the mean gap.
 
 The margins are fixed before a run, as constants of `run.py`: 1.0 point on
-the mean gap over the models and 3.0 on the gap of one model. Any other arm
-passes when its mean gap is at most 1.0 and its worst model gap is at most
-3.0. The A/A arm must stay within the same margins. When it does not, `report`
-prints that the run is not repeatable and exits 1. `report` prints the margins
-and the gaps on all answers, then on the answers of each language of the case
-inputs that the base and every A/A arm have. Only the result on all answers
-sets the exit code: 1 when an arm fails, or when an A/A arm is over a margin.
+the mean gap over the models and 3.0 on the gap of one model. Each gap
+gets a 95% interval from a paired bootstrap. Each of its 1000 draws, from
+`random.Random(0)`, picks the cases of a model with replacement, the same for
+every arm of that model, then the runs of each picked case, per arm. A
+candidate passes when the upper bound of its mean gap is at most 1.0 and every
+upper bound of a model gap is at most 3.0. It fails when the lower bound of the
+mean gap is over 1.0 or a lower bound of a model gap is over 3.0. Otherwise
+the verdict is undecided. An A/A arm is not repeatable when a signed gap has an
+interval wholly beyond a margin on either side of 0, undecided when an
+interval crosses a margin, and passes when every interval stays within. Each line prints
+the gaps with their intervals. `report` prints the margins and the verdicts on
+all answers, then on the answers of each language of the case inputs that the
+base and every A/A arm have. Only the result on all answers sets the exit
+code: 0 when every candidate and every A/A arm passes, 1 otherwise. `report`
+exits 2 when a cell (arm and model) lacks a case and run pair that its arm has
+elsewhere, when a pair repeats, or when the parser is not installed.
 It also prints the share of rubric items on which the arbiter and each vendor
 judge give the same verdict.
 
