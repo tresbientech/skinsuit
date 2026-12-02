@@ -1,4 +1,6 @@
 import importlib.util
+import io
+import json
 import os
 import pathlib
 import shutil
@@ -99,31 +101,72 @@ class ReportTest(unittest.TestCase):
                                "arbiter": {"by": "claude:opus", "items": {"facts-only": True}}}}
         return [row(arm, judged, n) for arm, judged in (("current", True), ("short", False)) for n in range(runs)]
 
-    def table(self, judge, runs):
+    def table(self, rows, judge, spec=SPEC):
         with mock.patch.object(run, "parser_hits", return_value={}):
-            return run.metrics(self.rows(runs), SPEC, SETTINGS, judge)
+            return run.metrics(rows, spec, SETTINGS, judge)
 
-    def test_drop_on_enough_answers_is_listed(self):
-        lost = run.drops(self.table("vendor", 10), "current")
-        self.assertEqual([(a, m) for a, m, *_ in lost], [("short", "judge:facts-only")])
+    @staticmethod
+    def pooled(rates):
+        """A pooled table from {arm: {model: pass rate of the metric m}}."""
+        return {(arm, model, "m"): [rate, 100] for arm, of_model in rates.items() for model, rate in of_model.items()}
 
-    def test_one_failed_answer_is_no_drop(self):
-        self.assertEqual(run.drops(self.table("vendor", 1), "current"), [])
+    def verdict(self, short, extra=None):
+        rates = {"current": {"a": 90, "b": 90}, "current-b": {"a": 88, "b": 91}, "short": short}
+        pooled = {**self.pooled(rates), **(extra or {})}
+        return run.aa_check(pooled, "current", ["current-b"])
 
-    def test_arbiter_sees_no_drop(self):
-        self.assertEqual(run.drops(self.table("arbiter", 10), "current"), [])
+    def test_limits_come_from_the_aa_arm(self):
+        mean_limit, model_limit, noise, _ = self.verdict({"a": 90, "b": 90})
+        self.assertEqual((mean_limit, model_limit), (0.5, 2.0))
+        self.assertEqual(noise["current-b"], (0.5, "a", 2.0))
+
+    def test_candidate_at_the_limits_passes(self):
+        self.assertEqual(self.verdict({"a": 88, "b": 91})[3]["short"], (0.5, "a", 2.0, True))
+
+    def test_mean_gap_over_the_limit_fails(self):
+        self.assertEqual(self.verdict({"a": 89, "b": 89})[3]["short"], (1.0, "a", 1.0, False))
+
+    def test_one_model_over_the_limit_fails(self):
+        self.assertEqual(self.verdict({"a": 87, "b": 93})[3]["short"], (0.0, "a", 3.0, False))
+
+    def test_metric_of_one_arm_only_is_left_out(self):
+        result = self.verdict({"a": 89, "b": 89}, {("short", "a", "x"): [100, 100], ("short", "b", "x"): [100, 100]})
+        self.assertEqual(result[3]["short"], (1.0, "a", 1.0, False))
+
+    def test_language_comes_from_the_case_input(self):
+        french = {"id": "B09", **CASE, "input": "Un utilisateur écrit dans le chat que sa tâche ne se lance pas, "
+                                                "et il demande pourquoi elle ne tourne pas la nuit."}
+        rows = [{**r, "case": "B09"} for r in self.rows()]
+        table = self.table(rows, "vendor", {"cases": [french], "rubric": SPEC["rubric"]})
+        self.assertEqual({language for _, _, language, _ in table}, {"fr"})
 
     def test_counted_judge_is_the_arbiter_for_codex_and_the_vendor_for_claude(self):
-        self.assertEqual(run.drops(self.table("counted", 10), "current"), [])
-        rows = [{**r, "model": "claude:m"} for r in self.rows(10)]
-        with mock.patch.object(run, "parser_hits", return_value={}):
-            table = run.metrics(rows, SPEC, SETTINGS, "counted")
-        self.assertEqual([(a, m) for a, m, *_ in run.drops(table, "current")], [("short", "judge:facts-only")])
+        rows = self.rows(2) + [{**r, "model": "claude:m"} for r in self.rows(2)]
+        pooled = run.pool(self.table(rows, "counted"), {None})
+        self.assertEqual(pooled[("short", "codex:m", "judge:facts-only")], [2, 2])
+        self.assertEqual(pooled[("short", "claude:m", "judge:facts-only")], [0, 2])
 
-    def test_fisher_matches_known_values(self):
-        self.assertEqual(run.fisher_lower([20, 20], [20, 20]), 1.0)
-        self.assertLess(run.fisher_lower([10, 20], [20, 20]), 0.001)
-        self.assertGreater(run.fisher_lower([18, 20], [20, 20]), 0.05)
+    def test_failed_candidate_exits_1(self):
+        rows = self.rows() + [{**r, "arm": "current-b"} for r in self.rows() if r["arm"] == "current"]
+        with mock.patch.object(run, "parser_hits", return_value={}), mock.patch("sys.stdout", new=io.StringIO()) as out:
+            code = run.report(rows, SPEC, SETTINGS, "current", ["current-b"], "vendor")
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL short", out.getvalue())
+
+    def report_command(self, *args):
+        with tempfile.TemporaryDirectory() as tmp:
+            (pathlib.Path(tmp) / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in self.rows()))
+            return evals("report", tmp, *args)
+
+    def test_missing_aa_arm_is_refused(self):
+        result = self.report_command("--aa", "current-b")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("the arm current-b has no rows", result.stderr)
+
+    def test_base_as_aa_arm_is_refused(self):
+        result = self.report_command("--aa", "current")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--aa current is the base arm", result.stderr)
 
     def test_agreement_counts_items(self):
         self.assertIn("claude:opus agrees with vibe:j on 50% of 2 items", run.agreement(self.rows()))

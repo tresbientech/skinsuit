@@ -30,7 +30,7 @@ files to measure your families. CI runs this mode.
 
 ```sh
 python3 evals/run.py behavioral --out DIR [--arm ARM ...] [--model RUNNER:MODEL ...]
-python3 evals/run.py report DIR [DIR ...] [--base current] [--judge counted|vendor|arbiter]
+python3 evals/run.py report DIR [DIR ...] --aa ARM [--aa ARM ...] [--base current] [--judge counted|vendor|arbiter]
 ```
 
 An arm is one version of the skill: `none`, `current` or the path of a
@@ -72,24 +72,30 @@ finds there, so it retries the ones that failed.
 - the caps of 25 words per sentence and 180 per block, for Written content
 
 It prints the pass rate of each metric per arm and model, and the change
-against the base arm. For each metric, it then adds up the answers of every
-model and runs a one-sided Fisher's exact test against the base arm. It exits 1
-when a metric is lower in an arm with p < 0.05. Each model has 3 to 9 answers
-per metric, so the test pools the models rather than judging each one alone.
-A second run of the base arm under another name shows the number of drops
-that this limit finds by chance. It also prints the
-share of rubric items on which the arbiter and each vendor judge give the same
-verdict.
+against the base arm. An A/A arm, given with `--aa`, runs the skill of the base
+arm again under another name, such as `current-b`. The score of an arm on a
+model is its mean pass rate over the metrics that every arm has on that model.
+A gap is the score of the base minus the score of the arm, at least 0.
+
+The A/A limits are the largest mean gap of an A/A arm over its models, and the
+largest gap of an A/A arm on one model. Any other arm passes when neither of
+its two gaps is over the limit of its kind. `report` prints the limits and the
+gaps on all answers, then on the answers of each language of the case inputs
+that the base and every A/A arm have. Only the result on all answers sets the
+exit code: 1 when an arm fails. It also prints the share of rubric items on
+which the arbiter and each vendor judge give the same verdict.
 
 The answers and verdicts of the four rounds that trimmed `SKILL.md` are in
 the dataset
 [tresbientech/skinsuit-behavioral-tests](https://huggingface.co/datasets/tresbientech/skinsuit-behavioral-tests/tree/89aafcb8eaad4cdc1f20368341f294007194c500),
-under CC BY 4.0. `report` on its folders prints the tables of those rounds:
+under CC BY 4.0. `report` on its folders prints the tables of those rounds,
+against the A/A arm `current-b`:
 
 ```sh
 hf download tresbientech/skinsuit-behavioral-tests --repo-type dataset \
   --revision 89aafcb8eaad4cdc1f20368341f294007194c500 --local-dir bt
-python3 evals/run.py report bt/data/round1 bt/data/r1claude bt/data/r2b bt/data/r2bclaude bt/data/round4 bt/data/r4claude
+python3 evals/run.py report bt/data/round1 bt/data/r1claude bt/data/r2b bt/data/r2bclaude bt/data/round4 bt/data/r4claude \
+  --aa current-b
 ```
 
 This mode spends the tokens of the operator. It exits with an error when the
