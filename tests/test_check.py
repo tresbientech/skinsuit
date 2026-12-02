@@ -120,6 +120,11 @@ class RuntimeTest(unittest.TestCase):
         self.assertIn("draft.md:5 noun-stack: backup file path list", out.stdout)
         self.assertIn("1 parser hits", out.stdout)
 
+    def test_no_runtime_starts_without_units_or_families(self):
+        self.install("sys.exit('started')")
+        self.assertEqual(check.parser_hits([], ["noun-stack"], check.parser_parts.parts()), ([], 0))
+        self.assertEqual(check.parser_hits([("a.md", 1, "Text.")], [], check.parser_parts.parts()), ([], 1))
+
     def test_a_failed_runtime_fails_check_with_its_stderr(self):
         self.install("sys.exit('the model is missing')")
         out = self.check(CLEAN)

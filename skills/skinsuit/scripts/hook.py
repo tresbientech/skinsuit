@@ -147,15 +147,22 @@ def findings(found, families):
 
 
 def start_parse(path, text, installed):
-    """Write the prose of the reply next to the state of its session and start the parser runtime on it, without a wait."""
+    """Write the prose of the reply next to the state of its session and start the parser runtime on it, without a wait.
+
+    False when the reply has no prose, so that no runtime starts.
+    """
+    prose = reply_prose(text)
+    if not prose:
+        return False
     folder = path.parent / "parser"
     folder.mkdir(mode=0o700, exist_ok=True)
     name = f"{path.stem}.{uuid.uuid4().hex}"
-    reply, out = folder / f"{name}.reply", folder / f"{name}.parsed.json"
+    reply, out = folder / f"{name}.reply", folder / f"{name}.found.json"
     # The file has the reply, so only the owner may read it. A host can send a lone surrogate.
     with os.fdopen(os.open(reply, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8", errors="replace") as f:
-        json.dump([reply_prose(text)], f, ensure_ascii=False)
+        json.dump([prose], f, ensure_ascii=False)
     parser_env.spawn(parser_parts.command(installed, reply, out), state_dir() / "parser.log")
+    return True
 
 
 def parsed_hits(path, settings):
@@ -168,7 +175,7 @@ def parsed_hits(path, settings):
             reply.unlink(missing_ok=True)
             parser_env.break_ready(f"a parse did not start; see {state_dir() / 'parser.log'}")
     hits = []
-    for result in sorted(folder.glob(f"{path.stem}.*.parsed.json")):
+    for result in sorted(folder.glob(f"{path.stem}.*.found.json")):
         [found] = json.loads(result.read_text(encoding="utf-8"))
         hits += findings(found, settings["parser"])
         result.unlink()
@@ -236,8 +243,7 @@ def on_reply(host, payload, path, entry, settings):
     installed = parser_parts.parts() if language == "en" and settings["parser"] else None
     if installed:
         try:
-            start_parse(path, text, installed)
-            entry["parse"] = True
+            entry["parse"] = start_parse(path, text, installed)
         except OSError as e:  # the regex hits are saved above; the parse skips this reply
             entry["parse_error"] = f"{type(e).__name__}: {e}"
     return None

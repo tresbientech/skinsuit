@@ -20,9 +20,14 @@ from thinc.api import Model, Ragged
 # Spans of similar length share a batch, which pads less. The value was measured.
 SPAN_BUCKET = 16
 INTRA_OP_THREADS = 4
+# The names that scripts/export_model.py writes into the model folder.
+FACTORY = 'skinsuit_onnx_encoder'
+LISTENER = 'skinsuit.OnnxListener.v1'
+ENCODER_FILE = 'encoder.onnx'
+PIECES_FILE = 'pieces.msgpack'
 
 
-@Language.factory('skinsuit_onnx_encoder')
+@Language.factory(FACTORY)
 def make_encoder(nlp, name, stride: int, window: int, span_batch_size: int, padding_idx: int):
     Doc.set_extension('skinsuit_vectors', default=None, force=True)
     return Encoder(stride, window, span_batch_size, padding_idx)
@@ -36,7 +41,7 @@ class Encoder:
         self.padding_idx = padding_idx
 
     def from_disk(self, path, exclude=()):
-        pieces = srsly.read_msgpack(path / 'pieces.msgpack')
+        pieces = srsly.read_msgpack(path / PIECES_FILE)
         self.tokenizer = ByteBPEProcessor(pieces['vocab'], pieces['merges'])
         self.bos = self.tokenizer.piece_id('<s>')
         self.eos = self.tokenizer.piece_id('</s>')
@@ -44,7 +49,7 @@ class Encoder:
         settings.intra_op_num_threads = INTRA_OP_THREADS
         settings.inter_op_num_threads = 1
         settings.add_session_config_entry('session.intra_op.allow_spinning', '0')
-        self.session = ort.InferenceSession(str(path / 'encoder.onnx'), settings, providers=['CPUExecutionProvider'])
+        self.session = ort.InferenceSession(str(path / ENCODER_FILE), settings, providers=['CPUExecutionProvider'])
         return self
 
     def tokenize(self, doc):
@@ -110,7 +115,7 @@ def listener_forward(model, docs, is_train):
     return [model.get_ref('pooling').predict(doc._.skinsuit_vectors) for doc in docs], None
 
 
-@registry.architectures('skinsuit.OnnxListener.v1')
+@registry.architectures(LISTENER)
 def make_listener(width: int, pooling: Model):
     # The saved head model includes the original listener, its wrapper and pooling.
     wrapper = Model('with_ragged_last_layer', listener_forward, layers=[pooling])

@@ -206,7 +206,7 @@ class ParserGateTest(HookBase):
 
     def put_result(self, found):
         (self.state / "claude" / "parser").mkdir(parents=True, exist_ok=True)
-        (self.state / "claude" / "parser" / "s1.abc.parsed.json").write_text(json.dumps([found]))
+        (self.state / "claude" / "parser" / "s1.abc.found.json").write_text(json.dumps([found]))
 
     def test_english_reply_starts_a_parse(self):
         self.ready()
@@ -228,11 +228,18 @@ class ParserGateTest(HookBase):
         self.assertEqual(list((self.state / "claude").glob("**/*.reply")), [])
         self.assertFalse(any(e.get("parse") for e in self.log()))
 
+    def test_a_reply_without_prose_starts_no_runtime(self):
+        self.ready()
+        path = self.state / "claude" / "s1.json"
+        path.parent.mkdir(parents=True)
+        self.assertFalse(hook.start_parse(path, "```\ncode\n```\n", (None, None)))
+        self.assertEqual(self.results("reply"), [])
+
     def test_parser_only_hits_reach_the_next_prompt_once(self):
         self.put_result(FOUND)
         out = self.prompt()
         self.assertIn('noun-stack: "file path list" -> Break the stack', out["hookSpecificOutput"]["additionalContext"])
-        self.assertEqual(self.results("parsed.json"), [])
+        self.assertEqual(self.results("found.json"), [])
         self.assertIsNone(self.prompt())
 
     def test_a_finding_list_is_cut_to_three_and_200_characters(self):
@@ -251,13 +258,13 @@ class ParserGateTest(HookBase):
     def test_off_switch_deletes_parser_results(self):
         self.put_result(FOUND)
         self.prompt(text="stop skinsuit")
-        self.assertEqual(self.results("parsed.json"), [])
+        self.assertEqual(self.results("found.json"), [])
 
     def test_old_parse_files_are_removed(self):
         folder = self.state / "claude" / "parser"
         folder.mkdir(parents=True)
         old = time.time() - 8 * 24 * 3600
-        for name in ("x.abc.reply", "x.abc.parsed.json", "x.abc.parsed.tmp"):
+        for name in ("x.abc.reply", "x.abc.found.json", "x.abc.parsed.tmp"):
             (folder / name).write_text("[]")
             os.utime(folder / name, (old, old))
         self.reply("OK.")
@@ -290,7 +297,7 @@ class ParserGateTest(HookBase):
         self.env["XDG_DATA_HOME"] = PARSER_DATA
         self.reply(EN_STACK)
         deadline = time.time() + 120
-        while not self.results("parsed.json") and time.time() < deadline:
+        while not self.results("found.json") and time.time() < deadline:
             time.sleep(0.2)
         out = self.prompt()
         self.assertIn("noun-stack", out["hookSpecificOutput"]["additionalContext"])

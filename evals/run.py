@@ -268,7 +268,7 @@ class Gate:
             with tempfile.TemporaryDirectory() as tmp:
                 src, out = pathlib.Path(tmp, "texts.json"), pathlib.Path(tmp, "found.json")
                 src.write_text(json.dumps([hook.reply_prose(text)]), encoding="utf-8")
-                subprocess.run(parser_parts.command(self.parser, src, out), capture_output=True, text=True, check=True)
+                subprocess.run(parser_parts.command(self.parser, src, out), check=True)
                 [found] = json.loads(out.read_text(encoding="utf-8"))
             hits += hook.findings(found, self.settings["parser"])
         return hits

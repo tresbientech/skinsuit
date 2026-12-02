@@ -98,6 +98,8 @@ def allowed(path):
 def parser_hits(units, families, installed):
     """Hits of the parser families and word count for (name, line, section) units, parsed in one run of the runtime."""
     prepared = [governed.prose(section) for _, _, section in units]
+    if not units or not families:
+        return [], sum(len(p.split()) for p in prepared)
     with tempfile.TemporaryDirectory() as tmp:
         src, out = pathlib.Path(tmp, "texts.json"), pathlib.Path(tmp, "found.json")
         src.write_text(json.dumps(prepared), encoding="utf-8")
