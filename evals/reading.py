@@ -1,7 +1,7 @@
 """The Reading test: do people find an answer faster in a reply written with skinsuit?
 
 build [--model RUNNER:MODEL] [--out texts.json]
-    asks the model, claude:opus by default, each task of reading-tasks.json twice, without the skill
+    asks the model each task of reading-tasks.json twice, without the skill
     ("plain") and with it ("skinsuit"). It spends the tokens of the operator.
 run texts.json --out session.jsonl --reader NAME --seed N
     shows one reader one reply per task, in random order, and records the time
@@ -100,7 +100,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="mode", required=True)
     b = sub.add_parser("build")
-    b.add_argument("--model", type=run.model_spec, default="claude:opus")
+    b.add_argument("--model", type=run.model_spec, default="claude:opus", help="RUNNER:MODEL; default %(default)s")
     b.add_argument("--out", type=pathlib.Path, default=pathlib.Path("texts.json"))
     r = sub.add_parser("run")
     r.add_argument("texts", type=pathlib.Path)
