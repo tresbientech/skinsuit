@@ -105,8 +105,7 @@ def load(cwd):
             raise ValueError(f"{path}: unknown family {name!r}")
         # "block" is optional in a ban file; a family without it only reminds.
         if action == "block" and not by_name[name].get("block"):
-            raise ValueError(f"{path}: family {name!r} cannot block: its ban file does not set block to true."
-                             " A family blocks only at 1 hit per 10,000 words or less: run evals/run.py corpus.")
+            raise ValueError(f"{path}: family {name!r} cannot block: its ban file does not set block to true.")
         actions[name] = action
     families = [{**f, "action": actions.get(f["name"], "block" if f.get("block") else "remind")} for f in loaded]
     return {
