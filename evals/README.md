@@ -109,18 +109,22 @@ elsewhere, when a pair repeats, or when the parser is not installed.
 It also prints the share of rubric items on which the arbiter and each vendor
 judge give the same verdict.
 
-The answers and verdicts of the four rounds that trimmed `SKILL.md` are in
+The answers and verdicts of the eight rounds that trimmed `SKILL.md` are in
 the dataset
-[tresbientech/skinsuit-behavioral-tests](https://huggingface.co/datasets/tresbientech/skinsuit-behavioral-tests/tree/89aafcb8eaad4cdc1f20368341f294007194c500),
-under CC BY 4.0. `report` on its folders prints the tables of those rounds,
+[tresbientech/skinsuit-behavioral-tests](https://huggingface.co/datasets/tresbientech/skinsuit-behavioral-tests/tree/b78499d8638f9782e67cf129152f3789b8c7c2d2),
+under CC BY 4.0. It also has the reviews of the method and the scripts of
+`REPORT.md`. `report` on its folders prints the tables of rounds 1 to 4,
 against the A/A arm `current-b`:
 
 ```sh
 hf download tresbientech/skinsuit-behavioral-tests --repo-type dataset \
-  --revision 89aafcb8eaad4cdc1f20368341f294007194c500 --local-dir bt
+  --revision b78499d8638f9782e67cf129152f3789b8c7c2d2 --local-dir bt
 python3 evals/run.py report bt/data/round1 bt/data/r1claude bt/data/r2b bt/data/r2bclaude bt/data/round4 bt/data/r4claude \
   --aa current-b
 ```
+
+`python3 evals/run.py report bt/data/round6 --base final --aa final-b`
+prints the tables of round 6.
 
 [`REPORT.md`](REPORT.md) covers rounds 1 to 8 as exploratory work: the
 evidence for the 316-word `SKILL.md`, the flaws of the method, and a round
