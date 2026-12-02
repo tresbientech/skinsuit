@@ -5,32 +5,37 @@ files with the skill of 811 words. Each round ran 23 cases on six models from
 codex, vibe and claude, six times each. A byte copy of the 811-word skill ran
 as an A/A arm, to measure the noise.
 
-No short file passed the decision rule of the rounds. The 316-word list
-ships because no measure showed it worse than the noise of the A/A arm:
+No short file passed the decision rule of the rounds. The owner chose the
+316-word list for its 495 fewer words, and accepted a loss on opus:
 
-- In round 6, its predecessor of 251 words failed 1,529 checks on all models,
-  the 811-word skill 1,546 and the A/A arm 1,524.
-- On opus, that predecessor lost 1.9 points. Four lines copied from the
-  811-word skill brought the loss to 0.7 points in round 7.
+- On all six models, round 6 found no loss beyond the noise. Its
+  predecessor of 251 words failed 1,529 checks, the 811-word skill 1,546 and
+  the A/A arm 1,524.
+- On opus, the main model of the owner, the short lists scored about 2 points
+  below the mean of the two 811-word arms: +2.1 in round 6 and +1.9 in round
+  7. Opus answers failed about 30 more checks per 138 answers in round 7.
+- Four lines copied from the 811-word skill fixed the first person on opus,
+  from 16 to 29 passes of 30.
 
 Every rule that left SKILL.md is in `references/writing.md`, word for word.
 
 ## Considered options
 
-- Keep the 811-word skill. Its gain over the short list stayed within the
-  noise in every round.
-- Run a round on 20 new cases that no arm was tuned on, at about $380. It
-  could back a claim that the short list is as good. The owner chose to
-  publish the rounds as exploratory work.
-- Ship the 251-word list of round 6. Its answers on opus, the main model of
-  the owner, scored 1.9 points below those of the 811-word skill.
+- Keep the 811-word skill. It scored about 2 points higher on opus. On the
+  other five models, the gaps of round 6 went both ways, within the noise.
+- Run a round on 20 new cases that no arm was tuned on, at about $290 to
+  $390. It could back a claim that the short list is as good. The owner chose
+  to publish the rounds as exploratory work.
+- Ship the 251-word list of round 6. Its opus answers failed the first person
+  in 14 of 30 answers.
 
 ## Consequences
 
 - The claim that the short list is as good as the 811-word skill stays
   unproven. Two reviews of the method, by Fable and by gpt-6.2-sol, found
   these flaws:
-  - The rule passes a byte copy of the base in 14 to 23% of rounds.
+  - The rule passes a byte copy of the base in about 8 to 23% of rounds,
+    by two simulations.
   - Rounds 6 to 8 tuned the short list on the cases that score it.
   - The choice of judge moves the loss on opus from 1.9 to 4.5 points.
 - The 316-word list ran on opus alone in its near-final form. Round 8, on all
