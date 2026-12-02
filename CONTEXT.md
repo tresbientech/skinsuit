@@ -137,11 +137,12 @@ _Avoid_: summary, activation rule
   skinsuit and one without it.
 - A **Behavioral test** compares several **Arms** on the same cases and
   models.
-- The shortest **Arm** that stays within the **Margins** becomes the skill.
+- An **Arm** passes when its gaps against the base **Arm** stay within the
+  **Margins**.
 - The verdicts of one judge count per vendor: those of the **Arbiter** if
   the check finds it fair, and those of the **Vendor judge** if not.
-- The **Digest** covers the **Chat reply**. The full skill covers
-  **Written content**.
+- The **Digest** covers both **Surfaces**. The caps and the **Technical
+  rules** of **Written content** are in the full rules only.
 
 ## Example dialogue
 

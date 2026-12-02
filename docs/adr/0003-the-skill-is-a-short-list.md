@@ -1,8 +1,9 @@
 # SKILL.md is a list of ten rules, and the full rules are in a reference file
 
 In December 2026, rounds 5 to 8 of the Behavioral tests compared short skill
-files with the skill of 811 words. Each round ran 23 cases on six models from
-codex, vibe and claude, six times each. A byte copy of the 811-word skill ran
+files with the skill of 811 words. Rounds 5 and 6 ran 23 cases on six models
+from codex, vibe and claude, six times each. Round 7 ran on opus alone, and the
+owner stopped round 8 at 1,097 of 2,484 answers. A byte copy of the 811-word skill ran
 as an A/A arm, to measure the noise.
 
 No short file passed the decision rule of the rounds. The owner chose the
@@ -17,7 +18,9 @@ No short file passed the decision rule of the rounds. The owner chose the
 - Four lines copied from the 811-word skill fixed the first person on opus,
   from 16 to 29 passes of 30.
 
-Every rule that left SKILL.md is in `references/writing.md`, word for word.
+Every section that left SKILL.md is in `references/writing.md`, word for word.
+The section "Check a draft" stays in SKILL.md as one line, and the pointer to
+`references/tells.md` moved into the list.
 
 ## Considered options
 
