@@ -19,8 +19,9 @@ import sys
 
 import config
 import hook
+import root
 
-HOOK = hook.HERE / "hook.py"
+HOOK = root.SKILL / "scripts" / "hook.py"
 TIMEOUT = {"gemini": 10_000}  # milliseconds
 BEGIN, END = b"<!-- skinsuit:begin -->\n", b"<!-- skinsuit:end -->\n"
 CURSOR_RULE = b"---\ndescription: Plain text without AI tells\nalwaysApply: true\n---\n\n"

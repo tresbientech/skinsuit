@@ -53,6 +53,40 @@ jobs:
           echo "$out"
           echo "$out" | grep -q noun-stack
 
+  # The executable has the regex bans only. It reads the ban files and the Digest from the plugin tree.
+  executable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TREE: ${{ github.workspace }}/tree
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Build the executable
+        run: |
+          pip install pyinstaller==6.22.3 "$(grep '^markdown-it-py' skills/skinsuit/scripts/requirements-parser.txt)"
+          pyinstaller --noconfirm --distpath "$RUNNER_TEMP/dist" --workpath "$RUNNER_TEMP/build" scripts/skinsuit.spec
+
+      - name: Lay out the plugin tree
+        run: |
+          python3 scripts/ship.py "$TREE"
+          mkdir -p "$TREE/executables/Linux-x86_64"
+          cp -a "$RUNNER_TEMP/dist/skinsuit/." "$TREE/executables/Linux-x86_64/"
+
+      - name: Check that the build has no parser
+        run: "! find \"$TREE/executables\" \\( -iname 'spacy*' -o -iname 'nltk*' \\) | grep ."
+
+      # A test that skips here means that the executable or the tree is missing.
+      - name: Compare the executable with the scripts
+        run: |
+          set -o pipefail
+          SKINSUIT_EXE="$TREE/executables/Linux-x86_64/skinsuit" SKINSUIT_TREE="$TREE" python3 -m unittest discover -s tests/frozen -v 2>&1 | tee "$RUNNER_TEMP/frozen.log"
+          ! grep -q skipped "$RUNNER_TEMP/frozen.log"
+
   # main has only the files that ship.py copies: see docs/adr/0001-main-is-the-release-branch.md.
   publish:
     needs: [test, parser]

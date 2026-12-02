@@ -27,14 +27,15 @@ sys.path.insert(0, str(HERE))
 import bans  # noqa: E402
 import config  # noqa: E402
 import parser_env  # noqa: E402
+import root  # noqa: E402
 
-PLUGIN_ROOT = HERE.parents[2]
+PLUGIN_ROOT = root.SKILL.parents[1]
 # The session id becomes a file name, so it must not carry a path.
 SESSION_ID = re.compile(r"[A-Za-z0-9-]+")
 # Every command that runs this file has this path in it.
 MARK = "skills/skinsuit/scripts/hook.py"
 MAX_AGE = 7 * 24 * 3600
-DIGEST = HERE.parent / "digest.md"
+DIGEST = root.SKILL / "digest.md"
 # The hosts move a longer additionalContext to a file and show a preview of it.
 DIGEST_LIMIT = 10_000
 OFF_PHRASES = ("stop skinsuit", "normal mode")
@@ -134,7 +135,7 @@ def start_parse(path, text):
     # The file has the reply, so only the owner may read it. A host can send a lone surrogate.
     with os.fdopen(os.open(reply, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8", errors="replace") as f:
         f.write(text)
-    parser_env.spawn([parser_env.python(), "-I", HERE / "readability.py", "--job", reply, out], state_dir() / "parser.log")
+    parser_env.spawn([parser_env.python(), "-I", root.SKILL / "scripts" / "readability.py", "--job", reply, out], state_dir() / "parser.log")
 
 
 def parsed_hits(path, settings):
@@ -161,7 +162,7 @@ def parser_note(settings):
     if parser_env.due() and parser_env.reserve():
         previous = parser_env.take_failure()
         try:
-            parser_env.spawn([sys.executable, "-I", HERE / "parser_env.py", "install", "--reserved"], log)
+            parser_env.spawn([sys.executable, "-I", root.SKILL / "scripts" / "parser_env.py", "install", "--reserved"], log)
         except OSError as e:
             parser_env.fail(f"the install did not start: {e}")
             parser_env.release()

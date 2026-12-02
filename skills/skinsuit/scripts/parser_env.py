@@ -18,8 +18,11 @@ import sys
 import time
 import urllib.request
 
-HERE = pathlib.Path(__file__).resolve().parent
-REQUIREMENTS = HERE / "requirements-parser.txt"
+# Under python -I, the directory of this script is not on the import path.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import root  # noqa: E402
+
+REQUIREMENTS = root.SKILL / "scripts" / "requirements-parser.txt"
 # The families of the parser, each with the fix that a hit prints.
 PHRASING = {
     "noun-stack": "Break the stack with a preposition or a clause: the path of the backup file.",
