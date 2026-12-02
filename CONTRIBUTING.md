@@ -39,3 +39,20 @@ families set `block` when `python3 evals/run.py corpus` measures one hit per
 
 To add a corpus, put texts written by people under `evals/corpus/es-*.txt`.
 List each one with its license in `evals/corpus/SOURCES.md`.
+
+## Ship a change
+
+After each push to `dev`, the workflow runs the tests. When they pass on the
+tip of `dev`, it copies the files that `scripts/ship.py` lists onto `main`.
+Add a new file that runs on a user's machine to the list in `ship.py`, or it
+never reaches users.
+
+To release a version:
+
+1. Set the new version in `.claude-plugin/plugin.json`,
+   `.codex-plugin/plugin.json` and `gemini-extension.json`.
+2. Push `dev`, and wait for the workflow to pass.
+3. Tag that commit `vX.Y.Z` and push the tag.
+
+The workflow then creates the GitHub release with `skinsuit.tar.gz`, the
+files of `main`, which Gemini CLI installs.

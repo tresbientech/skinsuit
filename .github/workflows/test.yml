@@ -3,7 +3,6 @@ name: Tests
 on:
   push:
   pull_request:
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -53,3 +52,48 @@ jobs:
           out="$(python3 -I -S skills/skinsuit/scripts/check.py "$RUNNER_TEMP/draft.md")"
           echo "$out"
           echo "$out" | grep -q noun-stack
+
+  # main has only the files that ship.py copies: see docs/adr/0001-main-is-the-release-branch.md.
+  publish:
+    needs: [test, parser]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/dev' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # An older run can end after a newer one, so only the tip of dev ships.
+      - name: Commit the shipped files onto main
+        if: github.ref == 'refs/heads/dev'
+        run: |
+          git fetch -q origin dev
+          if [ "$(git rev-parse origin/dev)" != "$GITHUB_SHA" ]; then echo "dev moved past $GITHUB_SHA"; exit 0; fi
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git worktree add -q --detach "$RUNNER_TEMP/main" origin/main
+          cd "$RUNNER_TEMP/main"
+          git rm -rq .
+          python3 "$GITHUB_WORKSPACE/scripts/ship.py" .
+          git add -A
+          if git diff --cached --quiet; then echo "main already has these files"; exit 0; fi
+          git commit -q -m "ship $GITHUB_REF_NAME at ${GITHUB_SHA::7}"
+          git push origin HEAD:refs/heads/main
+
+      # Gemini CLI installs the single asset of the latest release.
+      - name: Release the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(python3 -c 'import json; print(json.load(open("gemini-extension.json"))["version"])')"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then echo "the tag $GITHUB_REF_NAME differs from version $version" >&2; exit 1; fi
+          python3 scripts/ship.py "$RUNNER_TEMP/release"
+          tar -czf "$RUNNER_TEMP/skinsuit.tar.gz" -C "$RUNNER_TEMP/release" $(ls -A "$RUNNER_TEMP/release")
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/skinsuit.tar.gz" --title "skinsuit $version" --generate-notes
