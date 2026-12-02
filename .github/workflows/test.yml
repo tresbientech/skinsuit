@@ -83,6 +83,11 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # The checkout belongs to another user than root, and ship.py runs git.
+      - name: Trust the checkout in the container
+        if: matrix.container
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         if: "!matrix.container"
         with:
@@ -124,6 +129,11 @@ jobs:
           Add-Content $env:GITHUB_STEP_SUMMARY @($fence, '', 'Command: `Get-MpPreference | Format-List ExclusionPath, ExclusionProcess, ExclusionExtension`', $fence)
           Get-MpPreference | Format-List ExclusionPath, ExclusionProcess, ExclusionExtension | Out-String | Add-Content $env:GITHUB_STEP_SUMMARY
           Add-Content $env:GITHUB_STEP_SUMMARY $fence
+
+      - name: PROBE
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        run: python scripts/probe_lines.py "$TREE" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Check that the build has no parser
         run: "! find \"$TREE/executables\" \\( -iname 'spacy*' -o -iname 'nltk*' \\) | grep ."
