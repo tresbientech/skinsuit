@@ -80,6 +80,17 @@ skill, the current skill or another skill file, with or without the
 **Gate**.
 _Avoid_: variant, condition
 
+**Vendor judge**:
+A model from another vendor than the model that answered, which scores an
+answer of a **Behavioral test** against the rubric of its case.
+_Avoid_: grader, evaluator
+
+**Arbiter**:
+A second judge that scores each answer of a **Behavioral test** without
+seeing the model or the **Arm**. Its verdicts count for a vendor when they
+match those of the **Vendor judges** and favour no vendor.
+_Avoid_: referee, meta-judge
+
 **Operator**:
 The person who prompts the model in the session.
 _Avoid_: user, author
@@ -115,6 +126,8 @@ _Avoid_: summary, activation rule
   skinsuit and one without it.
 - A **Behavioral test** compares several **Arms** on the same cases and
   models.
+- The verdicts of one judge count per vendor: those of the **Arbiter** if
+  the check finds it fair, and those of the **Vendor judge** if not.
 - The **Digest** covers the **Chat reply**. The full skill covers
   **Written content**.
 

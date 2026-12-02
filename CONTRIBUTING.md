@@ -44,6 +44,29 @@ families set `block` when `python3 evals/run.py corpus` measures one hit per
 To add a corpus, put texts written by people under `evals/corpus/es-*.txt`.
 List each one with its license in `evals/corpus/SOURCES.md`.
 
+## Publish the data of the Behavioral tests
+
+The answers and verdicts go to the dataset
+[tresbientech/skinsuit-behavioral-tests](https://huggingface.co/datasets/tresbientech/skinsuit-behavioral-tests)
+on Hugging Face, under CC BY 4.0. The repo has no run data, so
+`evals/README.md` links one revision of the dataset. To publish a new round:
+
+1. Run `python3 evals/run.py behavioral --out DIR`. Give each arm as a file
+   whose name is new to the dataset, such as `current-2027-01.md`, because
+   `arms/` has one file per name.
+2. Download the dataset:
+   `hf download tresbientech/skinsuit-behavioral-tests --repo-type dataset --local-dir COPY`.
+3. Add the run with
+   `python3 scripts/make_dataset.py COPY DIR --name NAME --about TEXT --arm FILE`.
+   The script checks the rubric items against `evals/cases.json`, copies the
+   rows and the arm files, and adds the folder to `manifest.json`.
+4. Add the drops of the run to the table in `COPY/README.md`.
+5. Upload the copy with
+   `hf upload tresbientech/skinsuit-behavioral-tests COPY . --repo-type dataset`.
+   The token must belong to a member of the tresbientech organization.
+6. Put the new revision in the link and in the `hf download` command of
+   `evals/README.md`.
+
 ## Ship a change
 
 After each push to `dev`, the workflow runs the tests. When they pass on the
