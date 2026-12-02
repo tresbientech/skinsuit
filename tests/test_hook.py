@@ -176,7 +176,8 @@ class WiringTest(unittest.TestCase):
         self.assertEqual(sorted(hooks), ["SessionStart", "Stop", "UserPromptSubmit"])
         for event, arg in (("SessionStart", "session-start"), ("Stop", "reply"), ("UserPromptSubmit", "prompt")):
             command = hooks[event][0]["hooks"][0]["command"]
-            self.assertIn(f"skills/skinsuit/scripts/hook.py\" claude {arg}", command)
+            self.assertTrue(command.startswith('"${CLAUDE_PLUGIN_ROOT}/executables/'))
+            self.assertTrue(command.endswith(f'/skinsuit" hook claude {arg}'))
 
 
 
