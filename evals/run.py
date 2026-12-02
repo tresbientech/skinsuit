@@ -484,15 +484,11 @@ def rate(cell):
 
 
 def aa_check(pooled, base, aa):
-    """({A/A arm: gaps}, {candidate: gaps}) of a pooled table, as point estimates.
+    """({A/A arm: (mean gap, {model: gap})}, {candidate: the same}) of a pooled table, as point estimates.
 
-    A gap is the score of the base minus the score of the arm, signed. The score of an arm on a model
-    is its mean pass rate over the metrics that every arm has on that model. The gaps of an arm are
-    (mean gap, worst model, gap of that model, within the margins, {model: gap}). The mean gap is
-    signed, so that gains offset losses. A candidate is within the margins when its mean gap is at
-    most MEAN_MARGIN and its worst model gap is at most MODEL_MARGIN. An A/A arm is within them when
-    the absolute value of its mean gap and of each model gap is at most the margin, and its worst
-    model is the one with the largest absolute gap."""
+    A gap is the score of the base minus the score of the arm, signed, so that gains offset losses.
+    The score of an arm on a model is its mean pass rate over the metrics that every arm has on that
+    model."""
     metrics_of = {}
     for arm, model, metric in pooled:
         metrics_of.setdefault(model, {}).setdefault(arm, set()).add(metric)
@@ -501,19 +497,12 @@ def aa_check(pooled, base, aa):
     def score(arm, model):
         return sum(rate(pooled[(arm, model, metric)]) for metric in shared[model]) / len(shared[model])
 
-    def gaps(arm, absolute):
+    def gaps(arm):
         by_model = {m: score(base, m) - score(arm, m) for m, of_arm in metrics_of.items() if {arm, base} <= set(of_arm)}
-        mean = sum(by_model.values()) / len(by_model)
-        worst = max(by_model, key=(lambda m: abs(by_model[m])) if absolute else by_model.get)
-        if absolute:
-            within = abs(mean) <= MEAN_MARGIN and all(abs(g) <= MODEL_MARGIN for g in by_model.values())
-        else:
-            within = mean <= MEAN_MARGIN and by_model[worst] <= MODEL_MARGIN
-        return mean, worst, by_model[worst], within, by_model
+        return sum(by_model.values()) / len(by_model), by_model
 
-    noise = {arm: gaps(arm, True) for arm in aa}
     candidates = sorted({arm for of_arm in metrics_of.values() for arm in of_arm} - {base, *aa})
-    return noise, {arm: gaps(arm, False) for arm in candidates}
+    return {arm: gaps(arm) for arm in aa}, {arm: gaps(arm) for arm in candidates}
 
 
 def bootstrap(rows, scored, language_of, of_block, base):
@@ -664,7 +653,7 @@ def report(rows, spec, settings, base, aa, judge_name):
             verdict = (aa_verdict if is_aa else candidate_verdict)(mean, by_model)
             n = sum(r["arm"] == arm and language_of[r["case"]] in of_block for r in rows)
             print(f"  {'A/A ' if is_aa else ''}{verdict} {arm:20} mean gap {points[0]:+5.1f} [{mean[0]:+.1f}, {mean[1]:+.1f}], n={n}")
-            for model, gap in points[4].items():
+            for model, gap in points[1].items():
                 print(f"      {model:28} gap {gap:+5.1f} [{by_model[model][0]:+.1f}, {by_model[model][1]:+.1f}]")
             verdicts.append((is_aa, verdict))
         if of_block is languages:

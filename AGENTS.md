@@ -23,6 +23,7 @@ Follow George Orwell's six rules for writers. Apply them in the language of the 
   articles. Do not restate the question.
 - Write a code comment only for a fact that the code cannot show.
 - When you rewrite a text, keep every name, number, date, link and claim.
+
 ## Fixes per family
 
 - `negative-parallelism`: State the claim. Drop the contrast frame.
