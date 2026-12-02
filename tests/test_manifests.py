@@ -29,7 +29,10 @@ class ManifestTest(unittest.TestCase):
         hooks = json.loads((ROOT / "hooks" / "codex.json").read_text())["hooks"]
         self.assertEqual(sorted(hooks), ["SessionStart", "Stop", "UserPromptSubmit"])
         for event, arg in (("SessionStart", "session-start"), ("Stop", "reply"), ("UserPromptSubmit", "prompt")):
-            self.assertIn(f'scripts/hook.py" codex {arg}', hooks[event][0]["hooks"][0]["command"])
+            hook = hooks[event][0]["hooks"][0]
+            self.assertTrue(hook["command"].startswith("sh -c 'exec \"$PLUGIN_ROOT/executables/"))
+            self.assertTrue(hook["command"].endswith(f'/skinsuit" hook codex {arg}\''))
+            self.assertTrue(hook["commandWindows"].endswith(f'skinsuit.exe" hook codex {arg}"'))
         self.assertFalse((ROOT / "hooks" / "hooks.json").exists())
         self.assertFalse((ROOT / "plugin.json").exists())
 

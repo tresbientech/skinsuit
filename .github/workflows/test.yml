@@ -54,34 +54,82 @@ jobs:
           echo "$out" | grep -q noun-stack
 
   # The executable has the regex bans only. It reads the ban files and the Digest from the plugin tree.
+  # The folder names are the `${OS:-$(uname -s)}-$(uname -m)` of the hook lines. The Linux builds run in
+  # AlmaLinux 8 (glibc 2.28), and its python3.12 has a shared libpython, which PyInstaller needs.
   executable:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    name: executable ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.container }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: Linux-x86_64, runner: ubuntu-latest, container: "almalinux:8", python: python3.12, exe: skinsuit}
+          - {target: Linux-aarch64, runner: ubuntu-24.04-arm, container: "almalinux:8", python: python3.12, exe: skinsuit}
+          - {target: Darwin-arm64, runner: macos-15, python: python3, exe: skinsuit}
+          - {target: Darwin-x86_64, runner: macos-15-intel, python: python3, exe: skinsuit}
+          - {target: Windows_NT-x86_64, runner: windows-latest, python: python, exe: skinsuit.exe}
+    defaults:
+      run:
+        shell: bash
     env:
       TREE: ${{ github.workspace }}/tree
+      PY: ${{ matrix.python }}
     steps:
+      - name: Install Python in the container
+        if: matrix.container
+        run: dnf install -y python3.12 python3.12-pip git binutils
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: "!matrix.container"
         with:
           python-version: "3.12"
 
       - name: Build the executable
         run: |
-          pip install pyinstaller==6.22.3 "$(grep '^markdown-it-py' skills/skinsuit/scripts/requirements-parser.txt)"
-          pyinstaller --noconfirm --distpath "$RUNNER_TEMP/dist" --workpath "$RUNNER_TEMP/build" scripts/skinsuit.spec
+          "$PY" -m pip install pyinstaller==6.22.3 "$(grep '^markdown-it-py' skills/skinsuit/scripts/requirements-parser.txt)"
+          "$PY" -m PyInstaller --noconfirm --distpath "$RUNNER_TEMP/dist" --workpath "$RUNNER_TEMP/build" scripts/skinsuit.spec
 
       - name: Lay out the plugin tree
         run: |
-          python3 scripts/ship.py "$TREE"
-          mkdir -p "$TREE/executables/Linux-x86_64"
-          cp -a "$RUNNER_TEMP/dist/skinsuit/." "$TREE/executables/Linux-x86_64/"
+          "$PY" scripts/ship.py "$TREE"
+          mkdir -p "$TREE/executables/${{ matrix.target }}"
+          cp -a "$RUNNER_TEMP/dist/skinsuit/." "$TREE/executables/${{ matrix.target }}/"
+
+      - name: Record the open checks
+        run: |
+          show() {
+            { echo; echo "Command: \`$1\`"; echo '```'; bash -c "$1" 2>&1; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          }
+          echo "### ${{ matrix.target }}" >> "$GITHUB_STEP_SUMMARY"
+          show 'echo "OS=${OS:-unset}"; uname -s; uname -m'
+          if [ "$RUNNER_OS" = Linux ]; then
+            show 'for f in $(find "$TREE/executables" -type f); do v=$(objdump -T "$f" 2>/dev/null | grep -o "GLIBC_[0-9.]*" | sort -Vu | tail -1); [ -n "$v" ] && echo "$v $f"; done | sort -V | tail -3'
+            show 'ldd --version | head -1'
+          fi
+          if [ "$RUNNER_OS" = macOS ]; then
+            show 'uname -m; sw_vers; echo "ImageOS=$ImageOS ImageVersion=$ImageVersion"'
+          fi
+
+      - name: Record the Windows Defender state
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $fence = '```'
+          Add-Content $env:GITHUB_STEP_SUMMARY @('', 'Command: `Get-MpComputerStatus | Format-List AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, AMProductVersion`', $fence)
+          Get-MpComputerStatus | Format-List AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, AMProductVersion | Out-String | Add-Content $env:GITHUB_STEP_SUMMARY
+          Add-Content $env:GITHUB_STEP_SUMMARY @($fence, '', 'Command: `Get-MpPreference | Format-List ExclusionPath, ExclusionProcess, ExclusionExtension`', $fence)
+          Get-MpPreference | Format-List ExclusionPath, ExclusionProcess, ExclusionExtension | Out-String | Add-Content $env:GITHUB_STEP_SUMMARY
+          Add-Content $env:GITHUB_STEP_SUMMARY $fence
 
       - name: Check that the build has no parser
         run: "! find \"$TREE/executables\" \\( -iname 'spacy*' -o -iname 'nltk*' \\) | grep ."
 
       - name: Compare the executable with the scripts
-        run: SKINSUIT_EXE="$TREE/executables/Linux-x86_64/skinsuit" SKINSUIT_TREE="$TREE" python3 -m unittest discover -s tests/frozen -v
+        run: SKINSUIT_EXE="$TREE/executables/${{ matrix.target }}/${{ matrix.exe }}" SKINSUIT_TREE="$TREE" "$PY" -m unittest discover -s tests/frozen -v
 
   # main has only the files that ship.py copies: see docs/adr/0001-main-is-the-release-branch.md.
   publish:

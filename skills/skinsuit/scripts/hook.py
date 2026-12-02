@@ -34,6 +34,8 @@ PLUGIN_ROOT = root.SKILL.parents[1]
 SESSION_ID = re.compile(r"[A-Za-z0-9-]+")
 # Every command that runs this file has this path in it.
 MARK = "skills/skinsuit/scripts/hook.py"
+# Every command of the Claude and Codex manifests has this in it.
+EXE_MARK = '/skinsuit" hook '
 MAX_AGE = 7 * 24 * 3600
 DIGEST = root.SKILL / "digest.md"
 # The hosts move a longer additionalContext to a file and show a preview of it.
@@ -282,7 +284,8 @@ def doctor(host):
         hooks = {}
     for event in HOSTS[host]["events"].values():
         commands = [h.get("command", "") for g in hooks.get(event, []) for h in g.get("hooks", [])]
-        print(f"{event}: {'declared' if any(MARK in c for c in commands) else 'MISSING'} in {path}")
+        mark = MARK if host == "gemini" else EXE_MARK
+        print(f"{event}: {'declared' if any(mark in c for c in commands) else 'MISSING'} in {path}")
     log = state_dir() / "hook.log"
     lines = [l for l in log.read_text(encoding="utf-8").splitlines() if json.loads(l)["host"] == host] if log.is_file() else []
     print(f"last log lines ({len(lines)} for {host}):")
