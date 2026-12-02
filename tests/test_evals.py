@@ -111,7 +111,7 @@ class ReportTest(unittest.TestCase):
 
     def table(self, rows, judge, spec=SPEC):
         with mock.patch.object(run, "parser_hits", return_value={}):
-            return run.metrics(rows, spec, SETTINGS, judge)
+            return run.tabulate(rows, run.score_rows(rows, spec, SETTINGS, judge), run.case_languages(spec, SETTINGS))
 
     @staticmethod
     def pooled(rates):

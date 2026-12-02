@@ -464,10 +464,6 @@ def tabulate(rows, scored, language_of):
     return table
 
 
-def metrics(rows, spec, settings, judge_name):
-    return tabulate(rows, score_rows(rows, spec, settings, judge_name), case_languages(spec, settings))
-
-
 def pool(table, languages):
     """{(arm, model, metric): [passes, total]} summed over the case languages in languages."""
     pooled = {}
@@ -547,10 +543,9 @@ def bootstrap(rows, scored, language_of, of_block, base):
             for arm, (passes, totals) in sums.items():
                 by_arm.setdefault(arm, {})[model] = sum(
                     100 * (passes >> (FIELD * i) & mask) / (totals >> (FIELD * i) & mask) for i in usable) / len(usable)
-        for arm in by_arm:
-            if arm == base:
-                continue
-            gaps = {m: by_arm[base][m] - s for m, s in by_arm[arm].items()}
+        of_base = by_arm.pop(base)
+        for arm, scores in by_arm.items():
+            gaps = {m: of_base[m] - s for m, s in scores.items()}
             means, of_model = out.setdefault(arm, ([], {}))
             means.append(sum(gaps.values()) / len(gaps))
             for m, g in gaps.items():
