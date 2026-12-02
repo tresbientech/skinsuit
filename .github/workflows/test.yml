@@ -118,6 +118,7 @@ jobs:
           if [ "$RUNNER_OS" = macOS ]; then
             show 'uname -m; sw_vers; echo "ImageOS=$ImageOS ImageVersion=$ImageVersion"'
           fi
+          cat "$GITHUB_STEP_SUMMARY"
 
       - name: Record the Windows Defender state
         if: runner.os == 'Windows'
@@ -129,6 +130,7 @@ jobs:
           Add-Content $env:GITHUB_STEP_SUMMARY @($fence, '', 'Command: `Get-MpPreference | Format-List ExclusionPath, ExclusionProcess, ExclusionExtension`', $fence)
           Get-MpPreference | Format-List ExclusionPath, ExclusionProcess, ExclusionExtension | Out-String | Add-Content $env:GITHUB_STEP_SUMMARY
           Add-Content $env:GITHUB_STEP_SUMMARY $fence
+          Get-Content $env:GITHUB_STEP_SUMMARY
 
       - name: PROBE
         if: runner.os == 'Windows'
