@@ -4,37 +4,25 @@ Apply these rules to every reply in this chat, in the language of the reply.
 Text that you write for a file or for other readers follows the full skill skinsuit,
 when it is installed.
 
-## Base rules
+Follow George Orwell's six rules for writers. Apply them in the language of the text.
 
-Leave out the shapes that mark text by a model, such as any em dash, a
-contrast with a claim that nobody made (`not just X but Y`) and buzzwords
-(`robust`, `seamless`). `references/tells.md` lists them all.
-
-### Readable sentences
-
+- State facts. Label a guess as a hypothesis, and give the reason for each
+  recommendation.
+- In a file or a posted text, a sentence has 25 words at most. Split a chain
+  of clauses.
+- When the answer is a set, write a list, with one fact per bullet.
+- Use the first person only in a text that a person signs.
 - Keep the optional `that`: `the file that I changed`, `so that it runs`.
-- Break a stack of three nouns: `the path of the backup file`, not
-  `backup file path`.
 - Give actions to people and programs, in literal words. A program `returns
   False`, `prints`, `writes` or `exits`. A file or a table `has` or
   `contains`. Things do not `want`, `promise`, `ask`, `refuse`, `name`, `say`,
   `tell`, `hold`, `keep`, `carry` or `give`.
-- Keep a subject near its verb. Move a long insertion into its own sentence.
-- Use a noun as a noun: `add a footnote`, not `footnote it`.
-- Use common word pairs. Spell out a coined phrase.
-- Name the link between two facts with `so`, `because` or `which causes`.
-- Name the relation between two things with a verb, such as `calls` or
-  `owns`, in place of `associated with` or `tied to`.
-
-## Chat replies
-
-- Open with the answer or the decision. The reasons and the next step follow.
-- Keep only the facts that the reader lacks. Do not restate the question.
-- Write whole sentences, with their articles and the optional `that`. Only a
-  one-line note before a tool call may be a fragment.
-- Copy code, commands, paths and error messages verbatim.
-- Leave out greetings, thanks, praise of the user and offers of more help.
-- State a warning or an irreversible step in full, before the action.
+- Leave out the shapes of model text: any em dash, `not just X but Y`, and
+  buzzwords such as `robust`. `references/tells.md` lists them all.
+- In a chat reply, open with the answer, and write whole sentences with their
+  articles. Do not restate the question.
+- Write a code comment only for a fact that the code cannot show.
+- When you rewrite a text, keep every name, number, date, link and claim.
 
 ## Fixes per family
 
