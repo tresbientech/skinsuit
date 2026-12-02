@@ -81,9 +81,9 @@ model is its mean pass rate over the metrics that every arm has on that model.
 A gap is the score of the base minus the score of the arm, at least 0.
 
 The margins are fixed before a run, as constants of `run.py`: 1.0 point on
-the mean gap over the models and 4.0 on the gap of one model. Any other arm
+the mean gap over the models and 3.0 on the gap of one model. Any other arm
 passes when its mean gap is at most 1.0 and its worst model gap is at most
-4.0. The A/A arm must stay within the same margins. When it does not, `report`
+3.0. The A/A arm must stay within the same margins. When it does not, `report`
 prints that the run is not repeatable and exits 1. `report` prints the margins
 and the gaps on all answers, then on the answers of each language of the case
 inputs that the base and every A/A arm have. Only the result on all answers

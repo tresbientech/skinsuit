@@ -43,7 +43,7 @@ CORPUS = EVALS / "corpus"
 WORD = re.compile(r"[^\W\d_]+")
 BLOCK_LIMIT = 1.0  # hits per 10,000 words
 MEAN_MARGIN = 1.0  # points of mean gap against the base, fixed before a run
-MODEL_MARGIN = 4.0  # points of gap on one model
+MODEL_MARGIN = 3.0  # points of gap on one model
 
 RUNNERS = ("claude", "codex", "vibe")
 # One strong and one small model per vendor: a small model drops rules first.
