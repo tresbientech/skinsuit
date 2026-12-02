@@ -60,7 +60,7 @@ on Hugging Face, under CC BY 4.0. The repo has no run data, so
    `python3 scripts/make_dataset.py COPY DIR --name NAME --about TEXT --arm FILE`.
    The script checks the rubric items against `evals/cases.json`, copies the
    rows and the arm files, and adds the folder to `manifest.json`.
-4. Add the drops of the run to the table in `COPY/README.md`.
+4. Add the result of the run against the A/A limits to the table in `COPY/README.md`.
 5. Upload the copy with
    `hf upload tresbientech/skinsuit-behavioral-tests COPY . --repo-type dataset`.
    The token must belong to a member of the tresbientech organization.

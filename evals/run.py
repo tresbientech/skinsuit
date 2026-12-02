@@ -7,13 +7,13 @@ behavioral: asks each model to answer each case of cases.json once per arm and
 run, has judges score the answers, and appends the rows to results.jsonl. It
 spends the tokens of the operator.
 report: prints the pass rate of each metric per arm and model from
-results.jsonl, and exits 1 when an arm drops a metric against the base arm.
+results.jsonl, and whether each arm passes the limits of the A/A arms. It
+exits 1 when an arm fails them on all answers.
 """
 
 import argparse
 import concurrent.futures
 import json
-import math
 import os
 import pathlib
 import re
@@ -55,8 +55,6 @@ JUDGES = {"vendor": VENDOR_JUDGE, "arbiter": ARBITER}
 # often than the vendor judge, so the vendor judge counts for them.
 COUNTED = {"codex": "arbiter", "vibe": "arbiter", "claude": "vendor"}
 SENTENCE_CAP, BLOCK_CAP = 25, 180
-# A run of the base arm against a second run of it gives the share of false drops at this limit.
-P_LIMIT = 0.05
 SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
 JSON_OBJECT = re.compile(r"\{.*\}", re.S)
 PARSER_HIT = re.compile(rf"^(\d+)\.md:\d+ ({'|'.join(parser_env.FAMILIES)}): ", re.M)
@@ -390,9 +388,15 @@ def parser_hits(answers):
     return found
 
 
+def case_languages(spec, settings):
+    """{case id: the language of its input, or None}."""
+    return {c["id"]: bans.detect(governed.flat(c["input"])[0], settings["stopwords"]) for c in spec["cases"]}
+
+
 def metrics(rows, spec, settings, judge_name):
-    """{(arm, model, metric): [passes, total]} over the rows."""
+    """{(arm, model, language of the case, metric): [passes, total]} over the rows."""
     cases = {c["id"]: c for c in spec["cases"]}
+    language_of = case_languages(spec, settings)
     english, scored = {}, []
     for i, row in enumerate(rows):
         language, result = checks(row["answer"], cases[row["case"]], settings)
@@ -411,40 +415,55 @@ def metrics(rows, spec, settings, judge_name):
     table = {}
     for row, result in zip(rows, scored):
         for metric, passed in result.items():
-            cell = table.setdefault((row["arm"], row["model"], metric), [0, 0])
+            cell = table.setdefault((row["arm"], row["model"], language_of[row["case"]], metric), [0, 0])
             cell[0] += passed
             cell[1] += 1
     return table
+
+
+def pool(table, languages):
+    """{(arm, model, metric): [passes, total]} summed over the case languages in languages."""
+    pooled = {}
+    for (arm, model, language, metric), cell in table.items():
+        if language in languages:
+            total = pooled.setdefault((arm, model, metric), [0, 0])
+            total[0] += cell[0]
+            total[1] += cell[1]
+    return pooled
 
 
 def rate(cell):
     return 100 * cell[0] / cell[1]
 
 
-def fisher_lower(a, b):
-    """One-sided p of Fisher's exact test that the pass rate of cell a is lower than that of cell b."""
-    passes, total = a[0] + b[0], a[1] + b[1]
-    ways = math.comb(total, a[1])
-    low = max(0, passes - b[1])
-    return sum(math.comb(passes, k) * math.comb(total - passes, a[1] - k) for k in range(low, a[0] + 1)) / ways
+def aa_check(pooled, base, aa):
+    """(mean limit, model limit, {A/A arm: gaps}, {candidate: gaps and passed}) of a pooled table.
 
+    The gaps of an arm are its mean gap and its worst model with that gap. A gap is the score of the
+    base minus the score of the arm, at least 0. The score of an arm on a model is its mean pass rate
+    over the metrics that every arm has on that model. A candidate passes when neither gap is over
+    the largest gap of the same kind among the A/A arms."""
+    metrics_of = {}
+    for arm, model, metric in pooled:
+        metrics_of.setdefault(model, {}).setdefault(arm, set()).add(metric)
+    shared = {model: set.intersection(*of_arm.values()) for model, of_arm in metrics_of.items()}
 
-def drops(table, base):
-    """(arm, metric, base rate, arm rate, p) for each metric whose pass rate, pooled over the
-    models that both arms have, is lower in the arm with a p under P_LIMIT."""
-    pooled = {}
-    for (arm, model, metric), cell in table.items():
-        if arm != base and (base, model, metric) in table:
-            mine, theirs = pooled.setdefault((arm, metric), ([0, 0], [0, 0]))
-            for total, add in ((mine, cell), (theirs, table[(base, model, metric)])):
-                total[0] += add[0]
-                total[1] += add[1]
-    found = []
-    for (arm, metric), (mine, theirs) in sorted(pooled.items()):
-        p = fisher_lower(mine, theirs)
-        if p < P_LIMIT:
-            found.append((arm, metric, rate(theirs), rate(mine), p))
-    return found
+    def score(arm, model):
+        return sum(rate(pooled[(arm, model, metric)]) for metric in shared[model]) / len(shared[model])
+
+    def gaps(arm):
+        by_model = {m: score(base, m) - score(arm, m) for m, of_arm in metrics_of.items() if {arm, base} <= set(of_arm)}
+        worst = max(by_model, key=by_model.get)
+        return max(0.0, sum(by_model.values()) / len(by_model)), worst, max(0.0, by_model[worst])
+
+    noise = {arm: gaps(arm) for arm in aa}
+    mean_limit, model_limit = max(g[0] for g in noise.values()), max(g[2] for g in noise.values())
+    candidates = sorted({arm for of_arm in metrics_of.values() for arm in of_arm} - {base, *aa})
+    results = {}
+    for arm in candidates:
+        mean, worst, gap = gaps(arm)
+        results[arm] = (mean, worst, gap, mean <= mean_limit and gap <= model_limit)
+    return mean_limit, model_limit, noise, results
 
 
 def agreement(rows):
@@ -469,11 +488,14 @@ def agreement(rows):
     return lines
 
 
-def report(rows, spec, settings, base, judge_name):
+def report(rows, spec, settings, base, aa, judge_name):
     table = metrics(rows, spec, settings, judge_name)
+    language_of = case_languages(spec, settings)
+    languages = set(language_of.values())
+    pooled = pool(table, languages)
     arms = sorted({r["arm"] for r in rows}, key=lambda a: (a != base, a))
     models = sorted({r["model"] for r in rows})
-    names = sorted({m for _, _, m in table})
+    names = sorted({m for _, _, m in pooled})
     print(f"Pass rate in % per model; judge: {judge_name}; base arm: {base}")
     for arm in arms:
         print(f"\n## {arm}\n")
@@ -481,7 +503,7 @@ def report(rows, spec, settings, base, judge_name):
         for metric in names:
             cells = []
             for model in models:
-                cell, before = table.get((arm, model, metric)), table.get((base, model, metric))
+                cell, before = pooled.get((arm, model, metric)), pooled.get((base, model, metric))
                 if cell is None:
                     cells.append(f"{'-':>22}")
                     continue
@@ -490,13 +512,23 @@ def report(rows, spec, settings, base, judge_name):
                     text += f" {rate(cell) - rate(before):+.0f}"
                 cells.append(f"{text:>22}")
             print(f"{metric:32}" + "".join(cells))
-    lost = drops(table, base)
-    print(f"\n{len(lost)} metrics drop against {base}, pooled over the models, with p < {P_LIMIT}")
-    for arm, metric, before, after, p in lost:
-        print(f"  {arm} {metric}: {before:.0f} -> {after:.0f} (p={p:.3f})")
+    present = {(r["arm"], language_of[r["case"]]) for r in rows}
+    blocks = [("all answers", languages)]
+    blocks += [(f"{language} answers, printed only", {language}) for language in sorted(languages, key=str)
+               if all((arm, language) in present for arm in (base, *aa))]
+    passed_all = True
+    for title, of_block in blocks:
+        mean_limit, model_limit, noise, results = aa_check(pool(table, of_block), base, aa)
+        print(f"\nOn {title}, against {base}: mean limit {mean_limit:.1f}, model limit {model_limit:.1f}")
+        for arm, (mean, worst, gap) in noise.items():
+            print(f"  A/A  {arm:20} mean gap {mean:4.1f}, worst model {gap:4.1f} on {worst}")
+        for arm, (mean, worst, gap, passed) in results.items():
+            n = sum(r["arm"] == arm and language_of[r["case"]] in of_block for r in rows)
+            print(f"  {'PASS' if passed else 'FAIL'} {arm:20} mean gap {mean:4.1f}, worst model {gap:4.1f} on {worst}, n={n}")
+        passed_all = passed_all and (of_block is not languages or all(r[3] for r in results.values()))
     for line in agreement(rows):
         print(line)
-    return 1 if lost else 0
+    return 0 if passed_all else 1
 
 
 def model_spec(value):
@@ -538,6 +570,8 @@ def main():
     r = sub.add_parser("report")
     r.add_argument("out", nargs="+", type=pathlib.Path, help="folders of results.jsonl")
     r.add_argument("--base", default="current", help="arm that the others are compared with")
+    r.add_argument("--aa", action="append", required=True,
+                   help="A/A arm: the skill of the base run again under another name; repeat it")
     r.add_argument("--judge", choices=("counted", *JUDGES), default="counted",
                    help="judge whose verdicts count; counted picks the judge of COUNTED per runner")
     args = ap.parse_args()
@@ -565,7 +599,17 @@ def main():
     spec = json.loads((EVALS / "cases.json").read_text(encoding="utf-8"))
     if args.mode == "report":
         rows = [row for out in args.out for row in read_rows(out / "results.jsonl")]
-        return report(rows, spec, config.load(EVALS), args.base, args.judge)
+        models = {}
+        for row in rows:
+            models.setdefault(row["arm"], set()).add(row["model"])
+        if args.base in args.aa:
+            ap.error(f"--aa {args.base} is the base arm")
+        wanted = set().union(*(m for arm, m in models.items() if arm not in (args.base, *args.aa)))
+        for arm in (args.base, *args.aa):
+            missing = sorted(wanted - models.get(arm, set()))
+            if arm not in models or missing:
+                ap.error(f"the arm {arm} has no rows" + (f" on {', '.join(missing)}" if missing else ""))
+        return report(rows, spec, config.load(EVALS), args.base, args.aa, args.judge)
 
     # CI must never spend the tokens of the operator.
     if os.environ.get("CI"):
