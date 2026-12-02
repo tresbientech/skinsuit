@@ -1,3 +1,4 @@
+import base64
 import json
 import pathlib
 import subprocess
@@ -32,7 +33,9 @@ class ManifestTest(unittest.TestCase):
             hook = hooks[event][0]["hooks"][0]
             self.assertTrue(hook["command"].startswith("sh -c 'exec \"$PLUGIN_ROOT/executables/"))
             self.assertTrue(hook["command"].endswith(f'/skinsuit" hook codex {arg}\''))
-            self.assertTrue(hook["commandWindows"].endswith(f'skinsuit.exe" hook codex {arg}"'))
+            # One line has to run under cmd.exe and PowerShell, so it is an encoded PowerShell command.
+            encoded = hook["commandWindows"].removeprefix("powershell.exe -NoProfile -EncodedCommand ")
+            self.assertTrue(base64.b64decode(encoded).decode("utf-16-le").endswith(f'skinsuit.exe" hook codex {arg}'))
         self.assertFalse((ROOT / "hooks" / "hooks.json").exists())
         self.assertFalse((ROOT / "plugin.json").exists())
 
