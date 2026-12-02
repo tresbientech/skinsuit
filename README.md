@@ -90,7 +90,7 @@ per sentence.
 
 skinsuit has four parts:
 
-- the skill: the rules, the catalog of tells, and a flow to rewrite a text that
+- the skill: the rules, the catalog of tells, and a rule to rewrite a text that
   exists
 - the Digest: a short form of the rules, in the context of every chat
 - the Gate: a check of each chat reply, which lists the hits with the next

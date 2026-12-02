@@ -6,30 +6,9 @@ when it is installed.
 
 ## Base rules
 
-### Banned shapes
-
-These shapes mark text by a model.
-
-- a contrast with a claim that nobody made: `not just X but Y`,
-  `it's not X, it's Y`, a final `, no guessing`
-- a staged opening: `here's the thing`, `the real problem is`,
-  `the hard part is`, `at its core`, `Let's dive in`
-- a closing line that repeats the paragraph: `In short, ...`,
-  `Ultimately, ...`, `That distinction matters.`
-- an answer to an objection that nobody raised: `To be clear`,
-  `A tempting approach would be`
-- a cleft: `X is what Y does`, `it is X that Y`. Write `Y does X`.
-- a quantifier in place of a fact: `does little`, `worth less than it looks`
-- a trailing clause that adds nothing: `, highlighting its importance`
-- a claim of importance or an unnamed source: `valuable insights`, `experts say`
-- advice on how to read a source: `does not by itself establish`
-- a long verb in place of `is` or `has`: `serves as`, `functions as`
-- any `means`. Write an imperative, `is`, or the link itself: `so`,
-  `because`, `which causes`.
-- a list of three items when the meaning needs fewer
-- any em dash, and a spaced en dash or ` -- ` used as a dash. Use a comma, a
-  colon, parentheses or a period.
-- buzzwords such as `robust`, `seamless`, `leverage`, `crucial`
+Leave out the shapes that mark text by a model, such as any em dash, a
+contrast with a claim that nobody made (`not just X but Y`) and buzzwords
+(`robust`, `seamless`). `references/tells.md` lists them all.
 
 ### Readable sentences
 
