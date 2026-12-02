@@ -2,7 +2,8 @@ name: Tests
 
 on:
   push:
-    tags-ignore: ['model-*']
+    branches: ['**']
+    tags: ['**', '!model-*']
   pull_request:
 
 permissions:
