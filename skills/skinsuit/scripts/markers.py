@@ -248,6 +248,17 @@ def select(families, language):
     return [f for f in families if speaks(f, language)]
 
 
+def merge(families):
+    """One family per name and language. A later list of a name and language adds its patterns, exceptions
+    and examples to the first one, which keeps its phrasing and its Block flag."""
+    merged = {}
+    for f in families:
+        first = merged.setdefault((f["name"], f["lang"]), f)
+        if first is not f:
+            merged[(f["name"], f["lang"])] = {**first, **{k: first[k] + f[k] for k in ("compiled", "exceptions", "match", "clean")}}
+    return tuple(merged.values())
+
+
 def find(flat, lines, families, exceptions):
     """Every hit in the flat text of governed.flat, in the order of the families, then of the text.
 

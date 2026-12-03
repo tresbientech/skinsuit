@@ -176,6 +176,14 @@ class ConfigTest(unittest.TestCase):
         self.write(self.project / ".skinsuit.json", {"markers": {"any": ["mine.txt"]}})
         self.assertIn("shiny-xx", self.reminder("The shiny class is a base for the parser of the tests."))
 
+    def test_user_list_with_a_shipped_name_adds_to_that_family(self):
+        self.write(self.project / "mine.txt", "! Family: banned-vocab\n! Phrasing: Mine.\n"
+                   "! Match: A shiny tool.\n! Clean: A tool.\nshiny\n")
+        self.write(self.project / ".skinsuit.json", {"markers": {"en": ["mine.txt"]}})
+        reminder = self.reminder("The shiny class is a base for the parser of the tests.")
+        self.assertEqual(reminder.count("banned-vocab"), 1)
+        self.assertNotIn("Mine.", reminder)
+
     def exception_list(self, lang="any", **families):
         self.write(self.project / "mine.txt", "! Family: only-exceptions\n! Phrasing: p\n"
                    "! Match: a\n! Clean: b\n@@deep dive into the heap\n")

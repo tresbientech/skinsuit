@@ -227,6 +227,24 @@ class ReadListTest(unittest.TestCase):
                     self.family(text)
 
 
+class NameTest(unittest.TestCase):
+    def load(self, *lists):
+        with tempfile.TemporaryDirectory() as tmp:
+            pairs = []
+            for number, (lang, text) in enumerate(lists):
+                path = pathlib.Path(tmp) / f"l{number}.txt"
+                path.write_text(text, encoding="utf-8")
+                pairs.append((path, lang))
+            return markers.load(*pairs)
+
+    def test_a_later_list_of_a_name_and_language_adds_to_the_first(self):
+        merged = markers.merge(self.load(("en", "! Family: x\n! Phrasing: First.\n! Match: a\n! Clean: b\nfoo\n"),
+                                         ("en", "! Family: x\n! Phrasing: Second.\n! Block: true\n! Match: c\n! Clean: d\nbar\n"),
+                                         ("fr", "! Family: x\n! Phrasing: Autre.\n! Match: e\n! Clean: f\nbaz\n")))
+        self.assertEqual([(f["lang"], f["phrasing"], f["block"], f["match"]) for f in merged],
+                         [("en", "First.", False, ["a", "c"]), ("fr", "Autre.", False, ["e"])])
+        self.assertEqual([h["found"] for h in markers.find(*governed.flat("foo bar"), merged, ())], ["foo", "bar"])
+
 class ExceptionTest(unittest.TestCase):
     HEADER = "! Family: {}\n! Phrasing: Fix it.\n! Match: a\n! Clean: b\n"
 

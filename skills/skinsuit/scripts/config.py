@@ -111,7 +111,7 @@ def load(cwd):
     for path, lang in keys:
         if lang not in languages:
             raise ValueError(f"{path}: markers {lang!r} is not `any` nor a language with stopwords")
-    loaded = markers.load(*markers.LISTS, *extra)
+    loaded = markers.merge(markers.load(*markers.LISTS, *extra))
     by_name = {}
     for f in loaded:
         by_name.setdefault(f["name"], []).append(f)

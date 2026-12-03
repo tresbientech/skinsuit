@@ -198,7 +198,9 @@ skinsuit reads `~/.config/skinsuit/config.json`, then the first
   language. The key is the language of the lists under it, or `any` for a list
   that applies to every language. A language key needs stopwords: a shipped
   file in `stopwords/`, or a stopword file of your own. A marker list is a text file that has one
-  family: see "Marker lists" and "Add a language". A file with a `! Script:`
+  family: see "Marker lists" and "Add a language". A list with the
+  `! Family:` name and the language of a shipped list adds its entries to that
+  family, which keeps its `! Phrasing:` and `! Block:` lines. A file with a `! Script:`
   line and no `! Family:` line is a stopword file, and it adds its words to its
   language. It goes under the key of its own `! Lang:` line, never under `any`.
 - `families`: the action of a family: `remind`, `block` or `off`. The name has
