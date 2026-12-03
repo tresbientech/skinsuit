@@ -1,6 +1,6 @@
 # Each ban family is a text list, not a JSON object of regexes
 
-The ban families were JSON objects whose patterns were regular expressions.
+Each ban family was a JSON object, and its patterns were regular expressions.
 Adding a word required an edit to a long alternation, such as the one of
 `banned-vocab`. A marketing reply got 8 hits, and 12 of its words were in no
 family.
@@ -12,7 +12,7 @@ family.
   the `Block` flag and the `Match` and `Clean` fixtures.
 - Each line after the header is one entry. A plain line is a word or a phrase,
   with `*` inside a word for letters. A line between slashes is a Python regex.
-- `en.json` and `fr.json` keep `lang` and `stopwords` only.
+- `en.json` and `fr.json` have only `lang` and `stopwords`.
 
 ## Considered options
 

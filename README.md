@@ -222,8 +222,9 @@ leverag*
 
 - The header keys are `Family`, `Lang`, `Phrasing`, `Block`, `Match` and
   `Clean`. `Family`, `Lang` and `Phrasing` appear once. `Match` and `Clean`
-  appear one or more times, and they are the text that the family must hit and
-  must not hit. `Block` is `true` or `false`, and `false` is the default.
+  appear one or more times. A `Match` line has a text that the family must
+  hit, and a `Clean` line has a text that it must pass. `Block` is `true` or
+  `false`, and `false` is the default.
 - A line that starts with `!` after the first entry is a comment, and so is a
   `!` line with another key. Blank lines are skipped.
 - A line between two slashes, such as `/(?i)\bfoo\b/`, is a Python regular
@@ -232,8 +233,8 @@ leverag*
   and a blank matches any run of white space, line breaks included. A
   `*` inside a word stands for any letters.
 
-A bad list shows as a message in the session. The message names the file, and
-the line when the error has one.
+skinsuit shows a bad list as a message in the session. The message has the
+path of the file, and the line number when the error has one.
 
 ## Add a language
 
