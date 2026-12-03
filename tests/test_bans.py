@@ -103,8 +103,11 @@ class ReadListTest(unittest.TestCase):
     def test_star_stands_for_letters_inside_a_word(self):
         self.assertEqual(self.hits("leverag*\n", "We leverage it, leveraging it, unleveraged."), ["leverage", "leveraging"])
 
-    def test_edge_star_and_punctuation_leave_the_edge_open(self):
-        self.assertEqual(self.hits("*ing the\nd'\n", "Using the d'abord."), ["Using the", "sing the", "ing the", "d'"])
+    def test_leading_star_starts_at_a_word_and_punctuation_leaves_the_edge_open(self):
+        self.assertEqual(self.hits("*ing the\nd'\n", "Using the d'abord."), ["Using the", "d'"])
+
+    def test_leading_star_gives_one_hit_per_word(self):
+        self.assertEqual(self.one("*marktführer", "Der Weltmarktführer wächst."), ["Weltmarktführer"])
 
     def scan(self, family, text):
         settings = {"families": [family], "exceptions": (), "stopwords": SETTINGS["stopwords"]}

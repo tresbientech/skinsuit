@@ -239,7 +239,8 @@ leverag*
   its first and last characters. A letter of a script with spaces gets a word
   edge. A character of Chinese, Japanese, Thai, Lao, Khmer or Myanmar matches
   inside a word.
-- A `*` in a plain entry stands for letters and combining marks.
+- A `*` in a plain entry stands for letters and combining marks. A leading `*`
+  matches from the start of the word.
 - An entry hits at every start that it matches, so that two entries that
   overlap both hit.
 - A line that starts with `@@` is an exception. The rest of the line is a

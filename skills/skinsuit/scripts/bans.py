@@ -48,10 +48,10 @@ def closed(char):
 def plain(entry):
     """The lookbehind and the rest of the pattern of a normalized plain line.
 
-    An edge character of a script with spaces gets a word edge. A `*` stands for letters and marks.
+    An edge character of a script with spaces gets a word edge. A `*` stands for letters and marks, and a leading `*` starts at the start of a word.
     """
     words = r"\s+".join(re.escape(word).replace(r"\*", STAR) for word in entry.split())
-    left = f"(?<!{INSIDE})" if closed(entry[0]) else ""
+    left = f"(?<!{INSIDE})" if entry[0] == "*" or closed(entry[0]) else ""
     right = f"(?!{INSIDE})" if closed(entry[-1]) else ""
     return left, words + right
 
