@@ -1,0 +1,8 @@
+! Family: trailing-ing-analysis
+! Lang: en
+! Phrasing: Cut the trailing clause. It adds no fact.
+! Block: true
+! Match: The cache was added, highlighting its importance.
+! Clean: Highlighting the line shows the error.
+! Clean: The parser runs before marking the file.
+/(?i),\s+(?:highlighting|underscoring|reflecting|showcasing|emphasizing|demonstrating|contributing to|marking|signaling|cementing|ensuring|fostering|symbolizing|encompassing|cultivating)\b/

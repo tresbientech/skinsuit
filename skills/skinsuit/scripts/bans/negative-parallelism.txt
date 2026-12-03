@@ -1,0 +1,151 @@
+! Family: negative-parallelism
+! Lang: en
+! Phrasing: State the claim. Drop the contrast frame.
+! Block: true
+! Match: It is not just a cache but a store.
+! Match: It is not a bug, it is the expected order.
+! Match: No retries, no backoff.
+! Clean: If it is not cached, it is fetched from disk.
+! Clean: If this is not the primary replica, it is safe to restart it.
+! Clean: It is not ready, so the build waits.
+isnt just
+isnt only
+isnt merely
+isnt simply
+isn't just
+isn't only
+isn't merely
+isn't simply
+arent just
+arent only
+arent merely
+arent simply
+aren't just
+aren't only
+aren't merely
+aren't simply
+wasnt just
+wasnt only
+wasnt merely
+wasnt simply
+wasn't just
+wasn't only
+wasn't merely
+wasn't simply
+werent just
+werent only
+werent merely
+werent simply
+weren't just
+weren't only
+weren't merely
+weren't simply
+dont just
+dont only
+dont merely
+dont simply
+don't just
+don't only
+don't merely
+don't simply
+doesnt just
+doesnt only
+doesnt merely
+doesnt simply
+doesn't just
+doesn't only
+doesn't merely
+doesn't simply
+didnt just
+didnt only
+didnt merely
+didnt simply
+didn't just
+didn't only
+didn't merely
+didn't simply
+wont just
+wont only
+wont merely
+wont simply
+won't just
+won't only
+won't merely
+won't simply
+wouldnt just
+wouldnt only
+wouldnt merely
+wouldnt simply
+wouldn't just
+wouldn't only
+wouldn't merely
+wouldn't simply
+hasnt just
+hasnt only
+hasnt merely
+hasnt simply
+hasn't just
+hasn't only
+hasn't merely
+hasn't simply
+havent just
+havent only
+havent merely
+havent simply
+haven't just
+haven't only
+haven't merely
+haven't simply
+hadnt just
+hadnt only
+hadnt merely
+hadnt simply
+hadn't just
+hadn't only
+hadn't merely
+hadn't simply
+cant just
+cant only
+cant merely
+cant simply
+can't just
+can't only
+can't merely
+can't simply
+couldnt just
+couldnt only
+couldnt merely
+couldnt simply
+couldn't just
+couldn't only
+couldn't merely
+couldn't simply
+shouldnt just
+shouldnt only
+shouldnt merely
+shouldnt simply
+shouldn't just
+shouldn't only
+shouldn't merely
+shouldn't simply
+is not just
+is not only
+is not merely
+is not simply
+are not just
+are not only
+are not merely
+are not simply
+was not just
+was not only
+was not merely
+was not simply
+were not just
+were not only
+were not merely
+were not simply
+/(?i)\bnot\s+(?:just|only|merely|simply)\s+\S+[^.!?\n]{0,80}?\bbut\b/
+/(?i)\bit'?s\s+not\s+[^.!?\n]{1,60},\s*it'?s\b/
+/(?i)\bno\s+\w+,\s*no\s+\w+/
+/(?i),\s+no\s+\w+ing(?=[.;!?]|$)/
+/(?m)(?:^|(?<=[.!?] ))(?i:it|this|that)(?:['’]s|\s+is|\s+was)\s+not\s+[^.!?\n]{1,60},\s*(?i:it|this|that)(?:['’]s|\s+is|\s+was)\b/

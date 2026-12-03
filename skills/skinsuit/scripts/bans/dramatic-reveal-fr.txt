@@ -1,0 +1,26 @@
+! Family: dramatic-reveal-fr
+! Lang: fr
+! Phrasing: Commence par le fait, pas par la revelation.
+! Block: true
+! Match: Il s'avère que le cache est vide.
+! Clean: Le problème vient du cache.
+il s'avère que
+il s’avère que
+le vrai problème
+le vrai souci
+le vrai enjeu
+le vrai point
+le vrai sujet
+le véritable problème
+le véritable souci
+le véritable enjeu
+le véritable point
+le véritable sujet
+voilà le truc
+voilà le hic
+voilà le point
+voila le truc
+voila le hic
+voila le point
+le fond du problème
+le fond du sujet

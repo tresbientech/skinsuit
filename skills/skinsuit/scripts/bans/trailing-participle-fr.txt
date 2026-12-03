@@ -1,0 +1,7 @@
+! Family: trailing-participle-fr
+! Lang: fr
+! Phrasing: Coupe la proposition finale. Elle n'ajoute aucun fait.
+! Block: true
+! Match: Le cache a été ajouté, soulignant son importance.
+! Clean: En soulignant la ligne, on voit l'erreur.
+/(?i),\s+(?:soulignant|reflétant|démontrant|illustrant|témoignant|marquant|consacrant|mettant\s+en\s+(?:évidence|lumière|avant))\b/

@@ -1,4 +1,3 @@
-import json
 import pathlib
 import re
 import subprocess
@@ -7,9 +6,12 @@ import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "skills" / "skinsuit" / "scripts"))
+import bans  # noqa: E402
+
 RUN = ROOT / "evals" / "run.py"
 CORPUS = ROOT / "evals" / "corpus"
-EN = ROOT / "skills" / "skinsuit" / "scripts" / "bans" / "en.json"
+BANS = ROOT / "skills" / "skinsuit" / "scripts" / "bans"
 
 
 def corpus(*bans_files):
@@ -20,29 +22,25 @@ class CorpusTest(unittest.TestCase):
     def test_shipped_families_pass_with_one_line_each(self):
         result = corpus()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        names = [f["name"] for p in sorted((EN.parent).glob("*.json")) for f in json.loads(p.read_text(encoding="utf-8"))["families"]]
+        names = [f["name"] for f in bans.load(*bans.LISTS)]
         self.assertEqual([line.split()[0] for line in result.stdout.splitlines()], names)
 
     def test_blocking_family_over_the_limit_fails(self):
-        data = json.loads(EN.read_text(encoding="utf-8"))
-        for family in data["families"]:
-            family["block"] = family["name"] == "em-dash"
         with tempfile.TemporaryDirectory() as tmp:
-            path = pathlib.Path(tmp) / "en.json"
-            path.write_text(json.dumps(data), encoding="utf-8")
+            path = pathlib.Path(tmp) / "em-dash.txt"
+            path.write_text((BANS / "em-dash.txt").read_text(encoding="utf-8").replace("! Block: false", "! Block: true"), encoding="utf-8")
             result = corpus(path)
         self.assertEqual(result.returncode, 1)
         over = [line for line in result.stdout.splitlines() if "OVER THE LIMIT" in line]
         self.assertEqual([line.split()[0] for line in over], ["em-dash"])
 
     def test_blocking_family_without_a_corpus_fails(self):
-        data = {"lang": "xx", "stopwords": ["xa"], "families": [
-            {"name": "tell-xx", "lang": "xx", "phrasing": "Fix it.", "patterns": ["zzq"], "block": True},
-            {"name": "hint-xx", "lang": "xx", "phrasing": "Fix it.", "patterns": ["qqz"]}]}
+        header = "! Family: {}\n! Lang: xx\n! Phrasing: Fix it.\n{}! Match: a\n! Clean: b\n{}\n"
         with tempfile.TemporaryDirectory() as tmp:
-            path = pathlib.Path(tmp) / "xx.json"
-            path.write_text(json.dumps(data), encoding="utf-8")
-            result = corpus(path)
+            tell, hint = pathlib.Path(tmp) / "tell-xx.txt", pathlib.Path(tmp) / "hint-xx.txt"
+            tell.write_text(header.format("tell-xx", "! Block: true\n", "zzq"), encoding="utf-8")
+            hint.write_text(header.format("hint-xx", "", "qqz"), encoding="utf-8")
+            result = corpus(tell, hint)
         self.assertEqual(result.returncode, 1)
         over = [line.split()[0] for line in result.stdout.splitlines() if "OVER THE LIMIT" in line]
         self.assertEqual(over, ["tell-xx"])

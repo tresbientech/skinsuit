@@ -1,0 +1,19 @@
+! Family: copula-substitute
+! Lang: en
+! Phrasing: Use is or has.
+! Block: true
+! Match: The class serves as a base.
+! Clean: The cookie acts as the account.
+! Clean: The server serves the page.
+serves as
+serve as
+served as
+stands as
+stand as
+stood as
+functions as
+function as
+functioned as
+operates as
+operate as
+operated as

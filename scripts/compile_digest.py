@@ -21,7 +21,7 @@ START, END = "<!-- digest -->\n", "<!-- /digest -->\n"
 def build():
     text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
     marked = text[text.index(START) + len(START):text.index(END)]
-    families = bans.load(*bans.FILES)
+    families = bans.load(*bans.LISTS)
     fixes = "".join(f"- `{f['name']}`: {f['phrasing']}\n" for f in families)
     off = " or ".join(f'"{p}"' for p in hook.OFF_PHRASES)
     return (

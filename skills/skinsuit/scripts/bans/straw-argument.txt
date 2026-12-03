@@ -1,0 +1,143 @@
+! Family: straw-argument
+! Lang: en
+! Phrasing: Cut the objection or option that nobody raised. State the claim.
+! Block: true
+! Match: To be clear, this is fine.
+! Clean: The output is clear.
+! Clean: Make the error message clear.
+to be clear
+Im not saying
+Im not arguing
+Im not suggesting
+I'm not saying
+I'm not arguing
+I'm not suggesting
+dont get me wrong
+don't get me wrong
+this is not to say
+a tempting approach would be
+a tempting approach is to
+a tempting option would be
+a tempting option is to
+a tempting fix would be
+a tempting fix is to
+a tempting move would be
+a tempting move is to
+a tempting choice would be
+a tempting choice is to
+a obvious approach would be
+a obvious approach is to
+a obvious option would be
+a obvious option is to
+a obvious fix would be
+a obvious fix is to
+a obvious move would be
+a obvious move is to
+a obvious choice would be
+a obvious choice is to
+a naive approach would be
+a naive approach is to
+a naive option would be
+a naive option is to
+a naive fix would be
+a naive fix is to
+a naive move would be
+a naive move is to
+a naive choice would be
+a naive choice is to
+a natural approach would be
+a natural approach is to
+a natural option would be
+a natural option is to
+a natural fix would be
+a natural fix is to
+a natural move would be
+a natural move is to
+a natural choice would be
+a natural choice is to
+an tempting approach would be
+an tempting approach is to
+an tempting option would be
+an tempting option is to
+an tempting fix would be
+an tempting fix is to
+an tempting move would be
+an tempting move is to
+an tempting choice would be
+an tempting choice is to
+an obvious approach would be
+an obvious approach is to
+an obvious option would be
+an obvious option is to
+an obvious fix would be
+an obvious fix is to
+an obvious move would be
+an obvious move is to
+an obvious choice would be
+an obvious choice is to
+an naive approach would be
+an naive approach is to
+an naive option would be
+an naive option is to
+an naive fix would be
+an naive fix is to
+an naive move would be
+an naive move is to
+an naive choice would be
+an naive choice is to
+an natural approach would be
+an natural approach is to
+an natural option would be
+an natural option is to
+an natural fix would be
+an natural fix is to
+an natural move would be
+an natural move is to
+an natural choice would be
+an natural choice is to
+the tempting approach would be
+the tempting approach is to
+the tempting option would be
+the tempting option is to
+the tempting fix would be
+the tempting fix is to
+the tempting move would be
+the tempting move is to
+the tempting choice would be
+the tempting choice is to
+the obvious approach would be
+the obvious approach is to
+the obvious option would be
+the obvious option is to
+the obvious fix would be
+the obvious fix is to
+the obvious move would be
+the obvious move is to
+the obvious choice would be
+the obvious choice is to
+the naive approach would be
+the naive approach is to
+the naive option would be
+the naive option is to
+the naive fix would be
+the naive fix is to
+the naive move would be
+the naive move is to
+the naive choice would be
+the naive choice is to
+the natural approach would be
+the natural approach is to
+the natural option would be
+the natural option is to
+the natural fix would be
+the natural fix is to
+the natural move would be
+the natural move is to
+the natural choice would be
+the natural choice is to
+one might be tempted
+one might think
+you might be tempted
+you might think
+it would be easy to
+it would be tempting to

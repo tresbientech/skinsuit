@@ -1,0 +1,25 @@
+! Family: vague-attribution
+! Lang: en
+! Phrasing: Name the source, or drop the claim.
+! Block: true
+! Match: Experts say the format is stable.
+! Match: The tool is widely regarded as the standard.
+! Clean: The PEP authors say the format is stable.
+! Clean: The tool is the standard in the Debian archive.
+observers have cited
+observers have noted
+observers have pointed
+industry reports suggest
+industry reports show
+industry reports indicate
+industry reports note
+some critics argue
+some critics say
+some critics note
+experts say
+experts argue
+experts agree
+experts believe
+is widely regarded as
+is widely considered as
+is widely seen as

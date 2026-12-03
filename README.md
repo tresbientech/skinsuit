@@ -153,7 +153,7 @@ Once the parser is installed, the Gate also parses each English reply in the
 background. Its hits for noun stacks, a dropped `that`, inanimate subjects and
 long gaps join the reminder of the next prompt, and they never block.
 
-A family can block only when `block` is true in its ban file. The shipped
+A family can block only when its ban list has the line `! Block: true`. The shipped
 families set it when they hit text written by people once per 10,000 words
 or less. The [guide for contributors](https://github.com/tresbientech/skinsuit/blob/dev/CONTRIBUTING.md) has the command
 that measures it.
@@ -178,15 +178,15 @@ skinsuit reads `~/.config/skinsuit/config.json`, then the first
 
 ```json
 {
-  "bans": ["my-bans.json"],
+  "bans": ["my-bans.txt"],
   "families": {"em-dash": "off", "copula-substitute": "remind"},
   "digest": "my-rules.md",
   "gate": "block"
 }
 ```
 
-- `bans`: more ban files. A ban file with `lang` and `stopwords` adds a
-  language: see "Add a language".
+- `bans`: more ban lists. A ban list is a text file that has one family:
+  see "Ban lists" and "Add a language".
 - `families`: the action of a family: `remind`, `block` or `off`. The four
   families of the parser (`noun-stack`, `dropped-that`, `inanimate-subject` and
   `long-gaps`) take `remind` or `off`. With all four off, the plugin neither
@@ -201,20 +201,52 @@ An error in a settings file shows as a message in the session. A
 the `CLAUDE.md` of the project. Its paths must stay in its folder, so read the
 file before you open a project that you do not trust.
 
+## Ban lists
+
+A ban list is a UTF-8 text file with one ban family. It starts with header
+lines, then has one entry per line:
+
+```
+! Family: negative-parallelism
+! Lang: en
+! Phrasing: State the claim. Drop the contrast frame.
+! Block: true
+! Match: It is not just a cache but a store.
+! Clean: If it is not cached, it is fetched from disk.
+/(?i)\bno\s+\w+,\s*no\s+\w+/
+robust
+deep dive
+leverag*
+```
+
+- The header keys are `Family`, `Lang`, `Phrasing`, `Block`, `Match` and
+  `Clean`. `Family`, `Lang` and `Phrasing` appear once. `Match` and `Clean`
+  appear one or more times, and they are the text that the family must hit and
+  must not hit. `Block` is `true` or `false`, and `false` is the default.
+- A line that starts with `!` after the first entry is a comment, and so is a
+  `!` line with another key. Blank lines are skipped.
+- A line between two slashes, such as `/(?i)\bfoo\b/`, is a Python regular
+  expression. It gets no flag.
+- Any other line is a plain entry. Case does not matter, whole words match,
+  and a blank matches any run of white space, line breaks included. A
+  `*` inside a word stands for any letters.
+
+A bad line shows as a message in the session that names the file and the line.
+
 ## Add a language
 
-A language is one ban file: its stopwords, and the ban families of its tells.
-To write one:
+A language is one stopword file and the ban lists of its tells. To write one:
 
-1. Copy `skills/skinsuit/scripts/bans/fr.json` to a file named after the code
-   of the language, such as `es.json`.
+1. Copy `skills/skinsuit/scripts/bans/fr.json`, a JSON file with `lang` and
+   `stopwords`, to a file named after the code of the language, such as
+   `es.json`, in the same folder.
 2. Set `lang` to that code. Replace `stopwords` with about 50 common function
    words of the language, which `bans.py` counts to detect it.
-3. Write the families. Each one has `lang` set to the code, a `phrasing` in
-   the language, and its regular expressions in `patterns`.
+3. Write one `.txt` list per family, in the same folder. Set `! Lang:` to the
+   code, and write the `! Phrasing:` line in the language.
 
-For your own use, list the file under `bans` in your settings. Set no
-`block` key, so that each family only reminds. To add the language to
+For your own use, list the `.txt` files under `bans` in your settings. Write no
+`! Block:` line, so that each family only reminds. To add the language to
 skinsuit, follow the
 [guide for contributors](https://github.com/tresbientech/skinsuit/blob/dev/CONTRIBUTING.md).
 The parser checks for readable sentences run on English only.

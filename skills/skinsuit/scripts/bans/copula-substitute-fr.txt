@@ -1,0 +1,16 @@
+! Family: copula-substitute-fr
+! Lang: fr
+! Phrasing: Utilise est ou a.
+! Block: true
+! Match: La classe fait office de base.
+! Clean: La classe est la base.
+fait office de
+font office de
+s'impose comme
+s'imposent comme
+s’impose comme
+s’imposent comme
+se présente comme
+se présentent comme
+se veut comme
+se veulent comme

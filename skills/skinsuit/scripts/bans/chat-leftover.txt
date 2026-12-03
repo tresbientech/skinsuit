@@ -1,0 +1,14 @@
+! Family: chat-leftover
+! Lang: en
+! Phrasing: Cut the remark to the user. Keep the content.
+! Block: true
+! Match: You're absolutely right, the test fails.
+! Match: Certainly! Here is the diff.
+! Clean: The test fails on line 12.
+! Clean: The diff certainly applies.
+youre absolutely right
+you're absolutely right
+you’re absolutely right
+/(?m)(?:^|(?<=[.!?] ))Certainly!/
+I hope this helps
+great question

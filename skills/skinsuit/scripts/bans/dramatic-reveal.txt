@@ -1,0 +1,82 @@
+! Family: dramatic-reveal
+! Lang: en
+! Phrasing: Open with the fact, not a reveal.
+! Block: true
+! Match: Here's the thing about caches.
+! Match: The hard part is the cache.
+! Clean: The thing that failed is the cache.
+! Clean: Here is the log of the run.
+heres the thing
+heres the kicker
+heres the catch
+heres the rub
+heres the twist
+heres the problem
+here's the thing
+here's the kicker
+here's the catch
+here's the rub
+here's the twist
+here's the problem
+found the real
+found the actual
+the real gap is
+the real gap was
+the real problem is
+the real problem was
+the real issue is
+the real issue was
+the real question is
+the real question was
+the real answer is
+the real answer was
+the real story is
+the real story was
+the real reason is
+the real reason was
+/(?im)(?:^|(?<=[.!?] ))turns out\b/
+lets dive
+lets break this down
+lets break it down
+lets unpack
+let's dive
+let's break this down
+let's break it down
+let's unpack
+without further ado
+heres what you need to know
+here's what you need to know
+/(?m)(?:^|(?<=[.!?] ))(?:Honestly\?|Look,|Real talk|Let'?s be honest)/
+the thing is
+at its core
+fundamentally
+the heart of the matter
+the heart of the issue
+the heart of the problem
+the crux of the matter
+the crux of the issue
+the crux of the problem
+the deeper issue
+the deeper problem
+the deeper question
+the hard part is
+the hard part was
+the tricky part is
+the tricky part was
+the interesting part is
+the interesting part was
+the new part is
+the new part was
+the key part is
+the key part was
+the important part is
+the important part was
+the real part is
+the real part was
+the subtle part is
+the subtle part was
+the surprising part is
+the surprising part was
+the part that matters
+the part that counts
+the part worth

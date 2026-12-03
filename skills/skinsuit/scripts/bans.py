@@ -10,31 +10,76 @@ import governed
 import root
 
 BANS_DIR = root.SKILL / "scripts" / "bans"
-# One ban file per language; a new file there adds its language.
-FILES = tuple(sorted(BANS_DIR.glob("*.json")))
+LISTS = tuple(sorted(BANS_DIR.glob("*.txt")))
+# One stopword file per language; a new file there adds its language.
+STOPWORDS = tuple(sorted(BANS_DIR.glob("*.json")))
 WORD = re.compile(r"[^\W\d_]+")
 MIN_STOPWORDS = 8
+KEYS = {"Family": "name", "Lang": "lang", "Phrasing": "phrasing", "Block": "block", "Match": "match", "Clean": "clean"}
+
+
+def plain(entry):
+    """The pattern of a plain line: no case, words joined by blanks, and `*` inside a word for letters."""
+    body = r"\s+".join(re.escape(word).replace(r"\*", r"[^\W\d_]*") for word in entry.split())
+    left = r"(?<!\w)" if re.match(r"\w", entry) else ""
+    right = r"(?!\w)" if re.search(r"\w$", entry) else ""
+    return re.compile("(?i)" + left + body + right)
+
+
+def read_list(path):
+    """The family of one ban list, with its patterns compiled."""
+    family = {"block": False, "match": [], "clean": [], "compiled": []}
+    seen = set()
+    for number, line in enumerate(pathlib.Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        def fail(problem):
+            raise ValueError(f"{path} line {number}: {problem}")
+        line = line.strip()
+        key, _, value = line[1:].partition(":")
+        key, value = key.strip(), value.strip()
+        if line.startswith("!"):
+            if family["compiled"] or key not in KEYS:
+                continue
+            if not value:
+                fail(f"{key} is empty")
+            if key in ("Match", "Clean"):
+                family[KEYS[key]].append(value)
+                continue
+            if key in seen:
+                fail(f"{key} appears twice")
+            seen.add(key)
+            if key == "Block" and value not in ("true", "false"):
+                fail("Block must be true or false")
+            family[KEYS[key]] = value == "true" if key == "Block" else value
+        elif line:
+            try:
+                pattern = re.compile(line[1:-1]) if len(line) > 1 and line[0] == line[-1] == "/" else plain(line)
+            except re.error as e:
+                fail(f"the regex does not compile: {e}")
+            if pattern.fullmatch(""):
+                fail("the pattern matches the empty string")
+            family["compiled"].append(pattern)
+    for key in ("Family", "Lang", "Phrasing"):
+        if key not in seen:
+            raise ValueError(f"{path}: {key} is missing")
+    for key in ("Match", "Clean"):
+        if not family[KEYS[key]]:
+            raise ValueError(f"{path}: {key} is missing")
+    return family
 
 
 @functools.lru_cache(maxsize=None)
 def load(*paths):
-    """The families of each ban file, in order, with their patterns compiled."""
-    families = []
-    for path in paths:
-        for family in json.loads(pathlib.Path(path).read_text(encoding="utf-8"))["families"]:
-            families.append({**family, "compiled": [re.compile(p) for p in family["patterns"]]})
-    return tuple(families)
+    """The family of each ban list, in order."""
+    return tuple(read_list(path) for path in paths)
 
 
 @functools.lru_cache(maxsize=None)
 def stopwords(*paths):
-    """The stopwords of each language. A ban file that only adds families to a
-    language has no stopwords."""
+    """The stopwords of each language."""
     languages = {}
     for path in paths:
         data = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
-        if "stopwords" in data:
-            languages[data["lang"]] = languages.get(data["lang"], frozenset()) | frozenset(data["stopwords"])
+        languages[data["lang"]] = languages.get(data["lang"], frozenset()) | frozenset(data["stopwords"])
     return languages
 
 

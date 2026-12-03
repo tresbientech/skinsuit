@@ -34,6 +34,8 @@ class ShipTest(unittest.TestCase):
         self.assertTrue((self.text / "skills" / "skinsuit" / "SKILL.md").is_file())
         self.assertTrue((self.text / "skills" / "skinsuit" / "scripts" / "bans" / "en.json").is_file())
         self.assertTrue((self.copy / "skills" / "skinsuit" / "scripts" / "hook.py").is_file())
+        for tree in (self.text, self.copy):
+            self.assertTrue((tree / "skills" / "skinsuit" / "scripts" / "bans" / "em-dash.txt").is_file())
 
     def test_manifest_paths_exist_in_the_copy(self):
         codex = json.loads((self.copy / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8"))
@@ -69,7 +71,7 @@ class ShipTest(unittest.TestCase):
 
     def test_no_shipped_file_names_a_dev_file(self):
         for path in self.copy.rglob("*"):
-            if path.suffix not in (".md", ".py", ".json"):
+            if path.suffix not in (".md", ".py", ".json", ".txt"):
                 continue
             text = DEV_LINK.sub("", path.read_text(encoding="utf-8"))
             for number, line in enumerate(text.splitlines(), 1):

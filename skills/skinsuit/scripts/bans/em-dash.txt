@@ -1,0 +1,11 @@
+! Family: em-dash
+! Lang: any
+! Phrasing: Comma, colon, parentheses, or a period.
+! Block: false
+! Match: Fast — and cheap.
+! Match: Fast -- and cheap.
+! Clean: Ranges 7.4 – 8.5 stay.
+! Clean: Run it with --force.
+/—/
+/(?<=[A-Za-z,)]) – (?=[A-Za-z(])/
+/ -- /

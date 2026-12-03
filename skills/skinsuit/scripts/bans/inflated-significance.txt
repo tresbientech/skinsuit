@@ -1,0 +1,55 @@
+! Family: inflated-significance
+! Lang: en
+! Phrasing: Keep the fact. Name what changed, or drop the claim.
+! Block: true
+! Match: The release has shaped discussions about packaging.
+! Match: The logs give valuable insights into the outage.
+! Clean: The discussion shaped the release.
+! Clean: The logs show the time of the outage.
+has shaped conversation
+has shaped conversations
+has shaped discussion
+has shaped discussions
+has shaped debate
+has shaped debates
+has shaped the conversation
+has shaped the conversations
+has shaped the discussion
+has shaped the discussions
+has shaped the debate
+has shaped the debates
+have shaped conversation
+have shaped conversations
+have shaped discussion
+have shaped discussions
+have shaped debate
+have shaped debates
+have shaped the conversation
+have shaped the conversations
+have shaped the discussion
+have shaped the discussions
+have shaped the debate
+have shaped the debates
+had shaped conversation
+had shaped conversations
+had shaped discussion
+had shaped discussions
+had shaped debate
+had shaped debates
+had shaped the conversation
+had shaped the conversations
+had shaped the discussion
+had shaped the discussions
+had shaped the debate
+had shaped the debates
+indelible mark
+valuable insight
+valuable insights
+active social media presence
+active digital presence
+active online presence
+strong social media presence
+strong digital presence
+strong online presence
+evolving landscape
+setting the stage for

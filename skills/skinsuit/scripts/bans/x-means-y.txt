@@ -1,0 +1,9 @@
+! Family: x-means-y
+! Lang: en
+! Phrasing: Write an imperative, is, or the link itself: so, because, which causes.
+! Block: false
+! Match: A miss means a reload.
+! Clean: Send it by means of a pipe.
+! Clean: The flag was meant to be removed.
+/(?i)(?<!\bby )\bmeans\b/
+/(?i)\bmeant\b(?!\s+to\b)/

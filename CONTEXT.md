@@ -48,13 +48,12 @@ the original kept.
 _Avoid_: humanize, scrub, polish
 
 **Ban family**:
-A set of patterns in one language for one AI tell.
+One AI tell in one language, with its entries.
 _Avoid_: rule, regex, pattern
 
-**Ban file**:
-The **Ban families** and the stopwords of one language. A language is
-supported when a **Ban file** has it as its language.
-_Avoid_: language pack, bans.json
+**Ban list**:
+The text file of one **Ban family**: a header, then the entries.
+_Avoid_: ban file, language pack, bans.json
 
 **Governed text**:
 The part of a text that the **Ban families** read: its prose, without code,

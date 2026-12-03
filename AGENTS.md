@@ -29,28 +29,28 @@ Follow George Orwell's six rules for writers. Apply them in the language of the 
 
 ## Fixes per family
 
-- `negative-parallelism`: State the claim. Drop the contrast frame.
+- `banned-vocab-fr`: Nomme la chose concrete.
+- `banned-vocab`: Name the concrete thing instead.
+- `chat-leftover`: Cut the remark to the user. Keep the content.
+- `cleft-emphasis`: Subject first. Say who does what.
+- `copula-substitute-fr`: Utilise est ou a.
+- `copula-substitute`: Use is or has.
+- `corrective-hedge`: State what the sources show. Drop the advice on how to read them.
+- `dramatic-reveal-fr`: Commence par le fait, pas par la revelation.
 - `dramatic-reveal`: Open with the fact, not a reveal.
+- `em-dash`: Comma, colon, parentheses, or a period.
+- `inflated-significance`: Keep the fact. Name what changed, or drop the claim.
+- `negative-parallelism-fr`: Dis ce que la chose est. Retire le cadre d'opposition.
+- `negative-parallelism`: State the claim. Drop the contrast frame.
 - `one-line-closer`: Cut the closer. End on the last fact.
 - `straw-argument`: Cut the objection or option that nobody raised. State the claim.
-- `vague-connection`: Name the relation with a verb: founded, calls, owns, causes.
-- `inflated-significance`: Keep the fact. Name what changed, or drop the claim.
-- `vague-attribution`: Name the source, or drop the claim.
-- `corrective-hedge`: State what the sources show. Drop the advice on how to read them.
-- `chat-leftover`: Cut the remark to the user. Keep the content.
 - `trailing-ing-analysis`: Cut the trailing clause. It adds no fact.
-- `copula-substitute`: Use is or has.
-- `x-means-y`: Write an imperative, is, or the link itself: so, because, which causes.
-- `em-dash`: Comma, colon, parentheses, or a period.
-- `banned-vocab`: Name the concrete thing instead.
-- `cleft-emphasis`: Subject first. Say who does what.
-- `vague-quantifier`: State the consequence, not how much it is worth.
-- `negative-parallelism-fr`: Dis ce que la chose est. Retire le cadre d'opposition.
-- `dramatic-reveal-fr`: Commence par le fait, pas par la revelation.
 - `trailing-participle-fr`: Coupe la proposition finale. Elle n'ajoute aucun fait.
-- `copula-substitute-fr`: Utilise est ou a.
+- `vague-attribution`: Name the source, or drop the claim.
+- `vague-connection`: Name the relation with a verb: founded, calls, owns, causes.
+- `vague-quantifier`: State the consequence, not how much it is worth.
 - `x-means-y-fr`: Ecris un imperatif, est, ou le lien lui-meme : donc, parce que, ce qui entraine.
-- `banned-vocab-fr`: Nomme la chose concrete.
+- `x-means-y`: Write an imperative, is, or the link itself: so, because, which causes.
 
 By default, the Gate of skinsuit lists the hits of a reply with the next prompt.
 With `"gate": "block"` in the settings of skinsuit (see its README),

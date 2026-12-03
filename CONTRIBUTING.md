@@ -29,8 +29,9 @@ tokens, and they refuse to run in CI. See `evals/README.md`.
 ## Add a language
 
 The section "Add a language" of the [README](README.md#add-a-language) has the
-steps to write a ban file. To add it to skinsuit, put it in
-`skills/skinsuit/scripts/bans/`, which every part of skinsuit reads. Then run
+steps to write the stopword file and the ban lists. To add them to skinsuit,
+put them in `skills/skinsuit/scripts/bans/`, which every part of skinsuit
+reads. Then run
 these checks:
 
 ```sh
@@ -40,9 +41,9 @@ python3 -m unittest discover -s tests
 ```
 
 A family can block only when a corpus measures its false hits. The shipped
-families set `block` when `python3 evals/run.py corpus` measures one hit per
-10,000 words or less in text written by people. Without a corpus, set no
-`block` key, and the family only reminds.
+families set `! Block: true` when `python3 evals/run.py corpus` measures one
+hit per 10,000 words or less in text written by people. Without a corpus,
+write no `! Block:` line, and the family only reminds.
 
 To add a corpus, put texts written by people under `evals/corpus/es-*.txt`.
 List each one with its license in `evals/corpus/SOURCES.md`.

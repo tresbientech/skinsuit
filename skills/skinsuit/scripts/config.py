@@ -4,7 +4,7 @@ The files are read in this order: ${XDG_CONFIG_HOME:-~/.config}/skinsuit/config.
 then the first .skinsuit.json from the working folder upward. A later file
 overrides `families` and `gate`; `bans` and `digest` add up.
 
-{"bans": ["my-bans.json"], "families": {"em-dash": "off"}, "digest": "my-rules.md", "gate": "block"}
+{"bans": ["my-bans.txt"], "families": {"em-dash": "off"}, "digest": "my-rules.md", "gate": "block"}
 """
 
 import json
@@ -67,13 +67,9 @@ def load(cwd):
             target = inside(path, name)
             try:
                 for family in bans.load(target):
-                    missing = [key for key in ("name", "lang", "phrasing") if key not in family]
-                    if missing:
-                        raise ValueError(f"a family lacks {', '.join(missing)}")
                     if family["name"] in parser_families.FAMILIES:
                         raise ValueError(f"the name {family['name']!r} belongs to a parser family")
-                bans.stopwords(target)
-            except (OSError, ValueError, KeyError, TypeError, re.error) as e:
+            except (OSError, ValueError, re.error) as e:
                 fail(f"bans file {name}: {type(e).__name__}: {e}")
             extra.append(target)
         for name, action in data.get("families", {}).items():
@@ -90,7 +86,7 @@ def load(cwd):
                 fail(f"gate {data['gate']!r} is not one of {', '.join(GATES)}")
             gate = data["gate"]
 
-    loaded = bans.load(*bans.FILES, *extra)
+    loaded = bans.load(*bans.LISTS, *extra)
     by_name = {f["name"]: f for f in loaded}
     actions, parser_off = {}, set()
     for path, name, action in choices:
@@ -101,14 +97,13 @@ def load(cwd):
             continue
         if name not in by_name:
             raise ValueError(f"{path}: unknown family {name!r}")
-        # "block" is optional in a ban file; a family without it only reminds.
-        if action == "block" and not by_name[name].get("block"):
-            raise ValueError(f"{path}: family {name!r} cannot block: its ban file does not set block to true.")
+        if action == "block" and not by_name[name]["block"]:
+            raise ValueError(f"{path}: family {name!r} cannot block: its ban list does not set Block to true.")
         actions[name] = action
-    families = [{**f, "action": actions.get(f["name"], "block" if f.get("block") else "remind")} for f in loaded]
+    families = [{**f, "action": actions.get(f["name"], "block" if f["block"] else "remind")} for f in loaded]
     return {
         "families": [f for f in families if f["action"] != "off"],
-        "stopwords": bans.stopwords(*bans.FILES, *extra),
+        "stopwords": bans.stopwords(*bans.STOPWORDS),
         "digest": digest,
         "gate": gate,
         "parser": [name for name in parser_families.FAMILIES if name not in parser_off],

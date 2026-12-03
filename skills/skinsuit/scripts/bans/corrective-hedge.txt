@@ -1,0 +1,29 @@
+! Family: corrective-hedge
+! Lang: en
+! Phrasing: State what the sources show. Drop the advice on how to read them.
+! Block: true
+! Match: The benchmark does not by itself establish a regression.
+! Match: The cache should not be confused with the session store.
+! Match: The figure should be treated as an estimate rather than a measurement.
+! Clean: The benchmark shows a regression of 4%.
+! Clean: The cache and the session store are separate tables.
+doesnt by itself establish
+doesnt by itself prove
+doesnt by itself show
+doesnt by itself confirm
+doesn't by itself establish
+doesn't by itself prove
+doesn't by itself show
+doesn't by itself confirm
+doesn’t by itself establish
+doesn’t by itself prove
+doesn’t by itself show
+doesn’t by itself confirm
+does not by itself establish
+does not by itself prove
+does not by itself show
+does not by itself confirm
+should not be confused with
+should be distinguished from
+should be differentiated from
+/(?i)\bshould be (?:treated|read|understood|presented) as\b[^.!?\n]{0,80}?\brather than\b/

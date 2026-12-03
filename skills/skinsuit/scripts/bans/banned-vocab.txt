@@ -1,0 +1,109 @@
+! Family: banned-vocab
+! Lang: en
+! Phrasing: Name the concrete thing instead.
+! Block: false
+! Match: A robust cache.
+! Match: A frictionless, world-class setup that empowers teams.
+! Clean: A stable cache.
+! Clean: A setup that installs in one command.
+robust
+seamless
+seamlessly
+comprehensive
+comprehensively
+leverage
+leverages
+leveraged
+leveraging
+streamline
+streamlines
+streamlined
+streamlining
+delve
+delves
+delved
+delving
+tapestry
+testament
+vibrant
+meticulous
+meticulously
+pivotal
+crucial
+crucially
+intricate
+intricacies
+underscore
+underscores
+underscored
+underscoring
+showcase
+showcases
+showcased
+showcasing
+foster
+fosters
+fostered
+fostering
+garner
+garners
+garnered
+garnering
+nestled
+groundbreaking
+renowned
+exemplify
+exemplifies
+exemplified
+profound
+profoundly
+boasts
+cutting-edge
+additionally
+enhance
+enhances
+enhanced
+enhancing
+enhancement
+interplay
+bolster
+bolsters
+bolstered
+bolstering
+enduring
+valuable
+quietly
+multifaceted
+dependable
+deep dive
+deep dives
+game-changing
+game-changer
+game-changers
+game changing
+game changer
+game changers
+world-class
+best-in-class
+frictionless
+frictionlessly
+transformative
+empower
+empowers
+empowered
+empowering
+empowerment
+synergy
+synergies
+synergistic
+reimagine
+reimagines
+reimagined
+reimagining
+thought-leader
+thought-leaders
+thought-leadership
+thought leader
+thought leaders
+thought leadership
+/(?m)(?:^|(?<=[.!?] ))Actually,/

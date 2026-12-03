@@ -1,0 +1,37 @@
+! Family: vague-quantifier
+! Lang: en
+! Phrasing: State the consequence, not how much it is worth.
+! Block: true
+! Match: The cache does little.
+! Clean: The cache costs 3 ms.
+does little
+does less
+do little
+do less
+did little
+did less
+buys little
+buys less
+buy little
+buy less
+bought little
+bought less
+gains little
+gains less
+gain little
+gain less
+adds little
+adds less
+add little
+add less
+costs little
+costs less
+cost little
+cost less
+proves little
+proves less
+prove little
+prove less
+worth little than
+worth less than
+worth more than

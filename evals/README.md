@@ -17,14 +17,14 @@ runs this mode.
 ## Corpus
 
 ```sh
-python3 evals/run.py corpus [BANS_FILE ...]
+python3 evals/run.py corpus [BAN_LIST ...]
 ```
 
 The files of `corpus/` have text that people wrote before language models
 wrote prose. `SOURCES.md` lists their sources and licenses. The mode prints the
 hits of each family per 10,000 words of its language. It exits 1 when a family
-with `block` set to true is over 1 hit per 10,000 words. Give it your own ban
-files to measure your families. CI runs this mode.
+with `! Block: true` is over 1 hit per 10,000 words. Give it your own ban
+lists to measure your families. CI runs this mode.
 
 ## Behavioral
 

@@ -686,7 +686,7 @@ def main():
     sub = ap.add_subparsers(dest="mode", required=True)
     sub.add_parser("static")
     c = sub.add_parser("corpus")
-    c.add_argument("bans_files", nargs="*", type=pathlib.Path, help="ban files; the shipped ones when left out")
+    c.add_argument("bans_files", nargs="*", type=pathlib.Path, help="ban lists; the shipped ones when left out")
     b = sub.add_parser("behavioral")
     b.add_argument("--arm", action="append", type=arm_text,
                    help=f"none, current or a skill file, with {GATE_SUFFIX} at the end to run the Gate; repeat it")
@@ -715,9 +715,8 @@ def main():
 
     if args.mode == "corpus":
         over = 0
-        for family, hits, words, rate_ in corpus(bans.load(*(args.bans_files or bans.FILES))):
-            # "block" is optional in a ban file; a family without it only reminds.
-            blocks = family.get("block", False)
+        for family, hits, words, rate_ in corpus(bans.load(*(args.bans_files or bans.LISTS))):
+            blocks = family["block"]
             bad = blocks and (rate_ is None or rate_ > BLOCK_LIMIT)
             over += bad
             shown = "-" if rate_ is None else f"{rate_:.2f}"

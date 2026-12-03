@@ -103,10 +103,9 @@ class FrozenTest(unittest.TestCase):
         exe = copy / "plugin" / EXE.relative_to(TREE)
         check = Side(self, [str(exe), "check"], copy)
         self.assertNotIn("zebrafish", check.run(str(draft)).stdout)
-        ban = copy / "plugin" / "skills" / "skinsuit" / "scripts" / "bans" / "en.json"
-        data = json.loads(ban.read_text(encoding="utf-8"))
-        data["families"].append({"name": "test-animal", "lang": "en", "phrasing": "Name no fish.", "patterns": [r"(?i)\bzebrafish\b"]})
-        ban.write_text(json.dumps(data), encoding="utf-8")
+        ban = copy / "plugin" / "skills" / "skinsuit" / "scripts" / "bans" / "test-animal.txt"
+        ban.write_text("! Family: test-animal\n! Lang: en\n! Phrasing: Name no fish.\n! Match: A zebrafish swims.\n"
+                       "! Clean: A fish swims.\nzebrafish\n", encoding="utf-8")
         self.assertIn("test-animal", check.run(str(draft)).stdout)
 
     def test_hook_runs_only_a_host(self):

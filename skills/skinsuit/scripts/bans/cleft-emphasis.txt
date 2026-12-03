@@ -1,0 +1,9 @@
+! Family: cleft-emphasis
+! Lang: en
+! Phrasing: Subject first. Say who does what.
+! Block: true
+! Match: Speed is what users want.
+! Clean: Tell me what users want.
+/(?i)\b(?!here\b|there\b|that\b|this\b|it\b|which\b|what\b)[a-z]+ (?:is|are|was|were) what\b/
+/(?i)(?:^|(?<=[.!?] ))what [a-z][^.!?\n]{0,45}? (?:is|are) \b/
+/(?i)\bit (?:is|was) (?:the|this|that) [a-z]+ that\b/

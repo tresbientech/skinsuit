@@ -109,7 +109,7 @@ class ConfigTest(unittest.TestCase):
         self.write(self.user / "config.json", {"gate": "block"})
         self.assertIn("em-dash", self.reminder(DASH))
 
-    def test_block_needs_block_true_in_the_ban_file(self):
+    def test_block_needs_block_true_in_the_ban_list(self):
         self.write(self.user / "config.json", {"families": {"em-dash": "block"}})
         self.assertIn("cannot block", self.hook("prompt", prompt="next")["systemMessage"])
 
@@ -118,21 +118,32 @@ class ConfigTest(unittest.TestCase):
         self.assertIn("copula-substitute", self.reminder(COPULA))
 
     def test_extra_language_family_and_digest(self):
-        self.write(self.project / "de.json", {"lang": "de", "stopwords": "die der und für des sie den ist".split(), "families": [
-            {"name": "basis-de", "lang": "de", "phrasing": "Nenne die Sache.", "patterns": ["(?i)\\bBasis\\b"]}]})
+        self.write(self.project / "de.txt", "! Family: basis-de\n! Lang: de\n! Phrasing: Nenne die Sache.\n"
+                   "! Match: Die Basis ist klar.\n! Clean: Die Grundlage ist klar.\nBasis\n")
         (self.project / "rules.md").write_text("Write every date in ISO format.\n", encoding="utf-8")
-        self.write(self.project / ".skinsuit.json", {"bans": ["de.json"], "digest": "rules.md"})
+        self.write(self.project / ".skinsuit.json", {"bans": ["de.txt"], "digest": "rules.md"})
         self.assertIn("basis-de", self.reminder(GERMAN))
         context = self.hook("session-start", source="startup")["hookSpecificOutput"]["additionalContext"]
         self.assertTrue(context.startswith("Write every date in ISO format.\n"))
         self.assertTrue(context.rstrip().endswith('until the user sends "skinsuit".'))
 
     def test_bad_user_family_names_its_file(self):
-        self.write(self.project / "mine.json", {"families": [{"name": "x", "patterns": ["x"]}]})
-        self.write(self.project / ".skinsuit.json", {"bans": ["mine.json"]})
+        self.write(self.project / "mine.txt", "! Family: x\n! Match: a\n! Clean: b\nx\n")
+        self.write(self.project / ".skinsuit.json", {"bans": ["mine.txt"]})
         message = self.hook("prompt", prompt="next")["systemMessage"]
-        self.assertIn("mine.json", message)
-        self.assertIn("lacks lang, phrasing", message)
+        self.assertIn("mine.txt", message)
+        self.assertIn("Lang is missing", message)
+
+    def test_user_ban_list_adds_a_hit(self):
+        self.write(self.project / "mine.txt", "! Family: shiny-xx\n! Lang: any\n! Phrasing: Name the thing.\n"
+                   "! Match: A shiny tool.\n! Clean: A tool.\nshiny\n")
+        self.write(self.project / ".skinsuit.json", {"bans": ["mine.txt"]})
+        self.assertIn("shiny-xx", self.reminder("The shiny class is a base for the parser of the tests."))
+
+    def test_json_file_in_bans_gives_a_message_that_names_it(self):
+        self.write(self.project / "old.json", {"lang": "xx", "stopwords": [], "families": []})
+        self.write(self.project / ".skinsuit.json", {"bans": ["old.json"]})
+        self.assertIn("old.json", self.hook("prompt", prompt="next")["systemMessage"])
 
     def test_long_digest_file_is_refused(self):
         (self.project / "rules.md").write_text("x" * 9000, encoding="utf-8")
@@ -154,7 +165,7 @@ class ParserFamiliesTest(unittest.TestCase):
 
     def load(self, data, bans=None):
         if bans is not None:
-            (self.dir / "mine.json").write_text(json.dumps(bans))
+            (self.dir / "mine.txt").write_text(bans)
         (self.dir / ".skinsuit.json").write_text(json.dumps(data))
         return config.load(str(self.dir))
 
@@ -169,9 +180,9 @@ class ParserFamiliesTest(unittest.TestCase):
             self.load({"families": {"noun-stack": "block"}})
 
     def test_ban_file_cannot_reuse_a_parser_name(self):
-        family = {"name": "noun-stack", "lang": "en", "phrasing": "p", "patterns": ["x"]}
+        family = "! Family: noun-stack\n! Lang: en\n! Phrasing: p\n! Match: a\n! Clean: b\nx\n"
         with self.assertRaisesRegex(ValueError, "belongs to a parser family"):
-            self.load({"bans": ["mine.json"]}, bans={"lang": "xx", "stopwords": [], "families": [family]})
+            self.load({"bans": ["mine.txt"]}, bans=family)
 
 if __name__ == "__main__":
     unittest.main()

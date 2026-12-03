@@ -1,0 +1,10 @@
+! Family: x-means-y-fr
+! Lang: fr
+! Phrasing: Ecris un imperatif, est, ou le lien lui-meme : donc, parce que, ce qui entraine.
+! Block: true
+! Match: Un échec signifie un rechargement.
+! Clean: Un échec cause un rechargement.
+signifie
+signifient
+veut dire
+veulent dire
