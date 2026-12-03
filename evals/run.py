@@ -15,6 +15,7 @@ on all answers, 1 otherwise, and 2 when the rows are incomplete.
 
 import argparse
 import concurrent.futures
+import itertools
 import json
 import os
 import pathlib
@@ -25,6 +26,7 @@ import sys
 import tempfile
 import threading
 import time
+import unicodedata
 
 EVALS = pathlib.Path(__file__).resolve().parent
 ROOT = EVALS.parent
@@ -163,20 +165,31 @@ def static(spec):
     return results
 
 
-def corpus(families):
+def words(flat):
+    """The word count of a flat text. A run of letters of a script without spaces counts half its letters,
+    any other run counts 1, and a combining mark joins the run before it."""
+    total = 0
+    for token in bans.WORD.findall(flat):
+        letters = (ch for ch in token if unicodedata.category(ch) not in ("Mn", "Mc"))
+        for spaceless, run in itertools.groupby(letters, lambda ch: bans.script(ch) in bans.NO_SPACE):
+            total += len(list(run)) / 2 if spaceless else 1
+    return total
+
+
+def corpus(families, folder):
     """One row per family and per tag of its languages: hits, words and hits per 10,000 words,
     over the corpus files of that tag. The prefix of a file name is its language; `any` reads every file."""
     texts = {}
-    for path in sorted(CORPUS.glob("*.txt")):
+    for path in sorted(folder.glob("*.txt")):
         texts.setdefault(path.name.split("-")[0], []).append(governed.flat(path.read_text(encoding="utf-8")))
     exceptions = tuple(p for f in families for p in f["exceptions"])
     rows = []
     for family in families:
         for tag in family["lang"]:
             prose = [t for lang, of_lang in texts.items() if tag in (lang, "any") for t in of_lang]
-            words = sum(len(WORD.findall(flat)) for flat, _ in prose)
+            count = sum(words(flat) for flat, _ in prose)
             hits = sum(len(bans.find(flat, lines, [family], exceptions)) for flat, lines in prose)
-            rows.append((family, tag, hits, words, hits * 10_000 / words if words else None))
+            rows.append((family, tag, hits, count, hits * 10_000 / count if count else None))
     return rows
 
 
@@ -690,6 +703,7 @@ def main():
     sub.add_parser("static")
     c = sub.add_parser("corpus")
     c.add_argument("bans_files", nargs="*", type=pathlib.Path, help="ban lists; the shipped ones when left out")
+    c.add_argument("--folder", type=pathlib.Path, default=CORPUS, help="folder of the corpus files")
     b = sub.add_parser("behavioral")
     b.add_argument("--arm", action="append", type=arm_text,
                    help=f"none, current or a skill file, with {GATE_SUFFIX} at the end to run the Gate; repeat it")
@@ -718,12 +732,12 @@ def main():
 
     if args.mode == "corpus":
         over = 0
-        for family, tag, hits, words, rate_ in corpus(bans.load(*(args.bans_files or bans.LISTS))):
+        for family, tag, hits, count, rate_ in corpus(bans.load(*(args.bans_files or bans.LISTS)), args.folder):
             blocks = family["block"]
             bad = blocks and (rate_ is None or rate_ > BLOCK_LIMIT)
             over += bad
             shown = "-" if rate_ is None else f"{rate_:.2f}"
-            print(f"{family['name']:26} {tag:3} {hits:4} hits {words:6} words {shown:>6} per 10,000"
+            print(f"{family['name']:26} {tag:3} {hits:4} hits {count:6.0f} words {shown:>6} per 10,000"
                   + ("  block" if blocks else "") + ("  OVER THE LIMIT" if bad else ""))
         return 1 if over else 0
 
