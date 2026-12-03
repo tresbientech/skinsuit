@@ -8,5 +8,5 @@
 ne fait pas que
 /(?i)\bnon\s+seulement\b[^.!?\n]{0,80}?\bmais\b/
 /(?i)\bpas\s+seulement\b[^.!?\n]{0,80}?\bmais\b/
-/(?i)\bce\s+n['’]est\s+pas\b[^.!?\n]{1,60},\s*c['’]est\b/
-/(?i)\bil\s+ne\s+s['’]agit\s+pas\s+(?:de|d['’])\b[^.!?\n]{0,60},?\s*mais\b/
+/(?i)\bce\s+n'est\s+pas\b[^.!?\n]{1,60},\s*c'est\b/
+/(?i)\bil\s+ne\s+s'agit\s+pas\s+(?:de|d')\b[^.!?\n]{0,60},?\s*mais\b/

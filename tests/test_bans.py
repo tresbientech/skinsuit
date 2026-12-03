@@ -104,7 +104,58 @@ class ReadListTest(unittest.TestCase):
         self.assertEqual(self.hits("leverag*\n", "We leverage it, leveraging it, unleveraged."), ["leverage", "leveraging"])
 
     def test_edge_star_and_punctuation_leave_the_edge_open(self):
-        self.assertEqual(self.hits("*ing the\nd'\n", "Using the d'abord."), ["Using the", "d'"])
+        self.assertEqual(self.hits("*ing the\nd'\n", "Using the d'abord."), ["Using the", "sing the", "ing the", "d'"])
+
+    def scan(self, family, text):
+        settings = {"families": [family], "exceptions": (), "stopwords": SETTINGS["stopwords"]}
+        return [h["found"] for h in bans.scan(text, settings)[1]]
+
+    def one(self, entry, text):
+        return self.scan(self.family(self.HEADER + entry + "\n"), text)
+
+    def test_scripts_and_edges_of_one_entry_lists(self):
+        cases = [
+            ("赋能", "平台为团队赋能。", True), ("*marktführer", "Der Weltmarktführer wächst.", True),
+            ("marktführer", "Der Weltmarktführer wächst.", False), ("कि", "उसने कहा कि यह ठीक है", True),
+            ("क", "उसने कहा कि यह", False), ("important", "c'est l\u2019important ici", True),
+            ("d'ailleurs", "Et d\u2019ailleurs, non.", True), ("strasse", "Die Straße ist lang", True),
+            ("シームレス", "これはシームレスな体験です。", True), ("ai", "\uff21\uff29 is here", True),
+            ("ai", "said", False), ("istanbul", "İSTANBUL", True), ("à la fois", "c'est à la\nfois simple", True),
+            ("café", "un café noir", True), ("oyun*", "oyunlarımızdan biri", True),
+            ("อย่างไรก็ตาม", "ระบบทำงานได้ อย่างไรก็ตามยังมีข้อจำกัด", True),
+        ]
+        for entry, text, want in cases:
+            with self.subTest(entry=entry, text=text):
+                self.assertEqual(bool(self.one(entry, text)), want)
+
+    def test_prolonged_sound_mark_and_iteration_mark_leave_the_edge_open(self):
+        self.assertEqual(self.one("サーバー", "サーバーを再起動する"), ["サーバー"])
+        self.assertEqual(self.one("人々", "人々が来た"), ["人々"])
+
+    def test_ideograph_hits_inside_a_run_of_ideographs(self):
+        self.assertEqual(self.one("〇", "一〇二"), ["〇"])
+
+    def test_star_stands_for_letters_and_marks_of_devanagari(self):
+        self.assertEqual(self.one("कर*", "मुझे करना है"), ["करना"])
+
+    def test_longest_entry_wins_at_one_start_across_edge_types(self):
+        self.assertEqual(self.one("foo\n*foo bar", "a foo bar"), ["foo bar"])
+
+    def test_every_start_gives_a_hit_in_the_shipped_family(self):
+        family = bans.read_list(bans.BANS_DIR / "dramatic-reveal.txt")
+        self.assertEqual(self.scan(family, "I found the real answer is here."), ["found the real", "the real answer is"])
+
+    def test_plain_line_empty_after_normalization_names_the_line(self):
+        for entry in ("\u00ad", "*", "\uff0a", "@@"):
+            with self.subTest(entry=entry):
+                with self.assertRaisesRegex(ValueError, "line 6: the pattern matches the empty string"):
+                    self.family(self.HEADER + entry + "\n")
+
+    def test_header_line_after_the_first_plain_entry_is_a_comment(self):
+        self.assertFalse(self.family(self.HEADER + "foo\n! Block: true\n")["block"])
+
+    def test_regex_line_with_apostrophe_matches_the_curly_one(self):
+        self.assertEqual(self.one("/\\bd'ailleurs/", "Et d\u2019ailleurs."), ["d'ailleurs"])
 
     def test_regex_line_is_used_as_written(self):
         self.assertEqual(self.hits("/(?i)\\bno\\s+\\w+,\\s*no\\s+\\w+/\n", "No fuss, no muss."), ["No fuss, no muss"])
@@ -218,12 +269,12 @@ class FindTest(unittest.TestCase):
         self.assertEqual([h["found"] for h in hits], ["stands as", "serves as"])
 
     def test_two_patterns_at_one_start_give_one_hit(self):
-        family = {"name": "x", "phrasing": "p", "compiled": [re.compile(r"\s*foo   bar\w*"), re.compile(r"foo")]}
+        family = {"name": "x", "phrasing": "p", "compiled": [(re.compile(r"\s*foo   bar\w*"), 0), (re.compile(r"foo"), 0)]}
         (hit,) = bans.find(*governed.flat("One.\n\nfoo   bar" + "x" * 100), [family], ())
         self.assertEqual((hit["found"], hit["line"]), (("foo bar" + "x" * 100)[:80], 3))
 
     def test_bullet_after_blank_lines_has_its_own_line(self):
-        family = {"name": "x", "phrasing": "p", "compiled": [re.compile(r"(?m)^\s*- \*\*Label")]}
+        family = {"name": "x", "phrasing": "p", "compiled": [(re.compile(r"(?m)^\s*- \*\*Label"), 0)]}
         (hit,) = bans.find(*governed.flat("Intro.\n\n\n- **Label:** text"), [family], ())
         self.assertEqual((hit["found"], hit["line"]), ("- **Label", 4))
 

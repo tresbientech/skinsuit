@@ -33,9 +33,7 @@ au cœur de
 au coeur de
 s'inscrit dans
 s'inscrivent dans
-s’inscrit dans
-s’inscrivent dans
-/(?i)\btémoigne\s+(?:de|d['’])/
+/(?i)\btémoigne\s+(?:de|d')/
 met en lumière
 met en avant
 mettent en lumière

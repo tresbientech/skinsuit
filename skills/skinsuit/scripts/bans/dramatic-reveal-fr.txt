@@ -5,7 +5,6 @@
 ! Match: Il s'avère que le cache est vide.
 ! Clean: Le problème vient du cache.
 il s'avère que
-il s’avère que
 le vrai problème
 le vrai souci
 le vrai enjeu

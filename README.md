@@ -232,9 +232,16 @@ leverag*
   `!` line with another key. Blank lines are skipped.
 - A line between two slashes, such as `/(?i)\bfoo\b/`, is a Python regular
   expression. It gets no flag.
-- Any other line is a plain entry. Case does not matter, whole words match,
-  and a blank matches any run of white space, line breaks included. A
-  `*` inside a word stands for any letters.
+- skinsuit normalizes the text and the entries (NFKC, `’` to `'`, `ß` to
+  `ss`). Write a `/regex/` line against the normalized text, with `'`.
+- Any other line is a plain entry. Case does not matter, and a blank matches
+  any run of white space, line breaks included. The edges of an entry follow
+  its first and last characters. A letter of a script with spaces gets a word
+  edge. A character of Chinese, Japanese, Thai, Lao, Khmer or Myanmar matches
+  inside a word.
+- A `*` in a plain entry stands for letters and combining marks.
+- An entry hits at every start that it matches, so that two entries that
+  overlap both hit.
 - A line that starts with `@@` is an exception. The rest of the line is a
   plain entry or a `/regex/`. A hit is dropped when one match
   of an exception contains it. With `@@deep dive into the heap`, the entry `deep dive`

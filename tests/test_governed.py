@@ -143,6 +143,11 @@ class FlatTest(unittest.TestCase):
     def test_crlf_line_ends(self):
         self.assertEqual(governed.flat(f"Before.\r\n```\r\n{TELL}\r\n```\r\nAfter.")[0], "Before.\n\nAfter.")
 
+    def test_flat_folds_width_apostrophe_and_eszett_and_keeps_the_line_map(self):
+        flat, lines = governed.flat("\uff21\uff29\nl\u2019id\u00e9e\n\nStra\u00dfe")
+        self.assertEqual(flat, "AI\nl'id\u00e9e\n\nStrasse")
+        self.assertEqual(lines, [1, 2, 3, 4])
+
     def test_flat_has_the_source_line_of_each_line(self):
         text = "---\nname: draft\n---\nOne.\n```\ncode\n```\nTwo.\n"
         self.assertEqual(governed.flat(text), ("\nOne.\n\nTwo.\n", [1, 4, 5, 8, 9]))

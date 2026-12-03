@@ -2,9 +2,11 @@
 
 import collections
 import functools
+import itertools
 import json
 import pathlib
 import re
+import unicodedata
 
 import governed
 import root
@@ -18,17 +20,60 @@ MIN_STOPWORDS = 8
 KEYS = {"Family": "name", "Lang": "lang", "Phrasing": "phrasing", "Block": "block", "Match": "match", "Clean": "clean"}
 
 
+def _marks():
+    """The code points of the categories Mn and Mc below U+20000, as ranges for a character class."""
+    ranges, first = [], None
+    for code in range(0x20001):
+        mark = code < 0x20000 and unicodedata.category(chr(code)) in ("Mn", "Mc")
+        if mark and first is None:
+            first = code
+        elif not mark and first is not None:
+            ranges.append(f"{chr(first)}-{chr(code - 1)}")
+            first = None
+    return "".join(ranges)
+
+
+MARKS = _marks()
+INSIDE = f"[\\w{MARKS}]"
+STAR = f"(?:[^\\W\\d_]|[{MARKS}])*"
+# Scripts written without spaces: an entry that ends in one matches inside a word.
+NO_SPACE = ("CJK", "HIRAGANA", "KATAKANA", "IDEOGRAPHIC", "THAI", "LAO", "KHMER", "MYANMAR")
+
+
+def closed(char):
+    """True when the edge character is a word character of a script with spaces."""
+    return bool(re.match(INSIDE, char)) and not unicodedata.name(char, "").startswith(NO_SPACE)
+
+
 def plain(entry):
-    """The pattern of a plain line: no case, words joined by blanks, and `*` inside a word for letters."""
-    body = r"\s+".join(re.escape(word).replace(r"\*", r"[^\W\d_]*") for word in entry.split())
-    left = r"(?<!\w)" if re.match(r"\w", entry) else ""
-    right = r"(?!\w)" if re.search(r"\w$", entry) else ""
-    return re.compile("(?i)" + left + body + right)
+    """The lookbehind and the rest of the pattern of a normalized plain line.
+
+    An edge character of a script with spaces gets a word edge. A `*` stands for letters and marks.
+    """
+    words = r"\s+".join(re.escape(word).replace(r"\*", STAR) for word in entry.split())
+    left = f"(?<!{INSIDE})" if closed(entry[0]) else ""
+    right = f"(?!{INSIDE})" if closed(entry[-1]) else ""
+    return left, words + right
+
+
+def alternation(entries):
+    """One pattern for the plain entries (length, left, rest): the longest first, and one lookbehind
+    for adjacent entries that share it.
+
+    The lookahead gives a match at every start, so overlapping entries both hit.
+    """
+    branches = []
+    ordered = sorted(entries, key=lambda entry: -entry[0])
+    for left, group in itertools.groupby(ordered, key=lambda entry: entry[1]):
+        rests = [rest for _, _, rest in group]
+        branches.append(f"{left}(?:{'|'.join(rests)})" if left else "|".join(rests))
+    return re.compile(f"(?=({'|'.join(branches)}))", re.IGNORECASE)
 
 
 def read_list(path):
     """The family of one ban list, with its patterns compiled."""
     family = {"block": False, "match": [], "clean": [], "compiled": [], "exceptions": []}
+    entries = []
     seen = set()
     for number, line in enumerate(pathlib.Path(path).read_text(encoding="utf-8").splitlines(), 1):
         def fail(problem):
@@ -37,7 +82,7 @@ def read_list(path):
         key, _, value = line[1:].partition(":")
         key, value = key.strip(), value.strip()
         if line.startswith("!"):
-            if family["compiled"] or family["exceptions"] or key not in KEYS:
+            if family["compiled"] or family["exceptions"] or entries or key not in KEYS:
                 continue
             if not value:
                 fail(f"{key} is empty")
@@ -59,13 +104,25 @@ def read_list(path):
         elif line:
             exception = line.startswith("@@")
             entry = line[2:].strip() if exception else line
-            try:
-                pattern = re.compile(entry[1:-1]) if len(entry) > 1 and entry[0] == entry[-1] == "/" else plain(entry)
-            except re.error as e:
-                fail(f"the regex does not compile: {e}")
-            if pattern.fullmatch(""):
+            if len(entry) > 1 and entry[0] == entry[-1] == "/":
+                try:
+                    pattern = re.compile(entry[1:-1])
+                except re.error as e:
+                    fail(f"the regex does not compile: {e}")
+                if pattern.fullmatch(""):
+                    fail("the pattern matches the empty string")
+                family["exceptions" if exception else "compiled"].append(pattern if exception else (pattern, 0))
+                continue
+            entry = governed.norm(entry).strip()
+            if not entry.strip("*"):
                 fail("the pattern matches the empty string")
-            family["exceptions" if exception else "compiled"].append(pattern)
+            left, rest = plain(entry)
+            if exception:
+                family["exceptions"].append(re.compile(left + rest, re.IGNORECASE))
+            else:
+                entries.append((len(entry), left, rest))
+    if entries:
+        family["compiled"].insert(0, (alternation(entries), 1))
     for key in ("Family", "Lang", "Phrasing"):
         if key not in seen:
             raise ValueError(f"{path}: {key} is missing")
@@ -125,12 +182,12 @@ def find(flat, lines, families, exceptions):
     hits = []
     for source, family in enumerate(families):
         found = {}
-        for pattern in family["compiled"]:
+        for pattern, group in family["compiled"]:
             for m in pattern.finditer(flat):
-                raw = m.group(0)
+                raw = m.group(group)
                 # A pattern that starts with \s can begin on a blank line above the hit.
-                start = m.start() + len(raw) - len(raw.lstrip())
-                if not any(s <= start and m.end() <= e for s, e in spans):
+                start = m.start(group) + len(raw) - len(raw.lstrip())
+                if not any(s <= start and m.end(group) <= e for s, e in spans):
                     found.setdefault(start, " ".join(raw.split())[:80])
         hits += [
             {"family": family["name"], "phrasing": family["phrasing"], "found": text,

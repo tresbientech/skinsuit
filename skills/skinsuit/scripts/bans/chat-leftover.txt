@@ -8,7 +8,6 @@
 ! Clean: The diff certainly applies.
 youre absolutely right
 you're absolutely right
-you’re absolutely right
 /(?m)(?:^|(?<=[.!?] ))Certainly!/
 I hope this helps
 great question

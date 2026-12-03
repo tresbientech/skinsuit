@@ -148,4 +148,4 @@ were not simply
 /(?i)\bit'?s\s+not\s+[^.!?\n]{1,60},\s*it'?s\b/
 /(?i)\bno\s+\w+,\s*no\s+\w+/
 /(?i),\s+no\s+\w+ing(?=[.;!?]|$)/
-/(?m)(?:^|(?<=[.!?] ))(?i:it|this|that)(?:['’]s|\s+is|\s+was)\s+not\s+[^.!?\n]{1,60},\s*(?i:it|this|that)(?:['’]s|\s+is|\s+was)\b/
+/(?m)(?:^|(?<=[.!?] ))(?i:it|this|that)(?:'s|\s+is|\s+was)\s+not\s+[^.!?\n]{1,60},\s*(?i:it|this|that)(?:'s|\s+is|\s+was)\b/

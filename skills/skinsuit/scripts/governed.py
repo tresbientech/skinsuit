@@ -6,6 +6,7 @@ is read: a False hit costs less than a hidden tell.
 """
 
 import re
+import unicodedata
 
 MARKER = r"(?:[-*+]|\d+[.)])"
 INLINE_CODE = re.compile(r"`[^`\n]*`")
@@ -104,8 +105,17 @@ def classify(lines):
     return kinds
 
 
+FOLD = str.maketrans({"’": "'", "ʼ": "'", "ß": "ss", "ẞ": "ss", "\u00ad": None, "\u200b": None, "ـ": None})
+
+
+def norm(text):
+    """The text as the Ban families read it: NFKC, a straight apostrophe, ss for ß, no soft hyphen,
+    zero-width space or tatweel. An entry of a ban list goes through the same function."""
+    return unicodedata.normalize("NFKC", text).translate(FOLD)
+
+
 def flat(text):
-    """The flat text, and the source line (from 1) of each of its lines.
+    """The normalized flat text, and the source line (from 1) of each of its lines.
 
     A prose line stays one line, with each inline code span as one space. A
     run of exempt lines and headings is one empty line, because a Ban family
@@ -121,7 +131,7 @@ def flat(text):
             out.append("")
             source.append(number)
         previous = kind
-    return "\n".join(out), source
+    return norm("\n".join(out)), source
 
 
 def sections(text):
