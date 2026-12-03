@@ -77,6 +77,15 @@ class StaticTest(unittest.TestCase):
         problems = self.sources("! Source: skinsuit\nfoo\n! Source: acme, MIT, https://example.org/a.yml\n", "acme")
         self.assertIn("x.txt line 5", problems[0])
 
+    def test_misspelled_source_line_fails(self):
+        for line in ("!Source: acme", "! Source acme", "! source: acme", "! SOURCE : acme"):
+            with self.subTest(line=line):
+                problems = self.sources(f"! Source: skinsuit\nfoo\n{line}\nbar\n")
+                self.assertIn("x.txt line 5", problems[0])
+
+    def test_source_name_with_a_path_fails(self):
+        self.assertEqual(len(self.sources("! Source: ../acme, MIT, https://example.org/a.yml\nbar\n", "../acme")), 1)
+
     def test_list_without_source_lines_passes(self):
         self.assertEqual(self.sources("foo\n"), [])
 

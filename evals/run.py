@@ -142,19 +142,18 @@ def frontmatter_problems(text, folder):
 
 
 def source_problems(folder):
-    """The credit problems of the lists in folder: each `! Source:` line is `skinsuit` or has a name, an
-    accepted SPDX id and an https URL, a named source has its license text in LICENSES/, an entry comes
-    after a `! Source:` line when the file has one, and no section is empty."""
     problems = []
     for path in sorted(folder.glob("*.txt")):
-        lines = path.read_text(encoding="utf-8").splitlines()
-        if not any(line.startswith("! Source:") for line in lines):
+        lines = [line.strip() for line in path.read_text(encoding="utf-8").splitlines()]
+        if not any(re.match(r"!\s*source\b", line, re.I) for line in lines):
             continue
         opened = None
         entries = {}
         for number, line in enumerate(lines, 1):
             where = f"{path.name} line {number}"
-            if line.startswith("! Source:"):
+            if re.match(r"!\s*source\b", line, re.I) and not line.startswith("! Source:"):
+                problems.append(f"{where}: write a source line as `! Source: ...`")
+            elif line.startswith("! Source:"):
                 opened = number
                 entries[opened] = 0
                 fields = [f.strip() for f in line.partition(":")[2].split(",")]
@@ -164,9 +163,11 @@ def source_problems(folder):
                     problems.append(f"{where}: a source is `skinsuit` or `name, SPDX id, URL`")
                     continue
                 name, spdx, url = fields
+                if not re.fullmatch(r"[a-z0-9-]+", name):
+                    problems.append(f"{where}: a source name has only a-z, 0-9 and -")
                 if spdx not in SPDX_IDS:
                     problems.append(f"{where}: {spdx!r} is not one of {', '.join(SPDX_IDS)}")
-                if not url.startswith("https://"):
+                if not re.fullmatch(r"https://\S+", url):
                     problems.append(f"{where}: the URL must start with https://")
                 if not (folder / "LICENSES" / f"{name}.txt").is_file():
                     problems.append(f"{where}: LICENSES/{name}.txt is missing")
