@@ -344,5 +344,5 @@ MIT. See `LICENSE.txt`. Each file of the
 [corpus](https://github.com/tresbientech/skinsuit/tree/dev/evals/corpus) has
 its own license, which its `SOURCES.md` lists. The marker lists in
 `skills/skinsuit/scripts/markers/` are a copy of a release of SlopMarkers,
-under GPL-3.0. Each imported marker entry has the license of its source, in
+under GPL-3.0-or-later. Each imported marker entry has the license of its source, in
 `skills/skinsuit/scripts/markers/LICENSES/`.

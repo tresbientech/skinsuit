@@ -25,7 +25,7 @@ own, with a header in each list and a release per version.
   the credit lines that the static check S14 of skinsuit checked before.
 - skinsuit tests the `Match` and `Clean` lines and the corpus on the copy, at
   each sync.
-- SlopMarkers is under GPL-3.0. The copy in skinsuit is under that license too,
+- SlopMarkers is under GPL-3.0-or-later. The copy in skinsuit is under that license too,
   with its text in `markers/LICENSES/slopmarkers.txt`. The rest of skinsuit is MIT.
 - The entries written for SlopMarkers itself have the credit
   `! Source: slopmarkers`.
@@ -42,7 +42,7 @@ own, with a header in each list and a release per version.
 - The CI of SlopMarkers clones skinsuit and runs its tests and corpus on the
   lists. That ties the lists to one reader. The EasyList and AdGuard teams
   lint only the syntax in their list repos, with FOP and aglint.
-- MIT for SlopMarkers. The owner chose GPL-3.0, the license of the lists of
+- MIT for SlopMarkers. The owner chose GPL-3.0-or-later. GPL-3.0 is the license of the lists of
   uBlock Origin, AdGuard and HaGeZi.
 
 ## Consequences
