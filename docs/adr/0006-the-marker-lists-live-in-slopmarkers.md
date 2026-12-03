@@ -9,11 +9,10 @@ own, with a header in each list and a release per version.
 
 - The repo `tresbientech/SlopMarkers` has the lists in `markers/<lang>/<family>.txt`,
   with their history from skinsuit. Changes of a list go there.
-- Each list has the header lines of a filter list for ad blockers: `Homepage`,
-  `License`, `Issues`, `Version` and `Last modified`. The reader of skinsuit
-  skips them.
-- A date tag, such as `2026.12.03`, publishes a release. Its workflow fills
-  `%version%` and `%timestamp%` and publishes `slopmarkers-<tag>.tar.gz`.
+- A date tag, such as `2026.12.03`, publishes a release. Its workflow adds the
+  header lines of a filter list for ad blockers to each list: `Homepage`,
+  `License`, `Issues`, `Version` and `Last modified`. Then it publishes
+  `slopmarkers-<tag>.tar.gz`. The reader of skinsuit skips those lines.
 - skinsuit ships a copy of one release in `skills/skinsuit/scripts/markers/`,
   so that the hook runs offline. A maintainer runs
   `scripts/sync_markers.py TAG` by hand, and the script writes the copy and the
@@ -27,9 +26,9 @@ own, with a header in each list and a release per version.
   each sync.
 - SlopMarkers is under GPL-3.0-or-later. The copy in skinsuit is under that license too,
   with its text in `markers/LICENSES/slopmarkers.txt`. The rest of skinsuit is MIT.
-- The entries written for SlopMarkers itself have the credit
-  `! Source: slopmarkers`.
-- The stopwords stay in skinsuit.
+- The entries above the first `! Source:` line of a list are written for
+  SlopMarkers.
+- The stopwords are still in skinsuit.
 
 ## Considered options
 
