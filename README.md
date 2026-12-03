@@ -145,9 +145,11 @@ session, and the model drops the rules. Send `skinsuit` to turn it on again.
 ## The Gate
 
 By default, the Gate reminds: it lists the hits of a reply with the next
-prompt. With `"gate": "block"` in the settings, a reply with a hit of a
-blocking family is rewritten at once. The rewrite only gets reminders, so a
-reply is never blocked twice.
+prompt. Every family checks every reply. With `"gate": "block"` in the
+settings, a reply is rewritten at once when a blocking family hits it. The
+detected language must be one of the languages of that family. A reply with no
+detected language only reminds. The rewrite only gets reminders, so a reply is
+never blocked twice.
 
 Once the parser is installed, the Gate also parses each English reply in the
 background. Its hits for noun stacks, a dropped `that`, inanimate subjects and
@@ -221,7 +223,8 @@ leverag*
 ```
 
 - The header keys are `Family`, `Lang`, `Phrasing`, `Block`, `Match` and
-  `Clean`. `Family`, `Lang` and `Phrasing` appear once. `Match` and `Clean`
+  `Clean`. `Family`, `Lang` and `Phrasing` appear once. `Lang` takes one code,
+  a comma list such as `en, fr`, or `any`. `Match` and `Clean`
   appear one or more times. A `Match` line has a text that the family must
   hit, and a `Clean` line has a text that it must pass. `Block` is `true` or
   `false`, and `false` is the default.
@@ -282,8 +285,7 @@ options.
 The command reads the settings files of the section "Settings". It looks for
 `.skinsuit.json` from the repo upward, or from the folder of the first file.
 It prints the path of each settings file that it read. A family set to `off`
-there is not checked. Each file gets the families of its language and of any
-language, or every family when no language is detected.
+there is not checked. Every family that is on checks every file.
 
 The parser checks for readable sentences run on English files and on files
 with no detected language. They run through the parser parts, which `check`

@@ -22,8 +22,8 @@ class CorpusTest(unittest.TestCase):
     def test_shipped_families_pass_with_one_line_each(self):
         result = corpus()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        names = [f["name"] for f in bans.load(*bans.LISTS)]
-        self.assertEqual([line.split()[0] for line in result.stdout.splitlines()], names)
+        pairs = [(f["name"], tag) for f in bans.load(*bans.LISTS) for tag in f["lang"]]
+        self.assertEqual([tuple(line.split()[:2]) for line in result.stdout.splitlines()], pairs)
 
     def test_blocking_family_over_the_limit_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -32,7 +32,7 @@ class CorpusTest(unittest.TestCase):
             result = corpus(path)
         self.assertEqual(result.returncode, 1)
         over = [line for line in result.stdout.splitlines() if "OVER THE LIMIT" in line]
-        self.assertEqual([line.split()[0] for line in over], ["em-dash"])
+        self.assertEqual([tuple(line.split()[:2]) for line in over], [("em-dash", "en"), ("em-dash", "fr")])
 
     def test_blocking_family_without_a_corpus_fails(self):
         header = "! Family: {}\n! Lang: xx\n! Phrasing: Fix it.\n{}! Match: a\n! Clean: b\n{}\n"
@@ -42,8 +42,17 @@ class CorpusTest(unittest.TestCase):
             hint.write_text(header.format("hint-xx", "", "qqz"), encoding="utf-8")
             result = corpus(tell, hint)
         self.assertEqual(result.returncode, 1)
-        over = [line.split()[0] for line in result.stdout.splitlines() if "OVER THE LIMIT" in line]
-        self.assertEqual(over, ["tell-xx"])
+        over = [tuple(line.split()[:2]) for line in result.stdout.splitlines() if "OVER THE LIMIT" in line]
+        self.assertEqual(over, [("tell-xx", "xx")])
+
+    def test_blocking_family_of_two_languages_fails_on_the_one_without_a_corpus(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "tell.txt"
+            path.write_text("! Family: tell\n! Lang: en, xx\n! Phrasing: Fix it.\n! Block: true\n! Match: a\n! Clean: b\nzzq\n", encoding="utf-8")
+            result = corpus(path)
+        self.assertEqual(result.returncode, 1)
+        rows = {tuple(line.split()[:2]): "OVER THE LIMIT" in line for line in result.stdout.splitlines()}
+        self.assertEqual(rows, {("tell", "en"): False, ("tell", "xx"): True})
 
     def test_every_file_has_its_source(self):
         sources = (CORPUS / "SOURCES.md").read_text(encoding="utf-8")

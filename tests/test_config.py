@@ -15,6 +15,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 HOOK = ROOT / "skills" / "skinsuit" / "scripts" / "hook.py"
 COPULA = "The class serves as a base for the parser, and the tests of the module use it for the checks."
 DASH = "The class is a base for the parser — and the tests of the module use it for the checks."
+FRENCH = "Il s'avère que le fichier de configuration est dans le dossier, et que la commande ne le lit pas."
+FRENCH_COPULA = "Le fichier de configuration est dans le dossier, et la commande ne le lit pas, car la classe serves as une base."
 GERMAN = "Die Klasse ist die Basis für den Parser, und die Tests des Moduls nutzen sie für die Prüfung der Daten und der Regeln."
 
 
@@ -98,6 +100,43 @@ class ConfigTest(unittest.TestCase):
     def test_reply_with_no_language_only_reminds(self):
         self.write(self.user / "config.json", {"gate": "block"})
         self.assertIn("copula-substitute", self.reminder("The class serves as a base."))
+
+    def hook_log(self):
+        return [json.loads(line) for line in (self.root / "state" / "skinsuit" / "hook.log").read_text().splitlines()]
+
+    def test_french_reply_with_an_english_hit_only_reminds(self):
+        self.write(self.user / "config.json", {"gate": "block"})
+        self.assertIn("copula-substitute", self.reminder(FRENCH_COPULA))
+        self.assertEqual(self.hook_log()[0]["lang"], "fr")
+
+    def test_english_reply_with_the_same_hit_blocks(self):
+        self.write(self.user / "config.json", {"gate": "block"})
+        self.assertEqual(self.hook("reply", last_assistant_message=COPULA)["decision"], "block")
+
+    def test_mixed_reply_reminds_the_families_of_both_languages(self):
+        context = self.reminder(COPULA + "\n\n" + FRENCH)
+        self.assertEqual(self.hook_log()[0]["lang"], "fr")
+        self.assertIn("copula-substitute", context)
+        self.assertIn("dramatic-reveal-fr", context)
+
+    def test_user_list_for_two_languages_blocks_in_both(self):
+        self.write(self.project / "mine.txt", "! Family: shiny-xx\n! Lang: en, fr\n! Phrasing: Name the thing.\n! Block: true\n"
+                   "! Match: A shiny tool.\n! Clean: A tool.\nshiny\n")
+        self.write(self.project / ".skinsuit.json", {"bans": ["mine.txt"]})
+        self.write(self.user / "config.json", {"gate": "block"})
+        for reply in ("The shiny class is a base for the parser, and the tests of the module use it for the checks.",
+                      "Le shiny fichier de configuration est dans le dossier, et la commande ne le lit pas dans la session."):
+            with self.subTest(reply):
+                self.assertEqual(self.hook("reply", last_assistant_message=reply)["decision"], "block")
+
+    def test_two_lists_with_one_name_decide_by_their_own_language(self):
+        self.write(self.project / "mine.txt", "! Family: copula-substitute\n! Lang: fr\n! Phrasing: Dis la chose.\n! Block: true\n"
+                   "! Match: Le socle fait office de base.\n! Clean: Le socle est une base.\nfait office de\n")
+        self.write(self.project / ".skinsuit.json", {"bans": ["mine.txt"]})
+        self.write(self.user / "config.json", {"gate": "block"})
+        self.assertIn("copula-substitute", self.reminder(FRENCH_COPULA))
+        french = "Le fichier de configuration est dans le dossier, et la commande ne le lit pas, car la classe fait office de base."
+        self.assertEqual(self.hook("reply", last_assistant_message=french)["decision"], "block")
 
     def test_family_without_block_only_reminds(self):
         self.write(self.user / "config.json", {"gate": "block"})

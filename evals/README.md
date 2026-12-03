@@ -42,7 +42,7 @@ The cases W01 to W06 reuse situations from a session published by webchick at
 https://webchick.tech/that-time-i-cyber-bullied-claude-into-blue-teaming.
 
 An arm whose name ends in `+gate`, such as `current+gate`, also runs the Gate
-on each answer: the bans of its language, and the parser for an English answer.
+on each answer: every ban family, and the parser for an English answer.
 When they find hits, the model gets its prompt, its answer and the hits in the
 words of the hook, and the judges score its second answer. The row keeps the
 first answer and the hits. The default models are two from codex, two

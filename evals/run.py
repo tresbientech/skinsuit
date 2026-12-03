@@ -164,18 +164,19 @@ def static(spec):
 
 
 def corpus(families):
-    """Per family: hits, words and hits per 10,000 words, over the corpus files
-    of its language. The prefix of a file name is its language."""
+    """One row per family and per tag of its languages: hits, words and hits per 10,000 words,
+    over the corpus files of that tag. The prefix of a file name is its language; `any` reads every file."""
     texts = {}
     for path in sorted(CORPUS.glob("*.txt")):
         texts.setdefault(path.name.split("-")[0], []).append(governed.flat(path.read_text(encoding="utf-8")))
     exceptions = tuple(p for f in families for p in f["exceptions"])
     rows = []
     for family in families:
-        prose = [t for lang, of_lang in texts.items() if bans.select([family], lang) for t in of_lang]
-        words = sum(len(WORD.findall(flat)) for flat, _ in prose)
-        hits = sum(len(bans.find(flat, lines, [family], exceptions)) for flat, lines in prose)
-        rows.append((family, hits, words, hits * 10_000 / words if words else None))
+        for tag in family["lang"]:
+            prose = [t for lang, of_lang in texts.items() if tag in (lang, "any") for t in of_lang]
+            words = sum(len(WORD.findall(flat)) for flat, _ in prose)
+            hits = sum(len(bans.find(flat, lines, [family], exceptions)) for flat, lines in prose)
+            rows.append((family, tag, hits, words, hits * 10_000 / words if words else None))
     return rows
 
 
@@ -273,7 +274,7 @@ def judge_of(name, spec):
 
 
 class Gate:
-    """The checks of the Gate on a reply: the bans of its language, and the parser for an English
+    """The checks of the Gate on a reply: every ban family, and the parser for an English
     reply once the parser is installed. Each reply starts one run of the parser runtime."""
 
     def __init__(self, settings):
@@ -716,12 +717,12 @@ def main():
 
     if args.mode == "corpus":
         over = 0
-        for family, hits, words, rate_ in corpus(bans.load(*(args.bans_files or bans.LISTS))):
+        for family, tag, hits, words, rate_ in corpus(bans.load(*(args.bans_files or bans.LISTS))):
             blocks = family["block"]
             bad = blocks and (rate_ is None or rate_ > BLOCK_LIMIT)
             over += bad
             shown = "-" if rate_ is None else f"{rate_:.2f}"
-            print(f"{family['name']:26} {family['lang']:3} {hits:4} hits {words:6} words {shown:>6} per 10,000"
+            print(f"{family['name']:26} {tag:3} {hits:4} hits {words:6} words {shown:>6} per 10,000"
                   + ("  block" if blocks else "") + ("  OVER THE LIMIT" if bad else ""))
         return 1 if over else 0
 

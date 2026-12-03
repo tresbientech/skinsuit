@@ -49,7 +49,13 @@ def read_list(path):
             seen.add(key)
             if key == "Block" and value not in ("true", "false"):
                 fail("Block must be true or false")
-            family[KEYS[key]] = value == "true" if key == "Block" else value
+            if key == "Lang":
+                tags = tuple(tag.strip() for tag in value.split(","))
+                if "" in tags:
+                    fail("Lang has an empty tag")
+                family["lang"] = tags
+            else:
+                family[KEYS[key]] = value == "true" if key == "Block" else value
         elif line:
             exception = line.startswith("@@")
             entry = line[2:].strip() if exception else line
@@ -96,12 +102,17 @@ def detect(flat, stopwords):
     return ranked[0][0]
 
 
+def speaks(family, language):
+    """True when the family covers the language, by name or through `any`."""
+    return language in family["lang"] or "any" in family["lang"]
+
+
 def select(families, language):
     """The families of that language and of any language, or every family when
     no language is detected."""
     if language is None:
         return list(families)
-    return [f for f in families if f["lang"] in (language, "any")]
+    return [f for f in families if speaks(f, language)]
 
 
 def find(flat, lines, families, exceptions):
@@ -112,7 +123,7 @@ def find(flat, lines, families, exceptions):
     """
     spans = [m.span() for p in exceptions for m in p.finditer(flat)]
     hits = []
-    for family in families:
+    for source, family in enumerate(families):
         found = {}
         for pattern in family["compiled"]:
             for m in pattern.finditer(flat):
@@ -123,7 +134,7 @@ def find(flat, lines, families, exceptions):
                     found.setdefault(start, " ".join(raw.split())[:80])
         hits += [
             {"family": family["name"], "phrasing": family["phrasing"], "found": text,
-             "line": lines[flat.count("\n", 0, start)], "start": start}
+             "line": lines[flat.count("\n", 0, start)], "start": start, "source": source}
             for start, text in sorted(found.items())
         ]
     return hits
@@ -138,14 +149,13 @@ def first(hits):
 
 
 def gate(text, settings):
-    """The language of a Chat reply, and the first hit of each family of that language."""
-    flat, lines = governed.flat(text)
-    language = detect(flat, settings["stopwords"])
-    return language, first(find(flat, lines, select(settings["families"], language), settings["exceptions"]))
+    """The language of a Chat reply, and the first hit of each family."""
+    language, hits = scan(text, settings)
+    return language, first(hits)
 
 
 def scan(text, settings):
     """The language of a file, and every hit."""
     flat, lines = governed.flat(text)
     language = detect(flat, settings["stopwords"])
-    return language, find(flat, lines, select(settings["families"], language), settings["exceptions"])
+    return language, find(flat, lines, settings["families"], settings["exceptions"])

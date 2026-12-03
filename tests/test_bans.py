@@ -31,7 +31,8 @@ class BansTest(unittest.TestCase):
             with self.subTest(family["name"]):
                 self.assertTrue(family["match"])
                 self.assertTrue(family["clean"])
-                self.assertIn(family["lang"], languages)
+                for tag in family["lang"]:
+                    self.assertIn(tag, languages)
 
     def test_each_match_hits_its_family(self):
         for family in FAMILIES:
@@ -78,7 +79,17 @@ class ReadListTest(unittest.TestCase):
     def test_header_fills_the_family(self):
         family = self.family("! Family: x\n! Lang: en\n! Phrasing: Fix it.\n! Match: a\n! Match: c\n! Clean: b\nfoo\n")
         self.assertEqual({k: family[k] for k in ("name", "lang", "phrasing", "block", "match", "clean")},
-                         {"name": "x", "lang": "en", "phrasing": "Fix it.", "block": False, "match": ["a", "c"], "clean": ["b"]})
+                         {"name": "x", "lang": ("en",), "phrasing": "Fix it.", "block": False, "match": ["a", "c"], "clean": ["b"]})
+
+    def test_lang_is_a_comma_list(self):
+        family = self.family("! Family: x\n! Lang: en, fr\n! Phrasing: p\n! Match: a\n! Clean: b\nfoo\n")
+        self.assertEqual(family["lang"], ("en", "fr"))
+
+    def test_empty_lang_tag_names_the_line(self):
+        for value in ("en,,fr", "en,"):
+            with self.subTest(value):
+                with self.assertRaisesRegex(ValueError, "line 2: Lang has an empty tag"):
+                    self.family(f"! Family: x\n! Lang: {value}\n! Phrasing: p\n! Match: a\n! Clean: b\nfoo\n")
 
     def test_block_true(self):
         self.assertTrue(self.family(self.HEADER + "! Block: true\nfoo\n")["block"])
@@ -181,7 +192,17 @@ class ExceptionTest(unittest.TestCase):
 
 class FindTest(unittest.TestCase):
     def test_select_returns_the_language_and_any(self):
-        self.assertEqual({f["lang"] for f in bans.select(FAMILIES, "fr")}, {"fr", "any"})
+        families = [{"lang": ("fr",)}, {"lang": ("en",)}, {"lang": ("any",)}, {"lang": ("en", "fr")}]
+        self.assertEqual(bans.select(families, "fr"), [families[0], families[2], families[3]])
+
+    def test_speaks_on_any_and_on_a_list(self):
+        self.assertTrue(bans.speaks({"lang": ("any",)}, "xx"))
+        self.assertTrue(bans.speaks({"lang": ("en", "fr")}, "fr"))
+        self.assertFalse(bans.speaks({"lang": ("en", "fr")}, "de"))
+
+    def test_hit_has_the_index_of_its_family(self):
+        hits = find("Fast — and the wall stands as a border.")
+        self.assertEqual([FAMILIES[h["source"]]["name"] for h in hits], [h["family"] for h in hits])
 
     def test_select_returns_every_family_with_no_language(self):
         self.assertEqual(bans.select(FAMILIES, None), list(FAMILIES))
@@ -214,9 +235,10 @@ class FindTest(unittest.TestCase):
         hits = bans.first(find("Fast — and the wall stands as a border. The class serves as a base — yes."))
         self.assertEqual([(h["family"], h["found"]) for h in hits], [("copula-substitute", "stands as"), ("em-dash", "—")])
 
-    def test_english_families_skip_a_french_reply(self):
+    def test_english_families_hit_a_french_reply(self):
         reply = "Le fichier est robust, et la commande le lit dans le dossier de la session qui est ouverte."
-        self.assertEqual(bans.gate(reply, SETTINGS), ("fr", []))
+        language, hits = bans.gate(reply, SETTINGS)
+        self.assertEqual((language, [(h["family"], h["found"]) for h in hits]), ("fr", [("banned-vocab", "robust")]))
 
     def test_short_reply_runs_every_family(self):
         language, hits = bans.gate("Pushed — CI is green. The class serves as a base.", SETTINGS)
@@ -228,9 +250,10 @@ class FindTest(unittest.TestCase):
         self.assertIsNone(language)
         self.assertEqual([h["family"] for h in hits], ["banned-vocab", "copula-substitute"])
 
-    def test_scan_skips_the_english_families_on_a_french_text(self):
+    def test_scan_runs_the_english_families_on_a_french_text(self):
         reply = "Le fichier est robust, et la commande le lit dans le dossier de la session qui est ouverte."
-        self.assertEqual(bans.scan(reply, SETTINGS), ("fr", []))
+        language, hits = bans.scan(reply, SETTINGS)
+        self.assertEqual((language, [h["family"] for h in hits]), ("fr", ["banned-vocab"]))
 
     def test_scan_returns_every_hit_of_a_family(self):
         text = "The hook reads the reply from the host, and it stores the hits for the next prompt of the session.\n"

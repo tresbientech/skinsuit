@@ -62,10 +62,11 @@ class CheckTest(unittest.TestCase):
         out = self.run_check(self.write("a.md", CLEAN))
         self.assertIn(f"settings: {user}\nsettings: {project}\n", out.stderr)
 
-    def test_english_families_skip_a_french_file(self):
+    def test_english_families_hit_a_french_file(self):
         text = "# Titre\n\nLe fichier est robust, et la commande le lit dans le dossier de la session qui est ouverte.\n"
         out = self.run_check(self.write("a.md", text))
-        self.assertEqual(out.returncode, 0, out.stdout)
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertIn("a.md:3 banned-vocab: robust", out.stdout)
 
     def test_isolated_run_without_site_packages(self):
         for text, code in ((HIT, 1), (CLEAN, 0)):

@@ -1,5 +1,5 @@
 ! Family: em-dash
-! Lang: any
+! Lang: en, fr
 ! Phrasing: Comma, colon, parentheses, or a period.
 ! Block: false
 ! Match: Fast — and cheap.
