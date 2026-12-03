@@ -15,7 +15,8 @@ pattern, so rewrite the paragraph.
 | mid-2024 to mid-2025 | `align with`, `fostering`, `enhance`, `showcasing`, `highlighting`, `emphasizing` |
 | mid-2025 to mid-2026 | `enhance`, `showcasing`, `highlighting`, `emphasizing`, and praise of the sources (family 2) |
 | since mid-2026 | `challenge`, `clearer`, `dependable`, `echoed`, `foster`, `leverage`, `matters`, `multifaceted`, `practical`, `prioritize`, `quietly`, `steady`, `universally` |
-| any period | `robust`, `seamless`, `streamline`, `comprehensive`, `deep dive`, `Actually,` at the start of a sentence |
+| any period | `robust`, `seamless`, `streamline`, `comprehensive`, `deep dive` and `Actually,` at the start of a sentence |
+| marketing, any period | `game-changing`, `world-class`, `best-in-class`, `frictionless`, `transformative`, `empower`, `synergy`, `reimagine`, `thought leader`, `circle back around`; in French `incontournable`, `révolutionnaire`, `de classe mondiale`, `disruptif`, `sans friction`, `clé en main`, `à la pointe`, `synergie` |
 
 Replace the word with a concrete fact. The synonyms of a listed word are not
 tells. Most words since mid-2026 are common in human text, so only a
@@ -108,7 +109,8 @@ an edit.
   `Ultimately, ...`), a row of fragments (`No prior. No nostalgia.`), or a
   sentence after an example that explains what the example showed. End on the
   last fact.
-- Staged openings: `Let's dive in`, `Here's what you need to know`, and a
+- Staged openings: `Let's dive in`, `Here's what you need to know`,
+  `Here is the thing` (French: `Voici le truc`), and a
   lone `Honestly?` or `Look,`. The word `part` does this too:
   `the hard part is X`. State X.
 - Sayings that sound deep: `at its core`, `fundamentally`,

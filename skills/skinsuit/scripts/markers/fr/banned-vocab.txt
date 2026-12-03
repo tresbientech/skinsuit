@@ -1,0 +1,37 @@
+! Family: banned-vocab
+! Phrasing: Nomme la chose concrete.
+! Block: false
+! Match: Un cache robuste.
+! Match: Le chiffre témoigne des efforts.
+! Clean: Un cache stable.
+primordial
+primordiale
+primordiales
+primordiaux
+robuste
+rationaliser
+rationalisation
+rationalisé
+rationalisée
+fleuron
+pilier
+renommé
+renommée
+renommés
+renommées
+harmonieux
+sur-mesure
+crucial
+crucials
+cruciale
+cruciales
+de pointe
+au cœur de
+au coeur de
+s'inscrit dans
+s'inscrivent dans
+/(?i)\btémoigne\s+(?:de|d')/
+met en lumière
+met en avant
+mettent en lumière
+mettent en avant

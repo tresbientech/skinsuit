@@ -1,0 +1,9 @@
+! Family: vague-connection
+! Phrasing: Name the relation with a verb: founded, calls, owns, causes.
+! Block: true
+! Match: He is associated with the project.
+! Clean: Account linked to Google.
+! Clean: The association has three members.
+associated with
+in connection with
+in association with
