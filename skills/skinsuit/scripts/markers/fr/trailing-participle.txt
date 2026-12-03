@@ -1,5 +1,4 @@
-! Family: trailing-participle-fr
-! Lang: fr
+! Family: trailing-participle
 ! Phrasing: Coupe la proposition finale. Elle n'ajoute aucun fait.
 ! Block: true
 ! Match: Le cache a été ajouté, soulignant son importance.

@@ -32,7 +32,7 @@ EVALS = pathlib.Path(__file__).resolve().parent
 ROOT = EVALS.parent
 SKILL_DIR = ROOT / "skills" / "skinsuit"
 sys.path.insert(0, str(SKILL_DIR / "scripts"))
-import bans  # noqa: E402
+import markers  # noqa: E402
 import config  # noqa: E402
 import governed  # noqa: E402
 import hook  # noqa: E402
@@ -141,16 +141,17 @@ def frontmatter_problems(text, folder):
     return problems
 
 
-def source_problems(folder):
+def source_problems(lists, folder):
+    """The problems of the source lines of the marker lists (path, language), with the licenses in `folder`/LICENSES."""
     problems = []
-    for path in sorted(folder.glob("*.txt")):
+    for path, _ in lists:
         lines = [line.strip() for line in path.read_text(encoding="utf-8").splitlines()]
         if not any(re.match(r"!\s*source\b", line, re.I) for line in lines):
             continue
         opened = None
         entries = {}
         for number, line in enumerate(lines, 1):
-            where = f"{path.name} line {number}"
+            where = f"{path.relative_to(folder)} line {number}"
             if re.match(r"!\s*source\b", line, re.I) and not line.startswith("! Source:"):
                 problems.append(f"{where}: write a source line as `! Source: ...`")
             elif line.startswith("! Source:"):
@@ -176,7 +177,7 @@ def source_problems(folder):
                     problems.append(f"{where}: an entry comes before the first `! Source:` line")
                     break
                 entries[opened] += 1
-        problems += [f"{path.name} line {number}: the section has no entry" for number, count in entries.items() if not count]
+        problems += [f"{path.relative_to(folder)} line {number}: the section has no entry" for number, count in entries.items() if not count]
     return problems
 
 
@@ -196,8 +197,8 @@ def static(spec):
         elif kind == "order":
             first, second = text.find(a["first"]), text.find(a["second"])
             problem = None if 0 <= first < second else f"{a['first']!r} must come before {a['second']!r}"
-        elif kind == "ban_sources":
-            problem = "; ".join(source_problems(bans.BANS_DIR)) or None
+        elif kind == "marker_sources":
+            problem = "; ".join(source_problems(markers.LISTS, markers.MARKERS_DIR)) or None
         elif kind == "max_lines":
             count = len(text.splitlines())
             problem = None if count <= a["limit"] else f"{count} lines, over {a['limit']}"
@@ -211,27 +212,26 @@ def words(flat):
     """The word count of a flat text. A run of letters of a script without spaces counts half its letters,
     any other run counts 1, and a combining mark joins the run before it."""
     total = 0
-    for token in bans.WORD.findall(flat):
+    for token in markers.WORD.findall(flat):
         letters = (ch for ch in token if unicodedata.category(ch) not in ("Mn", "Mc"))
-        for spaceless, run in itertools.groupby(letters, lambda ch: bans.script(ch) in bans.NO_SPACE):
+        for spaceless, run in itertools.groupby(letters, lambda ch: markers.script(ch) in markers.NO_SPACE):
             total += len(list(run)) / 2 if spaceless else 1
     return total
 
 
 def corpus(families, folder):
-    """One row per family and per tag of its languages: hits, words and hits per 10,000 words,
-    over the corpus files of that tag. The prefix of a file name is its language; `any` reads every file."""
+    """One row per family: hits, words and hits per 10,000 words, over the corpus files of its language.
+    The prefix of a file name is its language; `any` reads every file."""
     texts = {}
     for path in sorted(folder.glob("*.txt")):
         texts.setdefault(path.name.split("-")[0], []).append(governed.flat(path.read_text(encoding="utf-8")))
     exceptions = tuple(p for f in families for p in f["exceptions"])
     rows = []
     for family in families:
-        for tag in family["lang"]:
-            prose = [t for lang, of_lang in texts.items() if tag in (lang, "any") for t in of_lang]
-            count = sum(words(flat) for flat, _ in prose)
-            hits = sum(len(bans.find(flat, lines, [family], exceptions)) for flat, lines in prose)
-            rows.append((family, tag, hits, count, hits * 10_000 / count if count else None))
+        prose = [t for lang, of_lang in texts.items() if family["lang"] in (lang, "any") for t in of_lang]
+        count = sum(words(flat) for flat, _ in prose)
+        hits = sum(len(markers.find(flat, lines, [family], exceptions)) for flat, lines in prose)
+        rows.append((family, hits, count, hits * 10_000 / count if count else None))
     return rows
 
 
@@ -329,18 +329,18 @@ def judge_of(name, spec):
 
 
 class Gate:
-    """The checks of the Gate on a reply: every ban family, and the parser for an English
+    """The checks of the Gate on a reply: every marker family, and the parser for an English
     reply once the parser is installed. Each reply starts one run of the parser runtime."""
 
     def __init__(self, settings):
         self.settings = settings
         self.parser = parser_parts.parts() if settings["parser"] else None
         if settings["parser"] and not self.parser:
-            print("The parser is not installed, so the gate runs the bans only.", file=sys.stderr)
+            print("The parser is not installed, so the gate runs the marker lists only.", file=sys.stderr)
 
     def hits(self, text):
-        _, top, found = bans.scan(text, self.settings)
-        hits = bans.first(found)
+        _, top, found = markers.scan(text, self.settings)
+        hits = hook.labelled(markers.first(found))
         if top == "en" and self.parser:
             with tempfile.TemporaryDirectory() as tmp:
                 src, out = pathlib.Path(tmp, "texts.json"), pathlib.Path(tmp, "found.json")
@@ -429,11 +429,11 @@ def behavioral(spec, arms, models, runs, judges, out, jobs):
 
 def checks(answer, case, settings):
     """The language and the top score of an answer, and its deterministic metrics, each True when the answer passes."""
-    language, top, hits = bans.scan(answer, settings)
-    hit = {h["family"] for h in hits}
+    language, top, hits = markers.scan(answer, settings)
+    hit = {(h["family"], h["lang"]) for h in hits}
     of = language or case_language(case, settings)
-    families = bans.select(settings["families"], of)
-    result = {f"ban:{f['name']}": f["name"] not in hit for f in families}
+    families = markers.select(settings["families"], of)
+    result = {f"marker:{f['lang']}:{f['name']}": (f["name"], f["lang"]) not in hit for f in families}
     lower = answer.lower()
     if case["facts"]:
         result["facts"] = all(any(o.lower() in lower for o in options) for options in case["facts"])
@@ -467,7 +467,7 @@ def parser_hits(answers):
 
 def case_language(case, settings):
     """The language of the input of a case, or None."""
-    return bans.detect(governed.flat(case["input"])[0], bans.stopwords(*settings["stopwords"]))[0]
+    return markers.detect(governed.flat(case["input"])[0], markers.stopwords(*settings["stopwords"]))[0]
 
 
 def case_languages(spec, settings):
@@ -739,12 +739,20 @@ def arm_text(value):
     return ("current" if base == "current" else path.stem) + suffix, path.read_text(encoding="utf-8"), gated
 
 
+def marker_list(value):
+    """(path, language) of a LANG=PATH argument."""
+    lang, sep, path = value.partition("=")
+    if not (lang and sep and path):
+        raise argparse.ArgumentTypeError(f"{value} is not LANG=PATH")
+    return pathlib.Path(path), lang
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="mode", required=True)
     sub.add_parser("static")
     c = sub.add_parser("corpus")
-    c.add_argument("bans_files", nargs="*", type=pathlib.Path, help="ban lists; the shipped ones when left out")
+    c.add_argument("marker_lists", nargs="*", type=marker_list, help="marker lists as LANG=PATH; the shipped ones when left out")
     c.add_argument("--folder", type=pathlib.Path, default=CORPUS, help="folder of the corpus files")
     b = sub.add_parser("behavioral")
     b.add_argument("--arm", action="append", type=arm_text,
@@ -774,12 +782,12 @@ def main():
 
     if args.mode == "corpus":
         over = 0
-        for family, tag, hits, count, rate_ in corpus(bans.load(*(args.bans_files or bans.LISTS)), args.folder):
+        for family, hits, count, rate_ in corpus(markers.load(*(args.marker_lists or markers.LISTS)), args.folder):
             blocks = family["block"]
             bad = blocks and (rate_ is None or rate_ > BLOCK_LIMIT)
             over += bad
             shown = "-" if rate_ is None else f"{rate_:.2f}"
-            print(f"{family['name']:26} {tag:3} {hits:4} hits {count:6.0f} words {shown:>6} per 10,000"
+            print(f"{family['name']:26} {family['lang']:3} {hits:4} hits {count:6.0f} words {shown:>6} per 10,000"
                   + ("  block" if blocks else "") + ("  OVER THE LIMIT" if bad else ""))
         return 1 if over else 0
 

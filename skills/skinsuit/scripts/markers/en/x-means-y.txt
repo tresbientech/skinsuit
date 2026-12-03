@@ -1,5 +1,4 @@
 ! Family: x-means-y
-! Lang: en
 ! Phrasing: Write an imperative, is, or the link itself: so, because, which causes.
 ! Block: false
 ! Match: A miss means a reload.

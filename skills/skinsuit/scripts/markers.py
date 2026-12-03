@@ -1,4 +1,4 @@
-"""Matcher for the regex bans, and the language of a text. Standard library only."""
+"""Matcher for the marker lists, and the language of a text. Standard library only."""
 
 import collections
 import functools
@@ -10,14 +10,17 @@ import unicodedata
 import governed
 import root
 
-BANS_DIR = root.SKILL / "scripts" / "bans"
-LISTS = tuple(sorted(BANS_DIR.glob("*.txt")))
+MARKERS_DIR = root.SKILL / "scripts" / "markers"
+LICENSES_DIR = MARKERS_DIR / "LICENSES"
+# The folder of a shipped list is its language.
+LISTS = tuple((path, folder.name) for folder in sorted(MARKERS_DIR.iterdir()) if folder != LICENSES_DIR
+              for path in sorted(folder.glob("*.txt")))
 # One or more stopword files per language; a new file there adds its language.
 STOPWORDS = tuple(sorted((root.SKILL / "scripts" / "stopwords").glob("*.txt")))
 KANA = 0.05
 MIN_SCORE = 3.0
 LEAD = 1.5
-KEYS = {"Family": "name", "Lang": "lang", "Phrasing": "phrasing", "Block": "block", "Match": "match", "Clean": "clean"}
+KEYS = {"Family": "name", "Phrasing": "phrasing", "Block": "block", "Match": "match", "Clean": "clean"}
 
 
 def _marks():
@@ -71,9 +74,9 @@ def alternation(entries):
     return re.compile(f"(?=({'|'.join(branches)}))", re.IGNORECASE)
 
 
-def read_list(path):
-    """The family of one ban list, with its patterns compiled."""
-    family = {"block": False, "match": [], "clean": [], "compiled": [], "exceptions": []}
+def read_list(path, lang):
+    """The family of one marker list in that language, with its patterns compiled."""
+    family = {"lang": lang, "block": False, "match": [], "clean": [], "compiled": [], "exceptions": []}
     entries = []
     seen = set()
     for number, line in enumerate(pathlib.Path(path).read_text(encoding="utf-8").splitlines(), 1):
@@ -82,6 +85,8 @@ def read_list(path):
         line = line.strip()
         key, _, value = line[1:].partition(":")
         key, value = key.strip(), value.strip()
+        if line.startswith("!") and key == "Lang":
+            fail("Lang is not a key of a marker list: the folder or the settings give the language")
         if line.startswith("!"):
             if family["compiled"] or family["exceptions"] or entries or key not in KEYS:
                 continue
@@ -95,13 +100,7 @@ def read_list(path):
             seen.add(key)
             if key == "Block" and value not in ("true", "false"):
                 fail("Block must be true or false")
-            if key == "Lang":
-                tags = tuple(tag.strip() for tag in value.split(","))
-                if "" in tags:
-                    fail("Lang has an empty tag")
-                family["lang"] = tags
-            else:
-                family[KEYS[key]] = value == "true" if key == "Block" else value
+            family[KEYS[key]] = value == "true" if key == "Block" else value
         elif line:
             exception = line.startswith("@@")
             entry = line[2:].strip() if exception else line
@@ -124,7 +123,7 @@ def read_list(path):
                 entries.append((len(entry), left, rest))
     if entries:
         family["compiled"].insert(0, (alternation(entries), 1))
-    for key in ("Family", "Lang", "Phrasing"):
+    for key in ("Family", "Phrasing"):
         if key not in seen:
             raise ValueError(f"{path}: {key} is missing")
     for key in ("Match", "Clean"):
@@ -134,9 +133,9 @@ def read_list(path):
 
 
 @functools.lru_cache(maxsize=None)
-def load(*paths):
-    """The family of each ban list, in order."""
-    return tuple(read_list(path) for path in paths)
+def load(*lists):
+    """The family of each marker list, from (path, language) pairs, in order."""
+    return tuple(read_list(path, lang) for path, lang in lists)
 
 
 def script(ch):
@@ -231,8 +230,8 @@ def detect(flat, stopwords):
 
 
 def speaks(family, language):
-    """True when the family covers the language, by name or through `any`."""
-    return language in family["lang"] or "any" in family["lang"]
+    """True when the family has the language or `any`."""
+    return family["lang"] in (language, "any")
 
 
 def select(families, language):
@@ -261,7 +260,7 @@ def find(flat, lines, families, exceptions):
                 if not any(s <= start and m.end(group) <= e for s, e in spans):
                     found.setdefault(start, " ".join(raw.split())[:80])
         hits += [
-            {"family": family["name"], "phrasing": family["phrasing"], "found": text,
+            {"family": family["name"], "lang": family["lang"], "phrasing": family["phrasing"], "found": text,
              "line": lines[flat.count("\n", 0, start)], "start": start, "source": source}
             for start, text in sorted(found.items())
         ]
@@ -269,11 +268,16 @@ def find(flat, lines, families, exceptions):
 
 
 def first(hits):
-    """The first hit of each family."""
+    """The first hit of each family, a family being a name in a language."""
     families = {}
     for hit in hits:
-        families.setdefault(hit["family"], hit)
+        families.setdefault((hit["family"], hit["lang"]), hit)
     return list(families.values())
+
+
+def label(hit):
+    """The name of the family of a hit, with its language."""
+    return f'{hit["family"]} [{hit["lang"]}]'
 
 
 def scan(text, settings):

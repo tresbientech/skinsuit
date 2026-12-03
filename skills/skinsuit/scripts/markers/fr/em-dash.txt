@@ -1,0 +1,10 @@
+! Family: em-dash
+! Phrasing: Virgule, deux-points, parenthèses ou point.
+! Block: false
+! Match: Rapide — et simple.
+! Match: Rapide -- et simple.
+! Clean: Les pages 7.4 – 8.5 sont utiles.
+! Clean: Lancez la commande avec --force.
+/—/
+/(?<=[A-Za-z,)]) – (?=[A-Za-z(])/
+/ -- /

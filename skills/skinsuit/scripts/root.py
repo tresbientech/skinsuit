@@ -1,4 +1,4 @@
-"""The folder of the skill: where the ban files, the Digest and the scripts are."""
+"""The folder of the skill: where the marker lists, the Digest and the scripts are."""
 
 import pathlib
 import sys

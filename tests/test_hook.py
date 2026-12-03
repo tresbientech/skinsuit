@@ -70,7 +70,7 @@ class HookTest(HookBase):
         self.assertEqual(self.reply(HIT).stdout, "")
         out = self.prompt()
         self.assertEqual(out["hookSpecificOutput"]["hookEventName"], "UserPromptSubmit")
-        self.assertIn('copula-substitute: "serves as"', out["hookSpecificOutput"]["additionalContext"])
+        self.assertIn('copula-substitute [en]: "serves as"', out["hookSpecificOutput"]["additionalContext"])
         self.assertIsNone(self.prompt())
 
     def test_session_start_prints_the_digest(self):
@@ -102,7 +102,7 @@ class HookTest(HookBase):
     def test_french_reply_gets_french_families(self):
         self.reply("Il s'avère que le fichier de configuration est dans le dossier, et que la commande ne le lit pas.")
         context = self.prompt()["hookSpecificOutput"]["additionalContext"]
-        self.assertIn("dramatic-reveal-fr", context)
+        self.assertIn("dramatic-reveal [fr]", context)
         self.assertEqual(self.log()[-2]["lang"], "fr")
 
     def test_tell_in_indented_code_gets_no_reminder(self):

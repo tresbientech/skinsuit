@@ -94,7 +94,7 @@ class FrozenTest(unittest.TestCase):
         logic.write_text(source.replace("ANIMATE_VERBS = {", 'ANIMATE_VERBS = {"sprint", ', 1), encoding="utf-8")
         self.assertIn("inanimate-subject: cache sprints", check.run(str(draft)).stdout)
 
-    def test_a_ban_file_next_to_the_executable_applies_without_a_rebuild(self):
+    def test_a_marker_list_next_to_the_executable_applies_without_a_rebuild(self):
         copy = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, copy, ignore_errors=True)
         shutil.copytree(TREE, copy / "plugin", symlinks=True)
@@ -103,8 +103,8 @@ class FrozenTest(unittest.TestCase):
         exe = copy / "plugin" / EXE.relative_to(TREE)
         check = Side(self, [str(exe), "check"], copy)
         self.assertNotIn("zebrafish", check.run(str(draft)).stdout)
-        ban = copy / "plugin" / "skills" / "skinsuit" / "scripts" / "bans" / "test-animal.txt"
-        ban.write_text("! Family: test-animal\n! Lang: en\n! Phrasing: Name no fish.\n! Match: A zebrafish swims.\n"
+        marker_list = copy / "plugin" / "skills" / "skinsuit" / "scripts" / "markers" / "en" / "test-animal.txt"
+        marker_list.write_text("! Family: test-animal\n! Phrasing: Name no fish.\n! Match: A zebrafish swims.\n"
                        "! Clean: A fish swims.\nzebrafish\n", encoding="utf-8")
         self.assertIn("test-animal", check.run(str(draft)).stdout)
 

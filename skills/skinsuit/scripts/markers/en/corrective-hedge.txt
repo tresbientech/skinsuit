@@ -1,5 +1,4 @@
 ! Family: corrective-hedge
-! Lang: en
 ! Phrasing: State what the sources show. Drop the advice on how to read them.
 ! Block: true
 ! Match: The benchmark does not by itself establish a regression.

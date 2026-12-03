@@ -7,13 +7,13 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "skills" / "skinsuit" / "scripts"))
-import bans  # noqa: E402
+import markers  # noqa: E402
 import governed  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
-FAMILIES = bans.load(*bans.LISTS)
-SETTINGS = {"families": FAMILIES, "exceptions": (), "stopwords": bans.STOPWORDS}
+FAMILIES = markers.load(*markers.LISTS)
+SETTINGS = {"families": FAMILIES, "exceptions": (), "stopwords": markers.STOPWORDS}
 
 PASSES = [
     "The script reads the file and prints the result.",
@@ -23,18 +23,17 @@ PASSES = [
 
 
 def find(text, families=FAMILIES):
-    return bans.find(*governed.flat(text), families, ())
+    return markers.find(*governed.flat(text), families, ())
 
 
-class BansTest(unittest.TestCase):
+class MarkersTest(unittest.TestCase):
     def test_every_family_has_fixtures_and_a_language(self):
-        languages = set(bans.stopwords(*bans.STOPWORDS)) | {"any"}
+        languages = set(markers.stopwords(*markers.STOPWORDS)) | {"any"}
         for family in FAMILIES:
             with self.subTest(family["name"]):
                 self.assertTrue(family["match"])
                 self.assertTrue(family["clean"])
-                for tag in family["lang"]:
-                    self.assertIn(tag, languages)
+                self.assertIn(family["lang"], languages)
 
     def test_each_match_hits_its_family(self):
         for family in FAMILIES:
@@ -58,17 +57,23 @@ class BansTest(unittest.TestCase):
                 self.assertEqual(find(text), [])
 
     def test_bullet_after_a_long_fence_has_its_snippet_and_line(self):
-        (hit,) = find("```\n" + "x\n" * 100 + "```\n- Fast \u2014 yes\n")
-        self.assertEqual((hit["family"], hit["found"], hit["line"]), ("em-dash", "\u2014", 103))
+        hits = find("```\n" + "x\n" * 100 + "```\n- Fast \u2014 yes\n")
+        self.assertEqual([(h["family"], h["lang"], h["found"], h["line"]) for h in hits],
+                         [("em-dash", "en", "\u2014", 103), ("em-dash", "fr", "\u2014", 103)])
 
     def test_load_concatenates_files_in_order(self):
-        twice = bans.load(*bans.LISTS, *bans.LISTS)
+        twice = markers.load(*markers.LISTS, *markers.LISTS)
         self.assertEqual(len(twice), 2 * len(FAMILIES))
 
 
 class ShippedListsTest(unittest.TestCase):
-    def names(self, text):
-        return {hit["family"] for hit in find(text)}
+    def names(self, text, lang="en"):
+        return {hit["family"] for hit in find(text) if hit["lang"] == lang}
+
+    def test_each_language_folder_is_found_and_gives_its_language(self):
+        self.assertEqual({lang for _, lang in markers.LISTS}, {"en", "fr"})
+        self.assertTrue(all(path.parent.name == lang for path, lang in markers.LISTS))
+        self.assertIn(markers.MARKERS_DIR / "fr" / "marketing.txt", {path for path, _ in markers.LISTS})
 
     def test_an_opener_a_denial_and_a_buzzword_each_hit_their_family(self):
         names = self.names("Here is the thing: Rome did not just conquer markets, it built a seamless ecosystem.")
@@ -76,7 +81,7 @@ class ShippedListsTest(unittest.TestCase):
 
     def test_the_uncontracted_denial_and_the_french_opener_hit(self):
         self.assertIn("negative-parallelism", self.names("The team would not merely ship it."))
-        self.assertIn("dramatic-reveal-fr", self.names("Voici le truc : le cache est vide."))
+        self.assertIn("dramatic-reveal", self.names("Voici le truc : le cache est vide.", "fr"))
 
     def test_marketing_words_hit_marketing_and_not_banned_vocab(self):
         names = self.names("Our frictionless, world-class platform empowers thought leaders.")
@@ -85,31 +90,33 @@ class ShippedListsTest(unittest.TestCase):
 
 
 class ReadListTest(unittest.TestCase):
-    HEADER = "! Family: x\n! Lang: en\n! Phrasing: Fix it.\n! Match: a\n! Clean: b\n"
+    HEADER = "! Family: x\n! Phrasing: Fix it.\n! Match: a\n! Clean: b\n"
 
     def family(self, text):
         with tempfile.TemporaryDirectory() as tmp:
             path = pathlib.Path(tmp) / "x.txt"
             path.write_text(text, encoding="utf-8")
-            return bans.read_list(path)
+            return markers.read_list(path, "en")
 
     def hits(self, entries, text, header=HEADER):
         return [h["found"] for h in find(text, [self.family(header + entries)])]
 
     def test_header_fills_the_family(self):
-        family = self.family("! Family: x\n! Lang: en\n! Phrasing: Fix it.\n! Match: a\n! Match: c\n! Clean: b\nfoo\n")
+        family = self.family("! Family: x\n! Phrasing: Fix it.\n! Match: a\n! Match: c\n! Clean: b\nfoo\n")
         self.assertEqual({k: family[k] for k in ("name", "lang", "phrasing", "block", "match", "clean")},
-                         {"name": "x", "lang": ("en",), "phrasing": "Fix it.", "block": False, "match": ["a", "c"], "clean": ["b"]})
+                         {"name": "x", "lang": "en", "phrasing": "Fix it.", "block": False, "match": ["a", "c"], "clean": ["b"]})
 
-    def test_lang_is_a_comma_list(self):
-        family = self.family("! Family: x\n! Lang: en, fr\n! Phrasing: p\n! Match: a\n! Clean: b\nfoo\n")
-        self.assertEqual(family["lang"], ("en", "fr"))
+    def test_lang_line_fails_wherever_it_stands(self):
+        for name, text in {"in the header": self.HEADER + "! Lang: en\n", "after an entry": self.HEADER + "foo\n! Lang: en\n"}.items():
+            with self.subTest(name):
+                with self.assertRaisesRegex(ValueError, "Lang is not a key of a marker list"):
+                    self.family(text)
 
-    def test_empty_lang_tag_names_the_line(self):
-        for value in ("en,,fr", "en,"):
-            with self.subTest(value):
-                with self.assertRaisesRegex(ValueError, "line 2: Lang has an empty tag"):
-                    self.family(f"! Family: x\n! Lang: {value}\n! Phrasing: p\n! Match: a\n! Clean: b\nfoo\n")
+    def test_the_caller_gives_the_language(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "x.txt"
+            path.write_text(self.HEADER, encoding="utf-8")
+            self.assertEqual([markers.read_list(path, lang)["lang"] for lang in ("fr", "any")], ["fr", "any"])
 
     def test_block_true(self):
         self.assertTrue(self.family(self.HEADER + "! Block: true\nfoo\n")["block"])
@@ -131,7 +138,7 @@ class ReadListTest(unittest.TestCase):
 
     def scan(self, family, text):
         settings = {"families": [family], "exceptions": (), "stopwords": SETTINGS["stopwords"]}
-        return [h["found"] for h in bans.scan(text, settings)[2]]
+        return [h["found"] for h in markers.scan(text, settings)[2]]
 
     def one(self, entry, text):
         return self.scan(self.family(self.HEADER + entry + "\n"), text)
@@ -165,13 +172,13 @@ class ReadListTest(unittest.TestCase):
         self.assertEqual(self.one("foo\n*foo bar", "a foo bar"), ["foo bar"])
 
     def test_every_start_gives_a_hit_in_the_shipped_family(self):
-        family = bans.read_list(bans.BANS_DIR / "dramatic-reveal.txt")
+        family = markers.read_list(markers.MARKERS_DIR / "en" / "dramatic-reveal.txt", "en")
         self.assertEqual(self.scan(family, "I found the real answer is here."), ["found the real", "the real answer is"])
 
     def test_plain_line_empty_after_normalization_names_the_line(self):
         for entry in ("\u00ad", "*", "\uff0a", "@@"):
             with self.subTest(entry=entry):
-                with self.assertRaisesRegex(ValueError, "line 6: the pattern matches the empty string"):
+                with self.assertRaisesRegex(ValueError, "line 5: the pattern matches the empty string"):
                     self.family(self.HEADER + entry + "\n")
 
     def test_header_line_after_the_first_plain_entry_is_a_comment(self):
@@ -202,17 +209,17 @@ class ReadListTest(unittest.TestCase):
     def test_errors_name_the_line(self):
         cases = {
             "an empty required field": ("! Family:\n", "line 1"),
-            "a missing Family": ("! Lang: en\n! Phrasing: p\n! Match: a\n! Clean: b\n", "Family is missing"),
-            "a missing Phrasing": ("! Family: x\n! Lang: en\n! Match: a\n! Clean: b\n", "Phrasing is missing"),
-            "a missing Match": ("! Family: x\n! Lang: en\n! Phrasing: p\n! Clean: b\n", "Match is missing"),
-            "a missing Clean": ("! Family: x\n! Lang: en\n! Phrasing: p\n! Match: a\n", "Clean is missing"),
-            "a second Family": (self.HEADER + "! Family: y\n", "line 6: Family appears twice"),
-            "a second Block": (self.HEADER + "! Block: true\n! Block: false\n", "line 7: Block appears twice"),
-            "a bad Block value": (self.HEADER + "! Block: yes\n", "line 6: Block must be true or false"),
-            "a regex that does not compile": (self.HEADER + "foo\n/(/\n", "line 7: the regex does not compile"),
-            "a star alone": (self.HEADER + "*\n", "line 6: the pattern matches the empty string"),
-            "an empty regex": (self.HEADER + "//\n", "line 6: the pattern matches the empty string"),
-            "a regex of nothing": (self.HEADER + "/a*/\n", "line 6: the pattern matches the empty string"),
+            "a missing Family": ("! Phrasing: p\n! Match: a\n! Clean: b\n", "Family is missing"),
+            "a missing Phrasing": ("! Family: x\n! Match: a\n! Clean: b\n", "Phrasing is missing"),
+            "a missing Match": ("! Family: x\n! Phrasing: p\n! Clean: b\n", "Match is missing"),
+            "a missing Clean": ("! Family: x\n! Phrasing: p\n! Match: a\n", "Clean is missing"),
+            "a second Family": (self.HEADER + "! Family: y\n", "line 5: Family appears twice"),
+            "a second Block": (self.HEADER + "! Block: true\n! Block: false\n", "line 6: Block appears twice"),
+            "a bad Block value": (self.HEADER + "! Block: yes\n", "line 5: Block must be true or false"),
+            "a regex that does not compile": (self.HEADER + "foo\n/(/\n", "line 6: the regex does not compile"),
+            "a star alone": (self.HEADER + "*\n", "line 5: the pattern matches the empty string"),
+            "an empty regex": (self.HEADER + "//\n", "line 5: the pattern matches the empty string"),
+            "a regex of nothing": (self.HEADER + "/a*/\n", "line 5: the pattern matches the empty string"),
         }
         for name, (text, message) in cases.items():
             with self.subTest(name):
@@ -221,7 +228,7 @@ class ReadListTest(unittest.TestCase):
 
 
 class ExceptionTest(unittest.TestCase):
-    HEADER = "! Family: {}\n! Lang: en\n! Phrasing: Fix it.\n! Match: a\n! Clean: b\n"
+    HEADER = "! Family: {}\n! Phrasing: Fix it.\n! Match: a\n! Clean: b\n"
 
     def hits(self, lists, text):
         with tempfile.TemporaryDirectory() as tmp:
@@ -230,9 +237,9 @@ class ExceptionTest(unittest.TestCase):
                 path = pathlib.Path(tmp) / f"l{number}.txt"
                 path.write_text(self.HEADER.format(f"f{number}") + body, encoding="utf-8")
                 paths.append(path)
-            families = bans.load(*paths)
+            families = markers.load(*((path, "en") for path in paths))
         exceptions = [p for f in families for p in f["exceptions"]]
-        return [h["found"] for h in bans.find(*governed.flat(text), families, exceptions)]
+        return [h["found"] for h in markers.find(*governed.flat(text), families, exceptions)]
 
     def test_plain_exception_silences_a_hit_inside_its_match(self):
         self.assertEqual(self.hits(["deep dive\n@@deep dive into the heap\n"], "a deep dive into the heap"), [])
@@ -262,8 +269,8 @@ class ExceptionTest(unittest.TestCase):
         self.assertEqual(self.hits([entries], "a deep dive into the heap and back"), ["deep dive into the heap and back"])
 
     def test_bad_exception_lines_name_the_line(self):
-        for body, message in {"@@/a*/\n": "line 6: the pattern matches the empty string",
-                              "@@/(/\n": "line 6: the regex does not compile"}.items():
+        for body, message in {"@@/a*/\n": "line 5: the pattern matches the empty string",
+                              "@@/(/\n": "line 5: the regex does not compile"}.items():
             with self.subTest(body):
                 with self.assertRaisesRegex(ValueError, message):
                     self.hits([body], "text")
@@ -271,20 +278,20 @@ class ExceptionTest(unittest.TestCase):
 
 class FindTest(unittest.TestCase):
     def test_select_returns_the_language_and_any(self):
-        families = [{"lang": ("fr",)}, {"lang": ("en",)}, {"lang": ("any",)}, {"lang": ("en", "fr")}]
-        self.assertEqual(bans.select(families, "fr"), [families[0], families[2], families[3]])
+        families = [{"lang": "fr"}, {"lang": "en"}, {"lang": "any"}]
+        self.assertEqual(markers.select(families, "fr"), [families[0], families[2]])
 
     def test_speaks_on_any_and_on_a_list(self):
-        self.assertTrue(bans.speaks({"lang": ("any",)}, "xx"))
-        self.assertTrue(bans.speaks({"lang": ("en", "fr")}, "fr"))
-        self.assertFalse(bans.speaks({"lang": ("en", "fr")}, "de"))
+        self.assertTrue(markers.speaks({"lang": "any"}, "xx"))
+        self.assertTrue(markers.speaks({"lang": "fr"}, "fr"))
+        self.assertFalse(markers.speaks({"lang": "fr"}, "de"))
 
     def test_hit_has_the_index_of_its_family(self):
         hits = find("Fast — and the wall stands as a border.")
         self.assertEqual([FAMILIES[h["source"]]["name"] for h in hits], [h["family"] for h in hits])
 
     def test_select_returns_every_family_with_no_language(self):
-        self.assertEqual(bans.select(FAMILIES, None), list(FAMILIES))
+        self.assertEqual(markers.select(FAMILIES, None), list(FAMILIES))
 
     def test_hit_has_its_family_line_and_start(self):
         text = "One.\n\n```\ncode\n```\nThe class serves as a base."
@@ -297,13 +304,13 @@ class FindTest(unittest.TestCase):
         self.assertEqual([h["found"] for h in hits], ["stands as", "serves as"])
 
     def test_two_patterns_at_one_start_give_one_hit(self):
-        family = {"name": "x", "phrasing": "p", "compiled": [(re.compile(r"\s*foo   bar\w*"), 0), (re.compile(r"foo"), 0)]}
-        (hit,) = bans.find(*governed.flat("One.\n\nfoo   bar" + "x" * 100), [family], ())
+        family = {"name": "x", "lang": "en", "phrasing": "p", "compiled": [(re.compile(r"\s*foo   bar\w*"), 0), (re.compile(r"foo"), 0)]}
+        (hit,) = markers.find(*governed.flat("One.\n\nfoo   bar" + "x" * 100), [family], ())
         self.assertEqual((hit["found"], hit["line"]), (("foo bar" + "x" * 100)[:80], 3))
 
     def test_bullet_after_blank_lines_has_its_own_line(self):
-        family = {"name": "x", "phrasing": "p", "compiled": [(re.compile(r"(?m)^\s*- \*\*Label"), 0)]}
-        (hit,) = bans.find(*governed.flat("Intro.\n\n\n- **Label:** text"), [family], ())
+        family = {"name": "x", "lang": "en", "phrasing": "p", "compiled": [(re.compile(r"(?m)^\s*- \*\*Label"), 0)]}
+        (hit,) = markers.find(*governed.flat("Intro.\n\n\n- **Label:** text"), [family], ())
         self.assertEqual((hit["found"], hit["line"]), ("- **Label", 4))
 
     def test_final_contrast_before_a_run_of_quote_lines(self):
@@ -311,32 +318,37 @@ class FindTest(unittest.TestCase):
         self.assertEqual([h["family"] for h in hits], ["negative-parallelism"])
 
     def test_first_keeps_the_first_hit_of_each_family(self):
-        hits = bans.first(find("Fast — and the wall stands as a border. The class serves as a base — yes."))
-        self.assertEqual([(h["family"], h["found"]) for h in hits], [("copula-substitute", "stands as"), ("em-dash", "—")])
+        hits = markers.first(find("Fast — and the wall stands as a border. The class serves as a base — yes."))
+        self.assertEqual([(h["family"], h["lang"], h["found"]) for h in hits],
+                         [("copula-substitute", "en", "stands as"), ("em-dash", "en", "—"), ("em-dash", "fr", "—")])
+
+    def test_label_names_the_family_and_its_language(self):
+        (hit,) = find("The class serves as a base.")
+        self.assertEqual(markers.label(hit), "copula-substitute [en]")
 
     def test_english_families_hit_a_french_reply(self):
         reply = "Le fichier est robust, et la commande le lit dans le dossier de la session qui est ouverte."
-        language, _, hits = bans.scan(reply, SETTINGS)
+        language, _, hits = markers.scan(reply, SETTINGS)
         self.assertEqual((language, [(h["family"], h["found"]) for h in hits]), ("fr", [("banned-vocab", "robust")]))
 
     def test_short_reply_runs_every_family(self):
-        language, _, hits = bans.scan("Pushed — CI is green. The class serves as a base.", SETTINGS)
+        language, _, hits = markers.scan("Pushed — CI is green. The class serves as a base.", SETTINGS)
         self.assertIsNone(language)
-        self.assertEqual([h["family"] for h in hits], ["copula-substitute", "em-dash"])
+        self.assertEqual([(h["family"], h["lang"]) for h in hits], [("copula-substitute", "en"), ("em-dash", "en"), ("em-dash", "fr")])
 
     def test_scan_runs_every_family_on_a_text_with_no_language(self):
-        language, _, hits = bans.scan("Le fichier est robust. The class serves as a base.", SETTINGS)
+        language, _, hits = markers.scan("Le fichier est robust. The class serves as a base.", SETTINGS)
         self.assertIsNone(language)
         self.assertEqual([h["family"] for h in hits], ["banned-vocab", "copula-substitute"])
 
     def test_scan_runs_the_english_families_on_a_french_text(self):
         reply = "Le fichier est robust, et la commande le lit dans le dossier de la session qui est ouverte."
-        language, _, hits = bans.scan(reply, SETTINGS)
+        language, _, hits = markers.scan(reply, SETTINGS)
         self.assertEqual((language, [h["family"] for h in hits]), ("fr", ["banned-vocab"]))
 
     def test_scan_returns_every_hit_of_a_family(self):
         text = "The hook reads the reply from the host, and it stores the hits for the next prompt of the session.\n"
-        _, _, hits = bans.scan(text + "The wall stands as a border.\n\nThe class serves as a base.\n", SETTINGS)
+        _, _, hits = markers.scan(text + "The wall stands as a border.\n\nThe class serves as a base.\n", SETTINGS)
         self.assertEqual([(h["found"], h["line"]) for h in hits], [("stands as", 2), ("serves as", 4)])
 
 
@@ -354,7 +366,7 @@ class DetectTest(unittest.TestCase):
     INLINE = "An inline comment is a comment on the same line as a statement."
 
     def detect(self, text):
-        return bans.detect(governed.flat(text)[0], bans.stopwords(*bans.STOPWORDS))
+        return markers.detect(governed.flat(text)[0], markers.stopwords(*markers.STOPWORDS))
 
     def test_english(self):
         self.assertEqual(self.detect(self.ENGLISH), ("en", "en"))
@@ -378,7 +390,7 @@ class DetectTest(unittest.TestCase):
 
     def test_a_tie_has_no_top(self):
         both = {"scripts": frozenset({"LATIN"}), "words": {"x": 1.0}}
-        self.assertEqual(bans.detect("x", {"aa": both, "bb": both}), (None, None))
+        self.assertEqual(markers.detect("x", {"aa": both, "bb": both}), (None, None))
 
     def test_a_sole_candidate_ranks_against_zero(self):
         self.assertEqual(self.detect("Καλή τύχη."), (None, None))
@@ -390,14 +402,14 @@ class DetectTest(unittest.TestCase):
         self.assertEqual(self.detect("カー Microsoft Adobe Excel"), ("ja", "ja"))
 
     def test_the_iteration_mark_is_a_cjk_letter_of_zh_and_ja(self):
-        stopwords = bans.stopwords(*bans.STOPWORDS)
-        self.assertEqual(bans.script("々"), "CJK")
-        self.assertEqual(bans.script("ー"), "KATAKANA")
+        stopwords = markers.stopwords(*markers.STOPWORDS)
+        self.assertEqual(markers.script("々"), "CJK")
+        self.assertEqual(markers.script("ー"), "KATAKANA")
         self.assertEqual([lang for lang, e in stopwords.items() if "CJK" in e["scripts"]], ["ja", "zh"])
         self.assertEqual(self.detect("々々々"), (None, None))
 
     def test_the_corpus_has_no_wrong_language(self):
-        stopwords = bans.stopwords(*bans.STOPWORDS)
+        stopwords = markers.stopwords(*markers.STOPWORDS)
         result = {"right": 0, "None": 0, "wrong": 0}
         corpus = ROOT / "evals" / "corpus"
         pinned = [*corpus.glob("en-pep-*.txt"), *(corpus / f"fr-{name}.txt" for name in (
@@ -406,7 +418,7 @@ class DetectTest(unittest.TestCase):
             flat = governed.flat(path.read_text(encoding="utf-8"))[0]
             for paragraph in re.split(r"\n\s*\n", flat):
                 if len(paragraph.split()) > 15:
-                    language = bans.detect(paragraph, stopwords)[0]
+                    language = markers.detect(paragraph, stopwords)[0]
                     result["right" if language == path.name[:2] else "None" if language is None else "wrong"] += 1
         self.assertEqual(result["wrong"], 0, result)
         self.assertEqual(sum(result.values()), 1488)
@@ -432,27 +444,27 @@ class StopwordFileTest(unittest.TestCase):
             with self.subTest(text):
                 path = self.read(text)
                 with self.assertRaisesRegex(ValueError, f"{re.escape(str(path))}.*{problem}"):
-                    bans.read_stopwords(path)
+                    markers.read_stopwords(path)
 
     def test_a_word_after_the_header_may_start_with_a_bang(self):
-        data = bans.read_stopwords(self.read("! Lang: xx\n! Script: LATIN, CYRILLIC\n!\n!a\nB\n"))
+        data = markers.read_stopwords(self.read("! Lang: xx\n! Script: LATIN, CYRILLIC\n!\n!a\nB\n"))
         self.assertEqual(data, {"lang": "xx", "scripts": frozenset({"LATIN", "CYRILLIC"}), "words": ["!", "!a", "b"]})
 
     def test_a_word_in_two_languages_weighs_half(self):
         one, two = self.read("! Lang: xx\n! Script: LATIN\nsame\nonly\n"), self.read("! Lang: yy\n! Script: LATIN\nsame\n")
-        data = bans.stopwords(one, two)
+        data = markers.stopwords(one, two)
         self.assertEqual(data["xx"]["words"], {"same": 0.5, "only": 1.0})
         self.assertEqual(data["yy"]["words"], {"same": 0.5})
 
     def test_two_files_of_a_language_count_a_word_once(self):
         one, two = self.read("! Lang: xx\n! Script: LATIN\nsame\n"), self.read("! Lang: xx\n! Script: CYRILLIC\nsame\n")
-        self.assertEqual(bans.stopwords(one, two), {"xx": {"scripts": frozenset({"LATIN", "CYRILLIC"}), "words": {"same": 1.0}}})
+        self.assertEqual(markers.stopwords(one, two), {"xx": {"scripts": frozenset({"LATIN", "CYRILLIC"}), "words": {"same": 1.0}}})
 
     def test_each_shipped_file_has_both_headers(self):
-        self.assertEqual(len(bans.STOPWORDS), 58)
-        for path in bans.STOPWORDS:
+        self.assertEqual(len(markers.STOPWORDS), 58)
+        for path in markers.STOPWORDS:
             with self.subTest(path.name):
-                data = bans.read_stopwords(path)
+                data = markers.read_stopwords(path)
                 self.assertEqual(data["lang"], path.stem)
                 self.assertTrue(data["scripts"] and data["words"])
 

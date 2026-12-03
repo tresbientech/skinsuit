@@ -1,5 +1,4 @@
 ! Family: marketing
-! Lang: en
 ! Phrasing: Say what the product does, with a number.
 ! Block: false
 ! Match: A frictionless, world-class setup that empowers teams.

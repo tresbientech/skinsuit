@@ -23,7 +23,7 @@ import uuid
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import bans  # noqa: E402
+import markers  # noqa: E402
 import config  # noqa: E402
 import governed  # noqa: E402
 import parser_families  # noqa: E402
@@ -126,8 +126,13 @@ def digest(settings):
 
 
 def listing(hits):
-    # A ban file of the project can set the phrasing, so its length is capped.
+    # A marker list of the project can set the phrasing, so its length is capped.
     return "\n".join(f'  {h["family"]}: "{h["found"]}" -> {h["phrasing"][:200]}' for h in hits)
+
+
+def labelled(hits):
+    """The marker hits, each with its family named as `name [lang]`."""
+    return [{**h, "family": markers.label(h)} for h in hits]
 
 
 def reply_prose(text):
@@ -226,15 +231,15 @@ def on_reply(host, payload, path, entry, settings):
     if text is None:
         entry["reply"] = "missing"
         return None
-    language, top, found = bans.scan(text, settings)
-    hits = bans.first(found)
+    language, top, found = markers.scan(text, settings)
+    hits = labelled(markers.first(found))
     entry["lang"] = language
     entry["top"] = top
     entry["hits"] = len(hits)
     # A corpus measures the false hits of a family in its own language, so a reply with no detected language only reminds.
     blocking = set() if language is None else {
-        i for i, f in enumerate(settings["families"]) if f["action"] == "block" and bans.speaks(f, language)}
-    blocked = bans.first([h for h in found if h["source"] in blocking])
+        i for i, f in enumerate(settings["families"]) if f["action"] == "block" and markers.speaks(f, language)}
+    blocked = labelled(markers.first([h for h in found if h["source"] in blocking]))
     # After a block, the host sets the active flag on the rewrite, which then only reminds.
     if settings["gate"] == "block" and blocked and not payload.get(HOSTS[host]["active"]):
         state["pending"] = []

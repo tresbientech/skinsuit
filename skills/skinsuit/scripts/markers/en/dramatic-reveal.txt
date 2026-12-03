@@ -1,5 +1,4 @@
 ! Family: dramatic-reveal
-! Lang: en
 ! Phrasing: Open with the fact, not a reveal.
 ! Block: true
 ! Match: Here's the thing about caches.

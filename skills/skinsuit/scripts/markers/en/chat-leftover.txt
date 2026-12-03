@@ -1,5 +1,4 @@
 ! Family: chat-leftover
-! Lang: en
 ! Phrasing: Cut the remark to the user. Keep the content.
 ! Block: true
 ! Match: You're absolutely right, the test fails.

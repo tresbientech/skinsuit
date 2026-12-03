@@ -1,5 +1,4 @@
 ! Family: banned-vocab
-! Lang: en
 ! Phrasing: Name the concrete thing instead.
 ! Block: false
 ! Match: A robust cache.

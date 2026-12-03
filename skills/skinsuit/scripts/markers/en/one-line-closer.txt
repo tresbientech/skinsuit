@@ -1,5 +1,4 @@
 ! Family: one-line-closer
-! Lang: en
 ! Phrasing: Cut the closer. End on the last fact.
 ! Block: true
 ! Match: In short, it works.

@@ -25,14 +25,14 @@ import tempfile
 
 # Under python -I, the directory of this script is not on the import path.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import bans  # noqa: E402
+import markers  # noqa: E402
 import config  # noqa: E402
 import governed  # noqa: E402
 import parser_parts  # noqa: E402
 
 NO_PARSER = (
     "note: the parser checks need the parts of the parser "
-    "(skinsuit parser fetch); only the regex bans ran"
+    "(skinsuit parser fetch); only the marker lists ran"
 )
 INSTALLED = re.compile(r"(^|/)(vendor|node_modules|contrib)/|^web/core/")
 NUMBER = re.compile(r"(?:(?<!\w)[+-])?[0-9]+(?:[.,:/-][0-9]+)*[%‰]?")
@@ -157,8 +157,8 @@ def main(argv):
     regex, units, problems = [], [], []
     for name, path in files:
         text = path.read_text(encoding="utf-8")
-        _, top, found = bans.scan(text, settings)
-        regex += [(name, h["line"], h["family"], h["found"]) for h in found]
+        _, top, found = markers.scan(text, settings)
+        regex += [(name, h["line"], markers.label(h), h["found"]) for h in found]
         if top == "en":
             units += [(name, line, section) for line, section in governed.sections(text)]
         if args.against and name in at_rev:

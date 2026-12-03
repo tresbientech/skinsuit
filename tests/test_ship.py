@@ -35,7 +35,8 @@ class ShipTest(unittest.TestCase):
         self.assertTrue((self.text / "skills" / "skinsuit" / "scripts" / "stopwords" / "en.txt").is_file())
         self.assertTrue((self.copy / "skills" / "skinsuit" / "scripts" / "hook.py").is_file())
         for tree in (self.text, self.copy):
-            self.assertTrue((tree / "skills" / "skinsuit" / "scripts" / "bans" / "em-dash.txt").is_file())
+            for lang in ("en", "fr"):
+                self.assertTrue((tree / "skills" / "skinsuit" / "scripts" / "markers" / lang / "em-dash.txt").is_file())
 
     def test_the_stopword_files_and_their_license_ship(self):
         for tree in (self.text, self.copy):
@@ -45,7 +46,7 @@ class ShipTest(unittest.TestCase):
 
     def test_the_license_of_an_imported_source_ships(self):
         for tree in (self.text, self.copy):
-            self.assertTrue((tree / "skills" / "skinsuit" / "scripts" / "bans" / "LICENSES" / "vale-proselint.txt").is_file())
+            self.assertTrue((tree / "skills" / "skinsuit" / "scripts" / "markers" / "LICENSES" / "vale-proselint.txt").is_file())
 
     def test_manifest_paths_exist_in_the_copy(self):
         codex = json.loads((self.copy / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8"))

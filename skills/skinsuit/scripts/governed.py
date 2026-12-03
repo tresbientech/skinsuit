@@ -1,4 +1,4 @@
-"""The governed text of a Markdown text: what the Ban families read. Standard library only.
+"""The governed text of a Markdown text: what the Marker families read. Standard library only.
 
 A fence, front matter, an HTML block, indented code, a blockquote line, a
 heading and inline code are exempt. A line that the classifier cannot place
@@ -109,8 +109,8 @@ FOLD = str.maketrans({"’": "'", "ʼ": "'", "ß": "ss", "ẞ": "ss", "\u00ad": 
 
 
 def norm(text):
-    """The text as the Ban families read it: NFKC, a straight apostrophe, ss for ß, no soft hyphen,
-    zero-width space or tatweel. An entry of a ban list goes through the same function."""
+    """The text as the Marker families read it: NFKC, a straight apostrophe, ss for ß, no soft hyphen,
+    zero-width space or tatweel. An entry of a marker list goes through the same function."""
     return unicodedata.normalize("NFKC", text).translate(FOLD)
 
 
@@ -118,7 +118,7 @@ def flat(text):
     """The normalized flat text, and the source line (from 1) of each of its lines.
 
     A prose line stays one line, with each inline code span as one space. A
-    run of exempt lines and headings is one empty line, because a Ban family
+    run of exempt lines and headings is one empty line, because a Marker family
     that starts with ^\\s* would otherwise match the blank lines of the run.
     """
     lines = text.replace("\r\n", "\n").split("\n")

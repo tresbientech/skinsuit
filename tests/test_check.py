@@ -38,7 +38,7 @@ class CheckTest(unittest.TestCase):
     def test_hit_exits_1_with_family_and_line(self):
         out = self.run_check(self.write("a.md", HIT))
         self.assertEqual(out.returncode, 1, out.stderr)
-        self.assertIn("a.md:3 copula-substitute: serves as", out.stdout)
+        self.assertIn("a.md:3 copula-substitute [en]: serves as", out.stdout)
 
     def test_clean_exits_0(self):
         out = self.run_check(self.write("a.md", CLEAN))
@@ -66,19 +66,20 @@ class CheckTest(unittest.TestCase):
         text = "# Titre\n\nLe fichier est robust, et la commande le lit dans le dossier de la session qui est ouverte.\n"
         out = self.run_check(self.write("a.md", text))
         self.assertEqual(out.returncode, 1, out.stdout)
-        self.assertIn("a.md:3 banned-vocab: robust", out.stdout)
+        self.assertIn("a.md:3 banned-vocab [en]: robust", out.stdout)
 
     def test_isolated_run_without_site_packages(self):
         for text, code in ((HIT, 1), (CLEAN, 0)):
             with self.subTest(code=code):
                 out = self.run_check(self.write("a.md", text), isolated=True)
                 self.assertEqual(out.returncode, code, out.stderr)
-                self.assertIn("only the regex bans ran", out.stderr)
+                self.assertIn("only the marker lists ran", out.stderr)
 
     def test_line_after_a_long_fence(self):
         text = "# T\n\n```\n" + "x\n" * 100 + "```\n- Fast \u2014 yes\n"
         out = self.run_check(self.write("a.md", text))
-        self.assertIn("a.md:105 em-dash: \u2014", out.stdout)
+        self.assertIn("a.md:105 em-dash [en]: \u2014", out.stdout)
+        self.assertIn("a.md:105 em-dash [fr]: \u2014", out.stdout)
 
     def test_front_matter_is_not_checked(self):
         text = "---\ndescription: The class serves as a base.\n---\n\n" + CLEAN

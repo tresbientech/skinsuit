@@ -1,5 +1,5 @@
 # PyInstaller spec of the skinsuit executable: pyinstaller scripts/skinsuit.spec
-# The ban files and the Digest stay in the plugin, so the build bundles no data.
+# The marker lists and the Digest stay in the plugin, so the build bundles no data.
 # The parser runs in its own executable (runtime.spec), and nothing here imports spaCy or NLTK.
 import os
 

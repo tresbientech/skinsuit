@@ -56,7 +56,7 @@ class StaticTest(unittest.TestCase):
     def test_source_line_without_a_field_fails(self):
         problems = self.sources("! Source: skinsuit\nfoo\n! Source: acme, MIT\nbar\n", "acme")
         self.assertEqual(len(problems), 1)
-        self.assertIn("x.txt line 5", problems[0])
+        self.assertIn("en/x.txt line 4", problems[0])
 
     def test_unknown_spdx_id_fails(self):
         problems = self.sources("! Source: acme, GPL-3.0, https://example.org/a.yml\nbar\n", "acme")
@@ -71,17 +71,17 @@ class StaticTest(unittest.TestCase):
 
     def test_entry_above_the_first_source_line_fails(self):
         problems = self.sources("foo\n! Source: skinsuit\nbar\n")
-        self.assertIn("x.txt line 3", problems[0])
+        self.assertIn("en/x.txt line 2", problems[0])
 
     def test_empty_section_fails(self):
         problems = self.sources("! Source: skinsuit\nfoo\n! Source: acme, MIT, https://example.org/a.yml\n", "acme")
-        self.assertIn("x.txt line 5", problems[0])
+        self.assertIn("en/x.txt line 4", problems[0])
 
     def test_misspelled_source_line_fails(self):
         for line in ("!Source: acme", "! Source acme", "! source: acme", "! SOURCE : acme"):
             with self.subTest(line=line):
                 problems = self.sources(f"! Source: skinsuit\nfoo\n{line}\nbar\n")
-                self.assertIn("x.txt line 5", problems[0])
+                self.assertIn("en/x.txt line 4", problems[0])
 
     def test_source_name_with_a_path_fails(self):
         self.assertEqual(len(self.sources("! Source: ../acme, MIT, https://example.org/a.yml\nbar\n", "../acme")), 1)
@@ -93,10 +93,12 @@ class StaticTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             folder = pathlib.Path(tmp)
             (folder / "LICENSES").mkdir()
-            (folder / "x.txt").write_text("! Family: x\n! Lang: en\n" + body, encoding="utf-8")
+            (folder / "en").mkdir()
+            path = folder / "en" / "x.txt"
+            path.write_text("! Family: x\n" + body, encoding="utf-8")
             if license_name:
                 (folder / "LICENSES" / f"{license_name}.txt").write_text("license", encoding="utf-8")
-            return run.source_problems(folder)
+            return run.source_problems([(path, "en")], folder)
 
     def test_quoted_colon_passes(self):
         text = '---\nname: skinsuit\ndescription: "Use it: always"\n---\n'
@@ -112,7 +114,7 @@ class ChecksTest(unittest.TestCase):
         _, result = run.checks("Thanks! The fix serves as a robust guard.", CASE, SETTINGS)
         self.assertFalse(result["facts"])
         self.assertFalse(result["forbidden"])
-        self.assertFalse(result["ban:copula-substitute"])
+        self.assertFalse(result["marker:en:copula-substitute"])
 
     def test_long_sentence_breaks_the_cap(self):
         long = "The cache key of the block varies by role " + "and by page " * 10 + "now."
@@ -120,13 +122,20 @@ class ChecksTest(unittest.TestCase):
         self.assertFalse(result["cap:sentence"])
         self.assertTrue(result["cap:block"])
 
-    def test_answer_with_no_language_gets_the_bans_of_its_case(self):
+    def test_answer_with_no_language_gets_the_markers_of_its_case(self):
         french = {**CASE, "input": "Un utilisateur écrit dans le chat que sa tâche ne se lance pas, "
                                    "et il demande pourquoi elle ne tourne pas la nuit."}
         _, in_french = run.checks("Ok.", french, SETTINGS)
         _, in_any = run.checks("Ok.", CASE, SETTINGS)
-        self.assertNotIn("ban:copula-substitute", in_french)
-        self.assertIn("ban:copula-substitute", in_any)
+        self.assertNotIn("marker:en:copula-substitute", in_french)
+        self.assertIn("marker:fr:copula-substitute", in_french)
+        self.assertIn("marker:en:copula-substitute", in_any)
+        self.assertIn("marker:fr:copula-substitute", in_any)
+
+    def test_a_dash_fails_the_metric_of_each_language_when_the_language_is_unknown(self):
+        _, result = run.checks("Pushed \u2014 CI is green.", CASE, SETTINGS)
+        self.assertFalse(result["marker:en:em-dash"])
+        self.assertFalse(result["marker:fr:em-dash"])
 
     def test_chat_reply_has_no_caps(self):
         _, result = run.checks("The role is part of the cache key.", {**CASE, "surface": "chat"}, SETTINGS)
@@ -314,11 +323,11 @@ class ArgumentsTest(unittest.TestCase):
 
 
 class GateTest(unittest.TestCase):
-    def test_bans_hit_without_the_parser(self):
+    def test_markers_hit_without_the_parser(self):
         gate = run.Gate({**SETTINGS, "parser": []})
         families = [h["family"] for h in gate.hits(TELL)]
-        self.assertIn("copula-substitute", families)
-        self.assertIn("banned-vocab", families)
+        self.assertIn("copula-substitute [en]", families)
+        self.assertIn("banned-vocab [en]", families)
 
     def test_one_sends_the_hits_back(self):
         gate = run.Gate({**SETTINGS, "parser": []})
@@ -334,7 +343,7 @@ class GateTest(unittest.TestCase):
             row = run.one(("current+gate", "codex:m", "B01", 1), SPEC["cases"][0], "SKILL", gate,
                           ["vendor"], SPEC["rubric"], {}, pathlib.Path(tmp) / "answers.jsonl", None)
         self.assertEqual((row["first"], row["answer"]), (TELL, "The cache is a guard."))
-        self.assertIn("copula-substitute", prompts[1])
+        self.assertIn("copula-substitute [en]", prompts[1])
         self.assertIn(f"<reply>\n{TELL}\n</reply>", prompts[1])
 
 

@@ -1,5 +1,4 @@
 ! Family: negative-parallelism
-! Lang: en
 ! Phrasing: State the claim. Drop the contrast frame.
 ! Block: true
 ! Match: It is not just a cache but a store.

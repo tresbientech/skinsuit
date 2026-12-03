@@ -1,5 +1,4 @@
-! Family: copula-substitute-fr
-! Lang: fr
+! Family: copula-substitute
 ! Phrasing: Utilise est ou a.
 ! Block: true
 ! Match: La classe fait office de base.

@@ -1,5 +1,4 @@
 ! Family: copula-substitute
-! Lang: en
 ! Phrasing: Use is or has.
 ! Block: true
 ! Match: The class serves as a base.

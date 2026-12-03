@@ -44,8 +44,8 @@
     },
     {
       "id": "S14",
-      "description": "Each ban list credits its imported entries to a source with a license",
-      "check": "ban_sources"
+      "description": "Each marker list credits its imported entries to a source with a license",
+      "check": "marker_sources"
     }
   ]
 }

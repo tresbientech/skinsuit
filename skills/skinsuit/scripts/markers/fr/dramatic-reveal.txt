@@ -1,5 +1,4 @@
-! Family: dramatic-reveal-fr
-! Lang: fr
+! Family: dramatic-reveal
 ! Phrasing: Commence par le fait, pas par la revelation.
 ! Block: true
 ! Match: Il s'avère que le cache est vide.

@@ -74,7 +74,7 @@ class WithoutParserTest(RepoTest):
         self.write("a.md", REGEX_HIT)
         out = self.isolated(self.repo)
         self.assertEqual(out.returncode, 1, out.stderr)
-        self.assertIn("a.md:3 copula-substitute: serves as", out.stdout)
+        self.assertIn("a.md:3 copula-substitute [en]: serves as", out.stdout)
 
     def test_skip_glob_adds_no_hit(self):
         self.write("a.md", CLEAN)

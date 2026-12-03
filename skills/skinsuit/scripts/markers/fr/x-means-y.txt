@@ -1,5 +1,4 @@
-! Family: x-means-y-fr
-! Lang: fr
+! Family: x-means-y
 ! Phrasing: Ecris un imperatif, est, ou le lien lui-meme : donc, parce que, ce qui entraine.
 ! Block: true
 ! Match: Un échec signifie un rechargement.

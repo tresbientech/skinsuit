@@ -1,5 +1,4 @@
 ! Family: straw-argument
-! Lang: en
 ! Phrasing: Cut the objection or option that nobody raised. State the claim.
 ! Block: true
 ! Match: To be clear, this is fine.

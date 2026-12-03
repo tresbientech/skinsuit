@@ -1,5 +1,4 @@
-! Family: banned-vocab-fr
-! Lang: fr
+! Family: banned-vocab
 ! Phrasing: Nomme la chose concrete.
 ! Block: false
 ! Match: Un cache robuste.

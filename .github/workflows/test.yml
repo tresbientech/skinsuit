@@ -46,7 +46,7 @@ jobs:
       - name: Check the rates of the families on the corpus
         run: python3 evals/run.py corpus
 
-  # The small executable has the regex bans only. It reads the ban files and the Digest from the plugin tree.
+  # The small executable has the marker lists only. It reads the marker lists and the Digest from the plugin tree.
   # The job builds the parser runtime too, and runs the frozen tests against both with the model of MODEL_ID.
   # The folder names are the `${OS:-$(uname -s)}-$(uname -m)` of the hook lines. The Linux builds run in
   # AlmaLinux 8 (glibc 2.28), and its python3.12 has a shared libpython, which PyInstaller needs.

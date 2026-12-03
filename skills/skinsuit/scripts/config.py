@@ -2,19 +2,20 @@
 
 The files are read in this order: ${XDG_CONFIG_HOME:-~/.config}/skinsuit/config.json,
 then the first .skinsuit.json from the working folder upward. A later file
-overrides `families` and `gate`; `bans` and `digest` add up.
+overrides `families` and `gate`; the lists of `markers` and `digest` add up.
+`markers` has one list of files per language, or per `any`.
 
-{"bans": ["my-bans.txt"], "families": {"em-dash": "off"}, "digest": "my-rules.md", "gate": "block"}
+{"markers": {"en": ["my-markers.txt"]}, "families": {"em-dash": "off"}, "digest": "my-rules.md", "gate": "block"}
 """
 
 import json
 import os
 import pathlib
 
-import bans
+import markers
 import parser_families
 
-TYPES = {"bans": list, "families": dict, "digest": str, "gate": str}
+TYPES = {"markers": dict, "families": dict, "digest": str, "gate": str}
 ACTIONS = ("remind", "block", "off")
 GATES = ("remind", "block")
 
@@ -67,24 +68,29 @@ def load(cwd):
             fail("the settings must be a JSON object")
         for key in sorted(data):
             if key not in TYPES:
-                fail(f"unknown key {key!r}")
+                fail(f"unknown key {key!r}" + (': use "markers", keyed by language' if key == "bans" else ""))
             if not isinstance(data[key], TYPES[key]):
                 fail(f"{key} must be a JSON {TYPES[key].__name__}")
-        for name in data.get("bans", []):
-            if not isinstance(name, str):
-                fail("bans must be a list of file names")
-            target = inside(path, name)
-            try:
-                if is_stopwords(target):
-                    bans.read_stopwords(target)
-                    words.append(target)
-                    continue
-                for family in bans.load(target):
-                    if family["name"] in parser_families.FAMILIES:
-                        raise ValueError(f"the name {family['name']!r} belongs to a parser family")
-            except (OSError, ValueError) as e:
-                fail(f"bans file {name}: {type(e).__name__}: {e}")
-            extra.append(target)
+        for lang, names in sorted(data.get("markers", {}).items()):
+            if not isinstance(names, list):
+                fail(f"markers {lang!r} must be a list of file names")
+            for name in names:
+                if not isinstance(name, str):
+                    fail(f"markers {lang!r} must be a list of file names")
+                target = inside(path, name)
+                try:
+                    if is_stopwords(target):
+                        own = markers.read_stopwords(target)["lang"]
+                        if lang == "any" or own != lang:
+                            raise ValueError(f"a stopword file goes under its own language: its Lang is {own!r}, the key is {lang!r}")
+                        words.append(target)
+                        continue
+                    for family in markers.load((target, lang)):
+                        if family["name"] in parser_families.FAMILIES:
+                            raise ValueError(f"the name {family['name']!r} belongs to a parser family")
+                except (OSError, ValueError) as e:
+                    fail(f"markers {lang!r} file {name}: {type(e).__name__}: {e}")
+                extra.append((target, lang))
         for name, action in data.get("families", {}).items():
             if action not in ACTIONS:
                 fail(f"family {name!r}: action {action!r} is not one of {', '.join(ACTIONS)}")
@@ -99,8 +105,10 @@ def load(cwd):
                 fail(f"gate {data['gate']!r} is not one of {', '.join(GATES)}")
             gate = data["gate"]
 
-    loaded = bans.load(*bans.LISTS, *extra)
-    by_name = {f["name"]: f for f in loaded}
+    loaded = markers.load(*markers.LISTS, *extra)
+    by_name = {}
+    for f in loaded:
+        by_name.setdefault(f["name"], []).append(f)
     actions, parser_off = {}, set()
     for path, name, action in choices:
         if name in parser_families.FAMILIES:
@@ -109,15 +117,18 @@ def load(cwd):
             (parser_off.add if action == "off" else parser_off.discard)(name)
             continue
         if name not in by_name:
-            raise ValueError(f"{path}: unknown family {name!r}")
-        if action == "block" and not by_name[name]["block"]:
-            raise ValueError(f"{path}: family {name!r} cannot block: its ban list does not set Block to true.")
+            hint = f": a family has no language suffix, use {name[:-3]!r}" if name.endswith("-fr") else ""
+            raise ValueError(f"{path}: unknown family {name!r}{hint}")
+        if action == "block":
+            for f in by_name[name]:
+                if not f["block"]:
+                    raise ValueError(f"{path}: family {name!r} cannot block: its marker list in {f['lang']!r} does not set Block to true.")
         actions[name] = action
     families = [{**f, "action": actions.get(f["name"], "block" if f["block"] else "remind")} for f in loaded]
     return {
         "exceptions": tuple(p for f in loaded for p in f["exceptions"]),
         "families": [f for f in families if f["action"] != "off"],
-        "stopwords": (*bans.STOPWORDS, *words),
+        "stopwords": (*markers.STOPWORDS, *words),
         "digest": digest,
         "gate": gate,
         "parser": [name for name in parser_families.FAMILIES if name not in parser_off],

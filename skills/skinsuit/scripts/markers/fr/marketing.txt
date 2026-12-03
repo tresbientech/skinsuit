@@ -1,5 +1,4 @@
-! Family: marketing-fr
-! Lang: fr
+! Family: marketing
 ! Phrasing: Dis ce que fait le produit, avec un chiffre.
 ! Block: false
 ! Match: Une plateforme de classe mondiale, clé en main.

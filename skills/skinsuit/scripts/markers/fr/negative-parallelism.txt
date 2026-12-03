@@ -1,5 +1,4 @@
-! Family: negative-parallelism-fr
-! Lang: fr
+! Family: negative-parallelism
 ! Phrasing: Dis ce que la chose est. Retire le cadre d'opposition.
 ! Block: true
 ! Match: Ce n'est pas un bug, c'est le comportement attendu.

@@ -1,5 +1,4 @@
 ! Family: inflated-significance
-! Lang: en
 ! Phrasing: Keep the fact. Name what changed, or drop the claim.
 ! Block: true
 ! Match: The release has shaped discussions about packaging.

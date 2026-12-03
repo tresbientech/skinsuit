@@ -1,5 +1,4 @@
 ! Family: trailing-ing-analysis
-! Lang: en
 ! Phrasing: Cut the trailing clause. It adds no fact.
 ! Block: true
 ! Match: The cache was added, highlighting its importance.

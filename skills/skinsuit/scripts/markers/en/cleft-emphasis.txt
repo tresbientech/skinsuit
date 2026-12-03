@@ -1,5 +1,4 @@
 ! Family: cleft-emphasis
-! Lang: en
 ! Phrasing: Subject first. Say who does what.
 ! Block: true
 ! Match: Speed is what users want.
