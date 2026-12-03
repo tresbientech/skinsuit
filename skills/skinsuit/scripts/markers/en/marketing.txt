@@ -47,3 +47,19 @@ drill-down
 ! Source: vale-proselint, BSD-3-Clause, https://github.com/vale-cli/proselint/blob/master/proselint/Jargon.yml
 agendize
 disincentivize
+! Source: vale-joblint, MIT, https://github.com/vale-cli/Joblint/blob/master/Joblint/Visionary.yml
+blue sky
+blue skies
+blue-sky
+blue-skies
+synergize
+synergise
+visionary
+visionaries
+incentivize
+incentivise
+productize
+productise
+reach out
+reached out
+reaching out

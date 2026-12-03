@@ -46,7 +46,7 @@ class ShipTest(unittest.TestCase):
 
     def test_the_license_of_an_imported_source_ships(self):
         for tree in (self.text, self.copy):
-            for source in ("vale-proselint",):
+            for source in ("vale-proselint", "vale-joblint"):
                 self.assertTrue((tree / "skills" / "skinsuit" / "scripts" / "markers" / "LICENSES" / f"{source}.txt").is_file())
 
     def test_manifest_paths_exist_in_the_copy(self):
