@@ -199,7 +199,7 @@ class ReadListTest(unittest.TestCase):
         self.assertEqual((family["match"], family["block"]), (["a"], False))
 
     def test_source_lines_leave_the_entries_alone(self):
-        sourced = "! Source: skinsuit\nfoo\n! Source: acme, MIT, https://example.org/a.yml\nbar\n"
+        sourced = "! Source: slopmarkers\nfoo\n! Source: acme, MIT, https://example.org/a.yml\nbar\n"
         self.assertEqual(self.hits(sourced, "foo bar"), self.hits("foo\nbar\n", "foo bar"))
         self.assertEqual(self.hits(sourced, "foo bar"), ["foo", "bar"])
 

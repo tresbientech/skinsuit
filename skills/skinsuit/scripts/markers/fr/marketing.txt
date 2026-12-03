@@ -3,7 +3,7 @@
 ! Block: false
 ! Match: Une plateforme de classe mondiale, clé en main.
 ! Clean: Une plateforme qui s'installe en une commande.
-! Source: skinsuit
+! Source: slopmarkers
 incontournable*
 révolutionnaire*
 de classe mondiale

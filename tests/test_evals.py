@@ -51,10 +51,10 @@ class StaticTest(unittest.TestCase):
         self.assertIn("description needs quotes in strict YAML", run.frontmatter_problems(text, "skinsuit"))
 
     def test_source_lines_with_a_license_file_pass(self):
-        self.assertEqual(self.sources("! Source: skinsuit\nfoo\n! Source: acme, MIT, https://example.org/a.yml\nbar\n", "acme"), [])
+        self.assertEqual(self.sources("! Source: slopmarkers\nfoo\n! Source: acme, MIT, https://example.org/a.yml\nbar\n", "acme"), [])
 
     def test_source_line_without_a_field_fails(self):
-        problems = self.sources("! Source: skinsuit\nfoo\n! Source: acme, MIT\nbar\n", "acme")
+        problems = self.sources("! Source: slopmarkers\nfoo\n! Source: acme, MIT\nbar\n", "acme")
         self.assertEqual(len(problems), 1)
         self.assertIn("en/x.txt line 4", problems[0])
 
@@ -70,17 +70,17 @@ class StaticTest(unittest.TestCase):
         self.assertIn("LICENSES/acme.txt", problems[0])
 
     def test_entry_above_the_first_source_line_fails(self):
-        problems = self.sources("foo\n! Source: skinsuit\nbar\n")
+        problems = self.sources("foo\n! Source: slopmarkers\nbar\n")
         self.assertIn("en/x.txt line 2", problems[0])
 
     def test_empty_section_fails(self):
-        problems = self.sources("! Source: skinsuit\nfoo\n! Source: acme, MIT, https://example.org/a.yml\n", "acme")
+        problems = self.sources("! Source: slopmarkers\nfoo\n! Source: acme, MIT, https://example.org/a.yml\n", "acme")
         self.assertIn("en/x.txt line 4", problems[0])
 
     def test_misspelled_source_line_fails(self):
         for line in ("!Source: acme", "! Source acme", "! source: acme", "! SOURCE : acme"):
             with self.subTest(line=line):
-                problems = self.sources(f"! Source: skinsuit\nfoo\n{line}\nbar\n")
+                problems = self.sources(f"! Source: slopmarkers\nfoo\n{line}\nbar\n")
                 self.assertIn("en/x.txt line 4", problems[0])
 
     def test_source_name_with_a_path_fails(self):

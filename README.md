@@ -248,8 +248,8 @@ leverag*
   `! Source: name, SPDX id, https URL of the rule file`, which covers the
   entries after it, up to the next `! Source:` line. The id is `BSD-3-Clause`
   or `MIT`, and the license text of the project is in
-  `skills/skinsuit/scripts/markers/LICENSES/name.txt`. The line `! Source: skinsuit`
-  opens the entries of skinsuit itself. The static check of the repository
+  `skills/skinsuit/scripts/markers/LICENSES/name.txt`. The line `! Source: slopmarkers`
+  opens the entries that SlopMarkers wrote itself. The static check of the repository
   verifies each of these.
 - A line between two slashes, such as `/(?i)\bfoo\b/`, is a Python regular
   expression. It gets no flag.

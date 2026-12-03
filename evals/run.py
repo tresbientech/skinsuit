@@ -158,10 +158,10 @@ def source_problems(lists, folder):
                 opened = number
                 entries[opened] = 0
                 fields = [f.strip() for f in line.partition(":")[2].split(",")]
-                if fields == ["skinsuit"]:
+                if fields == ["slopmarkers"]:
                     continue
                 if len(fields) != 3:
-                    problems.append(f"{where}: a source is `skinsuit` or `name, SPDX id, URL`")
+                    problems.append(f"{where}: a source is `slopmarkers` or `name, SPDX id, URL`")
                     continue
                 name, spdx, url = fields
                 if not re.fullmatch(r"[a-z0-9-]+", name):
