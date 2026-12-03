@@ -1,0 +1,57 @@
+# LibreOffice 7.1 Community mis à disposition par The Document Foundation. The Document Foundation, jbfaure. The Document Foundation blog, https://fr.blog.documentfoundation.org/2021/02/07/libreoffice-7-1-community-mis-a-disposition-par-the-document-foundation/, 2021-02-07, CC BY-SA 3.0.
+
+Une toute nouvelle version de la meilleure suite bureautique open source gratuite, basée sur la plateforme LibreOffice Technology pour la productivité des ordinateurs de bureau, mobiles et cloud
+
+Berlin, 3 février 2021 – LibreOffice 7.1 Community, la version soutenue par des bénévoles de la meilleure suite bureautique open source, est disponible sur https://fr.libreoffice.org/download. L’étiquette Community souligne le fait que le logiciel n’est pas destiné aux entreprises et n’est pas optimisé pour leurs besoins en support.
+
+Pour les déploiements en entreprise, TDF a fortement recommandé la famille d’applications LibreOffice Enterprise fournie par les partenaires de l’écosystème – pour ordinateurs de bureau, mobiles et cloud – avec des options de support à long terme, une assistance professionnelle, des fonctionnalités personnalisées et d’autres avantages, y compris des accords de niveau de service : https://www.libreoffice.org/download/libreoffice-in-business/.
+
+Malgré cette recommandation, de plus en plus d’entreprises ont choisi la version mise à disposition par les bénévoles plutôt que la version optimisée pour leurs besoins. Cela a eu une double conséquence négative pour le projet : une mauvaise utilisation de la disponibilité des volontaires, car ils doivent passer du temps à résoudre des problèmes pour les entreprises alors qu’elles ne fournissent rien en retour à la communauté, et une perte nette pour les entreprises de l’écosystème.
+
+Cela a posé un problème pour la durabilité du projet LibreOffice, car cela a ralenti l’évolution du logiciel. En fait, chaque ligne de code développée par les entreprises de l’écosystème pour leurs clients est partagée avec la communauté mondiale, ce qui améliore le produit et favorise la croissance de la plateforme LibreOffice Technology.
+
+LibreOffice Community et la famille de produits LibreOffice Enterprise sont basées sur la plateforme LibreOffice Technology, qui est le résultat d’années d’efforts de développement soutenus (voir le livre blanc) dans le but de fournir une suite bureautique de pointe non seulement pour l’environnement bureautique mais aussi pour les smartphones et le cloud, suivant l’évolution du marché depuis 2010.
+
+Aujourd’hui, des produits basés sur LibreOffice Technology sont disponibles pour les principaux systèmes d’exploitation (Windows, macOS, Linux et Chrome OS), pour les plateformes mobiles (Android et iOS) et pour le cloud. Ils peuvent avoir un nom différent, selon la stratégie de marque de chaque entreprise, mais ils partagent les mêmes avantages uniques, la robustesse et la flexibilité de LibreOffice.
+
+En utilisant l’étiquette Community, nous soulignons l’importance pour les entreprises clientes de contribuer à notre mission, en fonction de leurs capacités, et à quel point nous apprécions leur soutien.
+
+Les nouvelles fonctionnalités de LibreOffice 7.1 Community ont été développées par un grand nombre de contributeurs au code : 73% des commits proviennent de développeurs employés par des entreprises siégeant au conseil consultatif – Collabora, Red Hat et CIB/allotropia – pour servir leurs clients, ainsi que d’autres organisations (y compris TDF), et 27% par des bénévoles.
+
+GÉNÉRAL
+
+WRITER
+
+CALC
+
+IMPRESS & DRAW
+
+MACRO
+
+Une vidéo résumant les principales nouvelles fonctionnalités de LibreOffice 7.1 Community est disponible sur YouTube: https://www.youtube.com/watch?v=PLutwM8XKvo et aussi sur PeerTube: https://peertube.opencloud.lu/videos/watch/38ac180b-62b5-44b7-b649-74c7efe05758
+
+LibreOffice 7.1 Community ajoute plusieurs améliorations d’interopérabilité avec les fichiers DOCX / XLSX / PPTX: améliorations des tableaux Writer (meilleure import/export et gestion des fonctions de tableau, et meilleure prise en charge du suivi des modifications dans les tableaux flottants) ; une meilleure gestion des résultats des champs mis en cache dans Writer ; prise en charge de l’espacement sous le dernier paragraphe de l’en-tête dans les fichiers DOC/DOCX ; et des améliorations SmartArt supplémentaires lors de l’import de fichiers PPTX.
+
+LibreOffice offre le plus haut niveau de compatibilité dans le domaine des suites bureautiques, de la prise en charge native du format OpenDocument (ODF) – avec de meilleures fonctionnalités de sécurité et d’interopérabilité par rapport aux formats propriétaires – à une prise en charge optimisée des fichiers DOCX, XLSX et PPTX. De plus, LibreOffice inclut des filtres pour de nombreux formats de documents hérités et, en tant que tel, est le meilleur outil d’interopérabilité du marché.
+
+The Document Foundation a développé un protocole de migration pour aider les entreprises à passer des suites bureautiques propriétaires à LibreOffice, qui est basé sur le déploiement d’une version LTS de la famille LibreOffice Enterprise, ainsi que des conseils en migration et des formations provenant de professionnels certifiés qui offrent aux DSI et aux responsables informatiques des solutions à valeur ajoutée en ligne avec des offres propriétaires. Référence:https://www.libreoffice.org/get-help/professional-support/.
+
+En fait, LibreOffice – grâce à sa base de code mature, à son riche ensemble de fonctionnalités, à son support solide des normes ouvertes, à son excellente compatibilité et aux options de support à long terme de partenaires certifiés – représente la solution idéale pour les entreprises qui souhaitent reprendre le contrôle de leurs données et se libérer du verrouillage par un fournisseur.
+
+LibreOffice 7.1 Community est immédiatement disponible à partir du lien suivant: https://fr.libreoffice.org/download/. Les exigences minimales pour les systèmes d’exploitation propriétaires sont Microsoft Windows 7 SP1 et Apple macOS 10.12.
+
+Les produits basés sur LibreOffice Technology pour Android et iOS sont répertoriés ici : https://www.libreoffice.org/download/android-and-ios/, tandis que pour les App Stores et ChromeOS ils sont répertoriés ici : https://www.libreoffice.org/download/libreoffice-from-microsoft-and-mac-app-stores/
+
+Pour les utilisateurs dont l’objectif principal est la productivité personnelle et qui préfèrent donc une version qui a subi plus de tests et de corrections de bogues par rapport aux nouvelles fonctionnalités, The Document Foundation maintient la famille LibreOffice 7.0, qui comprend quelques mois de correctifs rétro-portés. La version actuelle est LibreOffice 7.0.4.
+
+The Document Foundation ne fournit pas de support technique aux utilisateurs, bien qu’ils puissent en obtenir auprès de bénévoles sur les listes de diffusion des utilisateurs et sur le site Web Ask LibreOffice: https://ask.libreoffice.org
+
+Les utilisateurs de LibreOffice, les défenseurs du logiciel libre et les membres de la communauté peuvent soutenir The Document Foundation avec un don à https://www.libreoffice.org/donate
+
+LibreOffice 7.1 est construit avec des bibliothèques de conversion de documents du projet de libération de documents : https://www.documentliberation.org
+
+[1] Notes de version : https://wiki.documentfoundation.org/ReleaseNotes/7.1/fr/
+
+Kit de presse
+
+Le dossier de presse avec communiqué de presse et images et captures d’écran haute résolution, est disponible ici : https://nextcloud.documentfoundation.org/s/FQXoczJb9RrExFA

@@ -1,0 +1,13 @@
+# LibreOffice 6.4.4 est disponible. The Document Foundation, jbfaure. The Document Foundation blog, https://fr.blog.documentfoundation.org/2020/05/30/libreoffice-6-4-4-est-disponible/, 2020-05-30, CC BY-SA 3.0.
+
+The Document Foundation a annoncé jeudi 21 mai la mise à disposition de la 4e mise à jour corrective de LibreOffice 6.4.
+
+Annonce officielle en anglais : https://blog.documentfoundation.org/blog/2020/05/21/libreoffice-644/
+
+LibreOffice 6.4.4 apporte de nombreuses corrections de bug et améliorations de compatibilité. Cette version est plutôt destinée aux utilisateurs avancés qui veulent rester à la pointe du développement. Pour les utilisateurs qui n’éprouvent pas le besoin de la nouveauté et pour les déploiements en entreprise pour lesquels on recherche d’abord la robustesse, TDF recommande LibreOffice 6.3.6.
+
+Pour obtenir de l’aide sur n’importe quelle version de LibreOffice, vous pouvez poser vos questions sur https://ask.libreoffice.org/fr/ ou vous abonner à la liste de discussion users@fr.libreoffice.org (voir : https://fr.libreoffice.org/get-help/mailing-lists/).
+
+Les personnes intéressées par les détails techniques, trouveront la liste des changements ici : correctifs de la RC1 : https://wiki.documentfoundation.org/Releases/6.4.4/RC1 correctifs de la RC2 : https://wiki.documentfoundation.org/Releases/6.4.4/RC2
+
+LibreOffice 6.4.4 en français peut-être téléchargé dés maintenant depuis la page de téléchargement du site web officiel du projet : https://fr.libreoffice.org/download/telecharger-libreoffice/

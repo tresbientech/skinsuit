@@ -1,0 +1,21 @@
+# LibreOffice 6.3.6 est disponible pour téléchargement. The Document Foundation, jbfaure. The Document Foundation blog, https://fr.blog.documentfoundation.org/2020/04/30/libreoffice-6-3-6-est-disponible/, 2020-04-30, CC BY-SA 3.0.
+
+Berlin, 30 avril 2020 – The Document Foundation annonce LibreOffice 6.3.6, la dernière version mineure de la famille LibreOffice 6.3, destinée aux organisations et aux personnes utilisant le logiciel dans des environnements de production, qui sont invitées à mettre à jour leur version actuelle. La nouvelle version propose des corrections de bogues et de régressions, ainsi que des améliorations de la compatibilité des documents.
+
+Les utilisateurs individuels de LibreOffice sont aidés par une communauté mondiale de bénévoles : https://fr.libreoffice.org/get-help/community-support/. Sur le site web et le wiki, on trouve des guides, des manuels, des tutoriels et des HowTos. Les dons nous aident à rendre toutes ces ressources disponibles.
+
+Pour les déploiements en entreprise, TDF recommande fortement de s’adresser à des partenaires de l’écosystème pour obtenir des versions de LibreOffice supportées à long terme, une assistance dédiée, de nouvelles fonctionnalités personnalisées et d’autres avantages, y compris une éventuelle entente de niveau de service (SLA). De plus, le travail effectué par les partenaires de l’écosystème est reversé au projet LibreOffice, ce qui profite à tous.
+
+De même les migrations et les formations d’utilisateurs devraient, elles aussi, se faire avec l’aide de professionnels certifiés. Ces derniers disposent en effet de services à valeur ajoutée qui étendent la portée de la communauté au monde professionnel et permettent aux directions des systèmes d’informations (DSI) et gestionnaires IT d’obtenir des solutions équivalentes aux services propriétaires.
+
+En fait, grâce à sa base de code mature, son riche ensemble de fonctionnalités, son fort soutien aux normes ouvertes, son excellente compatibilité et les options de soutien à long terme de partenaires certifiés, LibreOffice représente la solution idéale pour les entreprises qui veulent reprendre le contrôle de leurs données et se libérer de l’enfermement propriétaire (vendor lock-in) imposé par certains fournisseurs de logiciels.
+
+LibreOffice 6.3.6 est immédiatement disponible via le lien suivant : https://fr.libreoffice.org/download/. Les prérequis logiciels minimaux sont indiqués sur la page de téléchargement. Les versions de LibreOffice Online de TDF sont construites à partir de la dernière version du code source et sont disponibles en tant qu’images Docker.
+
+LibreOffice Online est un composant situé principalement côté serveur. A ce titre, il devrait être installé et configuré en lui ajoutant un service d’hébergement de fichiers dans le cloud ainsi qu’une configuration SSL. Cette solution peut être envisagée par des fournisseurs de services cloud comme les fournisseurs d’accès à internet (FAI) ou des entreprises ou organismes qui utilisent des clouds privés.
+
+Toutes les versions de LibreOffice sont construites avec les bibliothèques de conversion de documents du projet de libération de documents : https://www.documentliberation.org.
+
+Les utilisateurs de LibreOffice sont invités à rejoindre la communauté sur https://ask.libreoffice.org/fr/ , où ils peuvent obtenir et fournir un support d’utilisateur à utilisateur. Les personnes désireuses de contribuer au projet par leur temps et/ou leurs compétences professionnelles peuvent visiter le site web dédié à ce projet à l’adresse https://whatcanidoforlibreoffice.org.
+
+Les utilisateurs de LibreOffice, les défenseurs du logiciel libre et les membres de la communauté peuvent apporter un soutien financier à The Document Foundation en faisant un don via PayPal, carte de crédit ou d’autres moyens à l’adresse https://fr.libreoffice.org/donate.

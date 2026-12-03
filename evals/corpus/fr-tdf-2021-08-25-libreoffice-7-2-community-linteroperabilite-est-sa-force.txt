@@ -1,0 +1,71 @@
+# LibreOffice 7.2 Community : l’interopérabilité est sa force. The Document Foundation, jbfaure. The Document Foundation blog, https://fr.blog.documentfoundation.org/2021/08/25/libreoffice-7-2-community-linteroperabilite-est-sa-force/, 2021-08-25, CC BY-SA 3.0.
+
+Plus de 60% des contributions au code de la toute nouvelle version de la meilleure suite bureautique libre et open source concernent l’interopérabilité avec les formats de fichiers propriétaires de Microsoft.
+
+Berlin, 19 août 2021 – LibreOffice 7.2 Community, la nouvelle version majeure de la suite bureautique libre, soutenue par des bénévoles, est disponible sur https://fr.libreoffice.org/download. Basée sur la plate-forme LibreOffice Technology dédiée à la productivité personnelle sur ordinateur de bureau, mobile et cloud, elle offre un grand nombre d’améliorations de l’interopérabilité avec les formats de fichiers propriétaires de Microsoft.
+
+De plus, LibreOffice 7.2 Community bénéficie de nombreuses améliorations des performances dans la gestion des fichiers volumineux, l’ouverture de certains fichiers DOCX et XLSX, la gestion de la mise en cache des polices et l’ouverture des présentations et des dessins contenant de grandes images. Il y a également des améliorations de la vitesse de dessin lors de l’utilisation du back-end Skia qui a été introduit avec LibreOffice 7.1.
+
+LibreOffice 7.2 est désormais disponible nativement pour Apple Silicon, une série de processeurs conçus par Apple et basés sur l’architecture ARM. En raison du stade précoce de développement sur cette plate-forme spécifique, les binaires sont fournis mais, à ce stade, ne doivent pas être utilisés à des fins de production.
+
+LibreOffice et l’interopérabilité
+
+LibreOffice 7.2 Community apporte un nombre significatif d’améliorations de l’interopérabilité avec les anciens fichiers DOC et les documents DOCX, XLSX et PPTX. Les fichiers Microsoft sont toujours basés sur le format propriétaire déprécié par l’ISO en avril 2008, et non sur la norme approuvée par l’ISO, ils ont donc une grande complexité artificielle cachée. Cela provoque des problèmes de gestion avec LibreOffice, qui utilise par défaut un véritable format standard ouvert (le format OpenDocument).
+
+La communauté LibreOffice est heureuse de voir de nombreux développeurs talentueux s’attaquer à ces problèmes.
+
+Grâce à l’activité de développement ciblée des développeurs bénévoles et sponsorisés, LibreOffice 7.2 fait un pas en avant significatif en termes de transparence d’interopérabilité, tout en conservant de nombreux avantages en termes de résilience, de robustesse et de conformité aux normes – au profit des entreprises et des utilisateurs individuels.
+
+LibreOffice offre le plus haut niveau de compatibilité dans le domaine des suites bureautiques, en commençant par la prise en charge native du format OpenDocument (ODF) – battant les formats propriétaires dans les domaines de la sécurité et de la robustesse – jusqu’à une prise en charge supérieure des fichiers DOCX, XLSX et PPTX. De plus, LibreOffice fournit des filtres pour un grand nombre d’anciens formats de documents, afin d’en rendre la propriété et le contrôle aux utilisateurs.
+
+Nouvelles fonctionnalités de LibreOffice 7.2 Community [1]
+
+Les nouvelles fonctionnalités de LibreOffice 7.2 Community ont été développées par 171 contributeurs : 70 % des contributions au code proviennent de 51 développeurs employés par trois sociétés siégeant au conseil consultatif de TDF – Collabora, Red Hat et allotropia – ou d’autres organisations (dont The Document Foundation), et 30 % proviennent de 120 bénévoles individuels.
+
+De plus, 232 bénévoles ont fourni des localisations dans 151 langues. LibreOffice 7.2 Community est publié dans 119 versions linguistiques différentes, plus que tout autre logiciel libre ou propriétaire, et en tant que tel peut être utilisé dans leur langue maternelle (L1) par plus de 5,4 milliards de personnes dans le monde. En outre, plus de 2,3 milliards de personnes parlent l’une de ces 119 langues comme seconde langue (L2).
+
+GÉNÉRAL
+
+WRITER
+
+CALC
+
+IMPRESS & DRAW
+
+Une vidéo résumant les principales nouveautés de LibreOffice 7.2 Community est disponible sur YouTube : https://www.youtube.com/watch?v=cWmURg_rM2o – et PeerTube : https://peertube.opencloud.lu/videos/watch/d9413c81-a568-4a0e-b570-6200fc1d062c
+
+LibreOffice pour les entreprises
+
+Pour les déploiements de classe entreprise, TDF recommande fortement la famille d’applications LibreOffice Enterprise fournie par les partenaires de l’écosystème – pour ordinateur de bureau, mobile et cloud – avec un grand nombre de fonctionnalités dédiées à forte valeur ajoutée. Ceux-ci proposent des options de support à long terme, une assistance professionnelle, des développements personnalisés et d’autres avantages tels que les SLA (Service Level Agreements) : https://www.libreoffice.org/download/libreoffice-in-business/.
+
+Malgré cette recommandation, de plus en plus d’entreprises utilisent la version fournie par les bénévoles, au lieu de la version optimisée pour leurs besoins et prise en charge par les différentes entreprises de l’écosystème.
+
+À terme, cela représente un problème pour la pérennité du projet LibreOffice, car cela ralentit l’évolution du projet. En fait, chaque ligne de code développée par les entreprises de l’écosystème pour leurs clients professionnels est partagée avec la communauté sur le dépôt de code principal, et améliore la plateforme LibreOffice Technology.
+
+Les produits basés sur LibreOffice Technology sont disponibles pour les principaux systèmes d’exploitation (Windows, macOS, Linux et Chrome OS), pour les plates-formes mobiles (Android et iOS) et pour le cloud. Ralentir le développement de la plate-forme nuit aux utilisateurs à tous les niveaux et peut conduire à terme à une stagnation du projet LibreOffice.
+
+Migrations vers LibreOffice
+
+The Document Foundation a développé un protocole de migration pour aider les entreprises à passer des suites bureautiques propriétaires à LibreOffice. Ce protocole repose sur le déploiement d’une version LTS de la famille LibreOffice Enterprise, ainsi que sur des conseils et une formation en matière de migration, dispensés par des professionnels certifiés qui offrent aux DSI et responsables informatiques des solutions à valeur ajoutée en adéquation avec les offres propriétaires. Référence : https://www.libreoffice.org/get-help/professional-support/.
+
+En fait, LibreOffice – grâce à sa base de code mature, son riche ensemble de fonctionnalités, son support solide pour les normes ouvertes, une excellente compatibilité et des options de support à long terme via des partenaires certifiés – représente la solution idéale pour les entreprises qui souhaitent reprendre le contrôle de leurs données et se libérer du verrouillage par les fournisseurs.
+
+Disponibilité de LibreOffice 7.2 Community
+
+LibreOffice 7.2 Community est disponible dés maintenant à partir du lien suivant : https://fr.libreoffice.org/download/. La configuration minimale requise pour les systèmes d’exploitation propriétaires est Microsoft Windows 7 SP1 et Apple macOS 10.12.
+
+Les produits basés sur LibreOffice Technology pour Android et iOS sont répertoriés ici : https://www.libreoffice.org/download/android-and-ios/, tandis que pour les App Stores et ChromeOS, ils sont répertoriés ici : https://www.libreoffice.org/download/libreoffice-from-microsoft-and-mac-app-stores/
+
+Pour les utilisateurs dont l’objectif principal est la productivité personnelle, et qui préfèrent donc une version qui a subi plus de tests et de corrections de bogues par rapport aux nouvelles fonctionnalités, The Document Foundation maintient la famille LibreOffice 7.1, qui comprend quelques mois de correctifs rétroportés. La version actuelle est LibreOffice 7.1.5.
+
+The Document Foundation ne fournit pas de support technique aux utilisateurs, bien qu’ils puissent en obtenir auprès des bénévoles sur les listes de diffusion des utilisateurs et sur le site Web Ask LibreOffice : https://ask.libreoffice.org
+
+Les utilisateurs de LibreOffice, les défenseurs du logiciel libre et les membres de la communauté peuvent soutenir The Document Foundation par un don sur https://fr.libreoffice.org/donate.
+
+LibreOffice 7.2 est construit avec les bibliothèques de conversion de documents du projet Document Liberation : https://www.documentliberation.org
+
+[1] Notes de version : https://wiki.documentfoundation.org/ReleaseNotes/7.2/fr
+
+Kit de presse
+
+Lien de téléchargement : https://nextcloud.documentfoundation.org/s/AgY6G3WAAtsCZrn

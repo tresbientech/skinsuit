@@ -1,0 +1,35 @@
+# LibreOffice 6.4 est disponible ! The Document Foundation, sophi. The Document Foundation blog, https://fr.blog.documentfoundation.org/2020/01/29/libreoffice-6-4-est-disponible/, 2020-01-29, CC BY-SA 3.0.
+
+Berlin, 29 janvier 2020 – La Document Foundation annonce la disponibilité de LibreOffice 6.4, une nouvelle version majeure offrant des performances améliorées, en particulier lors de l’ouverture et de l’enregistrement de feuilles de calcul et des présentations, et une excellente compatibilité avec les fichiers DOCX, XLSX et PPTX.
+
+LibreOffice offre la plus grande compatibilité dans le domaine des suites bureautiques, à partir de la prise en charge native du format Open Document Format (ODF) – avec des fonctionnalités de sécurité et d’interopérabilité supérieures aux formats propriétaires – à une prise en charge presque parfaite des fichiers DOCX, XLSX et PPTX. En outre, LibreOffice inclut des filtres pour de nombreux formats de documents hérités, et en tant que tel est le meilleur outil d’interopérabilité du marché.
+
+De plus, la nouvelle version propose de nouvelles fonctionnalités intéressantes [1]:
+
+LibreOffice 6.4 est la première nouvelle version disponible en 2020. Au cours de l’année, la communauté célébrera le 10e anniversaire de la meilleure suite bureautique gratuite de tous les temps lors de plusieurs événements de logiciels libres et open source (FOSS) en Europe, en Afrique, en Asie et en Amérique. Plusieurs bénévoles présenteront les jalons du projet et discuteront de l’avenir de la suite bureautique, sur l’environnement de bureau et dans le cloud.
+
+Les nouvelles fonctionnalités de LibreOffice 6.4 ont été développées par une large communauté de contributeurs de code : 75% des commits proviennent de développeurs employés par des sociétés siégeant au conseil consultatif comme Collabora, Red Hat et CIB, ainsi que d’autres organisations, et 25% proviennent de particuliers bénévoles.
+
+En outre, il existe une communauté mondiale de bénévoles qui s’occupent d’autres activités fondamentales telles que l’assurance qualité, la localisation des logiciels, la conception d’interfaces utilisateur et l’expérience utilisateur, la modification du système d’aide et de la documentation, ainsi que la promotion des logiciels gratuits et de normes de documents ouverts.
+
+Une vidéo résumant les principales nouvelles fonctionnalités de LibreOffice 6.4 est disponible sur YouTube : https://www.youtube.com/watch?v=-4boEj8S2JQ
+
+LibreOffice 6.4 représente le dernier cri en termes de fonctionnalités pour les suites bureautiques open source, et en tant que tel s’adresse aux passionnés de technologie, aux premiers utilisateurs et aux utilisateurs expérimentés. La Document Foundation ne fournit aucun support technique aux utilisateurs, bien qu’ils puissent obtenir de l’aide d’autres utilisateurs sur les listes de diffusion et le site Web Ask LibreOffice : https://ask.libreoffice.org/fr.
+
+Pour les utilisateurs dont l’objectif principal est la productivité personnelle et préfèrent donc une version qui a subi plus de tests et de correction de bugs que les nouvelles fonctionnalités, The Document Foundation maintient la famille LibreOffice 6.3, qui comprend quelques mois de correctifs rétroportés. La version actuelle est LibreOffice 6.3.4.
+
+Pour les déploiements en entreprise, TDF recommande fortement de se procurer LibreOffice auprès de l’un des partenaires de l’écosystème pour obtenir des versions prises en charge à long terme, une assistance dédiée, de nouvelles fonctionnalités personnalisées et d’autres avantages, y compris les accords de niveau de service (SLA). De plus, le travail effectué par les partenaires de l’écosystème revient dans le projet LibreOffice, bénéficiant ainsi à tous.
+
+Pour les migrations à partir de suites bureautiques propriétaires et la formation, le support professionnel doit provenir de professionnels certifiés qui fournissent des services à valeur ajoutée qui étendent la portée de la communauté au monde de l’entreprise et offrent aux DSI et aux responsables informatiques une solution en ligne avec les offres propriétaires.
+
+En fait, LibreOffice – grâce à sa base de code mature, à son ensemble riche de fonctionnalités, à la prise en charge solide des normes ouvertes, à l’excellente compatibilité et aux options d’assistance à long terme de partenaires certifiés – représente la solution idéale pour les entreprises qui souhaitent reprendre le contrôle de leurs données et se libérer du verrouillage par le fournisseur.
+
+LibreOffice 6.4 est immédiatement disponible à partir du lien suivant : https://fr.libreoffice.org/download/. Les exigences minimales pour les systèmes d’exploitation propriétaires sont Microsoft Windows 7 SP1 et Apple macOS 10.9. Les versions du dernier code source de LibreOffice Online sont disponibles sous forme d’images Docker : https://hub.docker.com/r/libreoffice/online/.
+
+Les utilisateurs de LibreOffice, les défenseurs des logiciels libres et les membres de la communauté peuvent soutenir The Document Foundation en faisant un don sur https://www.libreoffice.org/donate.
+
+LibreOffice 6.4 est construit avec des bibliothèques de conversion de documents du Document Liberation Project : https://www.documentliberation.org.
+
+[1] Une liste plus complète des nouvelles fonctionnalités de LibreOffice 6.4 est disponible sur la page wiki des Notes de publication: https://wiki.documentfoundation.org/ReleaseNotes/6.4/fr.
+
+Le dossier de presse, avec captures d’écran haute résolution, est ici : https://nextcloud.documentfoundation.org/s/ZA4Y67yz6jBJSqz.

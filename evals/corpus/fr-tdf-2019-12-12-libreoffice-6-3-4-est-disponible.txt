@@ -1,0 +1,27 @@
+# LibreOffice 6.3.4 est disponible ! The Document Foundation, sophi. The Document Foundation blog, https://fr.blog.documentfoundation.org/2019/12/12/libreoffice-6-3-4-est-disponible/, 2019-12-12, CC BY-SA 3.0.
+
+Berlin, 12 décembre 2019 – The Document Foundation annonce la sortie de la version 6.3.4 de LibreOffice. Il s’agit de la 4e mise à jour corrective de la branche 6.3. Bien que cette version soit destinée aux utilisateurs avancés qui souhaitent rester à la pointe de la technologie et aux amateurs de nouveautés, tous les utilisateurs sont invités à mettre à jour leur version actuelle vers cette version 6.3.4, la branche 6.2 étant en fin de vie. LibreOffice 6.3.4 inclut plus de 120 correctifs et améliorations par rapport à la version précédente (6.3.3).
+
+La liste des changements pour cette version 6.3.4 est disponible sur le wiki de TDF (liste des changements de la RC1, liste des changements de la RC2). Parmi les correctifs citons notamment des améliorations dans la compatibilité avec certains documents.
+
+Les utilisateurs particuliers qui utilisent LibreOffice dans un cadre privé peuvent se faire aider par notre communauté mondiale de volontaires. Sur notre site web et notre wiki se trouvent nos guides, manuels et tutoriels d’utilisation. Contribuer financièrement au projet permet de rendre ces ressources disponibles à tout un chacun.
+
+Pour les déploiements en entreprise, TDF recommande vivement de faire appel aux partenaires certifiés de l’écosystème LibreOffice. Via ces derniers, vous pouvez obtenir notamment des versions à support à long terme, de l’aide dédiée, de l’implémentation de fonctionnalités spécifiques et d’autres avantages, tout en tenant compte d’une éventuelle entente de niveau de service (SLA). En outre, le travail effectué par les partenaires de l’écosystème est reversé au projet, ce qui bénéficie à tous.
+
+Notons que les migrations et les formations d’utilisateurs devraient, elles aussi, se faire via des professionnels certifiés. Ces derniers disposent en effet de services à valeur ajoutée qui étendent la portée de la communauté au monde professionnel et permettent aux directions des systèmes d’informations (DSI) et gestionnaires IT d’obtenir des solutions égales aux services propriétaires.
+
+De par son codebase mature, ses fonctionnalités riches, son excellente prise en charge de standards ouverts, son excellente compatibilité et ses options de support à long terme de partenaires certifiés, LibreOffice représente la solution idéale pour les entreprises qui souhaitent reprendre le contrôle de leurs données et se libérer de l’enfermement propriétaire (vendor lock-in) imposé par certains fournisseurs de logiciels.
+
+LibreOffice 6.3.4 est immédiatement disponible via le lien suivant : https://fr.libreoffice.org/download. Les pré-requis logiciels minimums sont spécifiés sur la page de téléchargement.
+
+Les versions de LibreOffice Online de TDF sont construites à partir de la dernière version du code source et sont disponibles en tant qu’images Docker.
+
+Rappelons que LibreOffice Online est un composant principalement situé côté serveur. A ce titre, il doit être installé et configuré en lui ajoutant un service cloud ainsi qu’une configuration SSL. Cette solution peut être envisagée par des fournisseurs de services cloud comme les fournisseurs d’accès à internet (FAI) ou des entreprises ou organismes qui utilisent des clouds privés.
+
+Les bibliothèques de conversion et de support de format de documents provenant du Document Liberation Project sont incluses dans toutes les versions de LibreOffice.
+
+Les utilisateurs de LibreOffice sont invités à rejoindre la communauté sur notre instance Ask où ils peuvent bénéficier d’aide fournie d’utilisateur à utilisateur.
+
+Les personnes souhaitant contribuer de leur temps et/ou de leurs compétences techniques peuvent visiter le site dédié WhatCanIDoForLibreOffice.org. Comme son nom l’indique « que puis-je faire pour LibreOffice », ce site permet aux nouveaux venus de s’orienter parmi les différentes composantes du projet et ainsi savoir dans quelle partie apporter leur aide.
+
+Que vous soyez défenseur du logiciel libre, membre de la communauté ou simple utilisateur lambda de LibreOffice, vous pouvez aider The Document Foundation via un don. Paypal, les cartes de crédits et les virements bancaires sont acceptés. Il est également possible de demander une attestation de déduction fiscale en envoyant un mail à l’adresse présente sur la page de don. Un grand merci d’avance !

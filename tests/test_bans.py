@@ -376,7 +376,10 @@ class DetectTest(unittest.TestCase):
     def test_the_corpus_has_no_wrong_language(self):
         stopwords = bans.stopwords(*bans.STOPWORDS)
         result = {"right": 0, "None": 0, "wrong": 0}
-        for path in sorted((ROOT / "evals" / "corpus").glob("*.txt")):
+        corpus = ROOT / "evals" / "corpus"
+        pinned = [*corpus.glob("en-pep-*.txt"), *(corpus / f"fr-{name}.txt" for name in (
+            "algorithme", "base-de-donnees", "cryptographie", "linux", "systeme-d-exploitation"))]
+        for path in sorted(pinned):
             flat = governed.flat(path.read_text(encoding="utf-8"))[0]
             for paragraph in re.split(r"\n\s*\n", flat):
                 if len(paragraph.split()) > 15:

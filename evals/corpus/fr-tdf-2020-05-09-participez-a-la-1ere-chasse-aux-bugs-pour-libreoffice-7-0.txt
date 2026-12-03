@@ -1,0 +1,11 @@
+# Participez à la 1ère chasse aux bugs pour LibreOffice 7.0 ! The Document Foundation, jbfaure. The Document Foundation blog, https://fr.blog.documentfoundation.org/2020/05/09/participez-a-la-1ere-chasse-aux-bugs-pour-libreoffice-7-0/, 2020-05-09, CC BY-SA 3.0.
+
+LibreOffice 7.0 est développé par notre communauté mondiale et devrait être publié début août 2020 – voir les notes de publication décrivant les nouvelles fonctionnalités. Bien sûr, il y a encore beaucoup de développement à venir, donc d’autres fonctionnalités seront ajoutées à cette page dans les prochains mois !
+
+Afin de trouver, rapporter et trier les bugs, l’équipe d’assurance qualité (QA) de LibreOffice organise la première session de chasse aux bugs pour LibreOffice 7.0 le lundi 11 mai 2020. Des tests seront effectués sur la première version Alpha, qui sera disponible sur le serveur de pre-release quelques jours avant l’événement. Des builds seront disponibles pour Linux (DEB et RPM), macOS et Windows, et pourront être installés et exécutés en parallèle de la version normale déjà installée.
+
+Des mentors seront disponibles de 07:00 UTC à 19:00 UTC (09:00 à 21:00, heure de Paris) pour les questions ou l’aide dans le canal IRC #libreoffice-qa et le canal Telegram QA. Des mentors francophones seront aussi disponibles sur le canal IRC #libreoffice-fr et le canal Telegram LibreOfficeFR. Bien sûr, il sera possible de chasser les bugs les autres jours, car les builds de cette version particulière d’Alpha (LibreOffice 7.0.0 Alpha1) seront disponibles jusqu’à la fin mai. Consultez le plan de mise à jour.
+
+Pendant la journée, une session sera consacrée de 14h00 et 16h00 UTC (16:00 à 18:00 heure de Paris) à tester le travail en cours sur l’intégration du moteur graphique SKIA.
+
+Tous les détails de la première session de chasse aux bugs sont disponibles sur le wiki. LibreOffice est un projet communautaire mené par des bénévoles, alors aidez-nous à le tester – nous vous en sommes reconnaissants !

@@ -1,0 +1,43 @@
+# Annonce de LibreOffice 7.0. The Document Foundation, jbfaure. The Document Foundation blog, https://fr.blog.documentfoundation.org/2020/08/05/annonce-de-libreoffice-7-0/, 2020-08-05, CC BY-SA 3.0.
+
+LibreOffice 7.0 : la nouvelle version majeure de la meilleure suite bureautique FOSS jamais créée est disponible sur tous les systèmes d’exploitation et plates-formes, et offre de nouvelles fonctionnalités importantes.
+
+Berlin, 5 août 2020 – Le projet LibreOffice annonce la mise à disposition de LibreOffice 7.0, une nouvelle version majeure offrant de nouvelles fonctionnalités importantes : prise en charge d’OpenDocument Format (ODF) 1.3 ; moteur graphique Skia et accélération basée sur l’utilisation du GPU avec Vulkan pour de meilleures performances ; et une compatibilité soigneusement améliorée avec les fichiers DOCX, XLSX et PPTX.
+
+GÉNÉRAL
+
+WRITER
+
+CALC
+
+IMPRESS & DRAW
+
+Les nouvelles fonctionnalités de LibreOffice 7.0 ont été développées par une large communauté de contributeurs de code : 74% des commits proviennent de développeurs employés par des sociétés siégeant au conseil consultatif comme Collabora, Red Hat et CIB, ainsi que plusieurs autres organisations, et 26% proviennent de bénévoles.
+
+En outre, il existe une communauté mondiale de volontaires qui s’occupent d’autres activités fondamentales telles que l’assurance qualité, la localisation des logiciels, la conception de l’interface et de l’expérience utilisateur, l’édition du système d’aide et de la documentation, ainsi que la promotion des logiciels libres et des normes de documents ouverts.
+
+Une vidéo résumant les principales nouvelles fonctionnalités de LibreOffice 7.0 est disponible sur YouTube : https://www.youtube.com/watch?v=XusjjbBm81s et aussi sur PeerTube : https://tdf.io/lo70peertube
+
+Les produits basés sur la technologie LibreOffice sont disponibles pour tous les principaux systèmes d’exploitation (Windows, macOS, Linux et ChromeOS), pour le cloud et pour les plates-formes mobiles. Ils sont publiés par The Document Foundation et par des sociétés de l’écosystème contribuant au développement des logiciels.
+
+LibreOffice 7.0 représente l’avant-garde en termes de fonctionnalités des suites bureautiques open source, et en tant que tel est destiné aux passionnés de technologie, aux pionniers et aux utilisateurs expérimentés. The Document Foundation ne fournit aucun support technique aux utilisateurs, bien qu’ils puissent obtenir de l’aide d’autres utilisateurs sur les listes de discussion et sur le site Ask LibreOffice : https://ask.libreoffice.org/fr
+
+Pour les utilisateurs dont l’objectif principal est la productivité personnelle et qui préfèrent donc une version qui a subi plus de tests et de corrections de bogues plutôt que des nouvelles fonctionnalités, The Document Foundation maintient la famille LibreOffice 6.4, qui comprend quelques mois de correctifs rétroportés. La version actuelle est LibreOffice 6.4.5.
+
+Pour les déploiements de type entreprise, TDF recommande fortement de se rapprocher de l’un des partenaires de l’écosystème pour obtenir des versions prises en charge à long terme, une assistance dédiée, de nouvelles fonctionnalités personnalisées et d’autres avantages, y compris des SLA (Service Level Agreements) : https://www.libreoffice.org/télécharger/libreoffice-in-business/. Le travail effectué par les partenaires de l’écosystème fait partie intégrante de la technologie LibreOffice.
+
+Pour les migrations à partir de suites bureautiques propriétaires et la formation, le soutien professionnel doit provenir de professionnels certifiés qui fournissent des services à valeur ajoutée qui étendent la portée de la communauté au monde de l’entreprise et offrent aux DSI et aux responsables informatiques une solution conforme aux offres propriétaires. Page de référence : https://www.libreoffice.org/get-help/professional-support/.
+
+En fait, LibreOffice – grâce à sa base de code mature, à son riche ensemble de fonctionnalités, à sa prise en charge solide des normes ouvertes, à son excellente compatibilité et aux options de support à long terme de partenaires certifiés – représente la solution idéale pour les entreprises qui souhaitent reprendre le contrôle de leurs données et se libérer du verrouillage par le fournisseur.
+
+LibreOffice 7.0 est immédiatement disponible à partir du lien suivant : https://fr.libreoffice.org/download/. Les exigences minimales pour les systèmes d’exploitation propriétaires sont Microsoft Windows 7 SP1 et Apple macOS 10.12. Les versions du dernier code source de LibreOffice Online sont disponibles sous forme d’images Docker de TDF : https://hub.docker.com/r/libreoffice/online/
+
+Les produits basés sur la technologie LibreOffice pour Android et iOS sont répertoriés ici : https://www.libreoffice.org/download/android-and-ios/, alors que ceux pour App Stores et ChromeOS sont listés ici : https://www.libreoffice.org/download/libreoffice-from-microsoft-and-mac-app-stores/
+
+Les utilisateurs de LibreOffice, les défenseurs du logiciel libre et les membres de la communauté peuvent soutenir The Document Foundation par un don à https://www.libreoffice.org/donate
+
+LibreOffice 7.0 est créé avec des bibliothèques de conversion de documents du Document Liberation Project : https://www.documentliberation.org
+
+[1] Une liste plus complète des nouvelles fonctionnalités de LibreOffice 7.0 est disponible sur la page wiki Release Notes : https://wiki.documentfoundation.org/ReleaseNotes/7.0/fr
+
+Le kit de presse contenant le communiqué de presse, des images en haute résolution et des copies d’écran est disponible ici : https://tdf.io/lo70presskit

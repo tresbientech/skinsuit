@@ -1,0 +1,13 @@
+# Getting Started with LibreOffice 7.0 Guide Just Arrived! The Document Foundation, Olivier Hallot. The Document Foundation blog, https://blog.documentfoundation.org/blog/2021/02/23/getting-started-with-libreoffice-7-0-guide-just-arrived/, 2021-02-23, CC BY-SA 3.0.
+
+The Documentation Team is happy to announce the immediate availability of the LibreOffice 7.0 Getting Started Guide, updated to include all LibreOffice 7.0 features.
+
+The guide is written for anyone who wants to get up to speed quickly with LibreOffice. Readers may be new to office software, or may be familiar with another office suite. This guide is a valuable asset for all users.
+
+The book introduces the main components of LibreOffice:
+
+It also covers some of the features common to all components, including setup and customization, styles and templates, macro recording, digital signature, and printing.
+
+The guide is an effort of the documentation team, and in special thanks to Jean Hollis Weber, Leo Moons and Kees Kriek. Meet the documentation team page!
+
+Happy documenting!

@@ -1,0 +1,15 @@
+# LibreOffice Getting Started Guide 7.2. The Document Foundation, Olivier Hallot. The Document Foundation blog, https://blog.documentfoundation.org/blog/2021/09/09/libreoffice-getting-started-guide-7-2/, 2021-09-09, CC BY-SA 3.0.
+
+The LibreOffice Documentation Team is happy to announce the LibreOffice Getting Started Guide 7.2, covering the latest innovations of the best open source office suite. The new guide is an effort of many volunteers and among them, Jean Hollis Weber, Kees Kriek, Peter Schofield, Vasudev Narayanan, Rafael Lima and Mitchell Camfield.
+
+The guide is an excellent introductory text for those looking to quickly acquire skills on office suite and LibreOffice. It has been updated from Getting Started Guide 7.1 and covers some of the new features that are visible in the user interface, but not all; others are covered in the individual component guides.
+
+General
+
+Writer
+
+Calc
+
+Impress and Draw
+
+New topics have been added to Chapter 13 (macros): a Calc macro, and the ScriptForge library.

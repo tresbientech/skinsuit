@@ -1,0 +1,9 @@
+# Coming up on July 19: Bug Hunting Session for LibreOffice 7.2 RC1. The Document Foundation, Mike Saunders. The Document Foundation blog, https://blog.documentfoundation.org/blog/2021/07/14/coming-up-on-july-19-bug-hunting-session-for-libreoffice-7-2-rc1/, 2021-07-14, CC BY-SA 3.0.
+
+LibreOffice 7.2 is being developed by our worldwide community, and is due to be released in mid-August 2021 – see the release notes describing the new features here.
+
+In order to find, report and triage bugs, the LibreOffice QA team is organizing a Bug Hunting Session for LibreOffice 7.2 Release Candidate 1 on Monday July 19, 2021. Builds will be available for Linux (DEB and RPM), macOS and Windows.
+
+Mentors will be available from 07:00 UTC to 19:00 UTC for questions or help in the IRC channel #libreoffice-qa and the Telegram QA Channel. Of course, hunting bugs will be possible also on other days, as the builds of this particular version (LibreOffice 7.2.0 RC1) will be available until the beginning of August when LibreOffice 7.2 RC2 will be released. Check the Release Plan.
+
+All details of the first bug hunting session are available on the wiki.

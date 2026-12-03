@@ -1,0 +1,13 @@
+# LibreOffice 7.2.4 Community et LibreOffice 7.1.8 Community disponibles plus tôt que prévu pour fournir un important correctif de sécurité. The Document Foundation, jbfaure. The Document Foundation blog, https://fr.blog.documentfoundation.org/2021/12/06/libreoffice-7-2-4-community-et-libreoffice-7-1-8-community-disponibles-plus-tot-que-prevu-pour-fournir-un-important-correctif-de-securite/, 2021-12-06, CC BY-SA 3.0.
+
+Traduction de l’article du blog officiel en anglais : https://blog.documentfoundation.org/blog/2021/12/06/libreoffice-7-2-4-and-7-1-8-community/
+
+Berlin, le 6 décembre 2021 – The Document Foundation annonce LibreOffice 7.2.4 Community et LibreOffice 7.1.8 Community pour fournir un important correctif de sécurité. Les versions sont immédiatement disponibles sur https://fr.libreoffice.org/download/telecharger-libreoffice/, et il est recommandé à tous les utilisateurs de LibreOffice de mettre à jour leur installation. Les deux nouvelles versions incluent la bibliothèque cryptographique NSS 3.73.0 corrigée, afin de résoudre CVE-2021-43527 (le correctif nss est le seul changement par rapport à la version précédente).
+
+LibreOffice 7.2.4 Community est également disponible pour Apple Silicon à partir de ce lien : https://download.documentfoundation.org/libreoffice/stable/7.2.4/mac/aarch64/.
+
+LibreOffice Community est basé sur la plateforme technologique LibreOffice, le résultat d’années d’efforts de développement avec l’objectif de fournir une suite bureautique de pointe non seulement pour le bureau mais aussi pour le mobile et le cloud.
+
+Les utilisateurs individuels de LibreOffice sont assistés par une communauté mondiale de bénévoles : https://fr.libreoffice.org/get-help/community-support/. Le site Web et le wiki contiennent des guides, des manuels, des didacticiels et des guides pratiques. Les dons nous aident à mettre toutes ces ressources à disposition.
+
+Les utilisateurs de LibreOffice, les défenseurs des logiciels libres et les membres de la communauté peuvent apporter un soutien financier à The Document Foundation en faisant un don via PayPal, carte de crédit ou d’autres moyens sur https://fr.libreoffice.org/donate.
