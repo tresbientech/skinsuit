@@ -440,13 +440,14 @@ jobs:
             compare "$(echo "$row" | cut -f1)"
             exit 0
           fi
-          if [ -z "$row" ]; then
+          if [ -n "$row" ]; then
+            id=$(echo "$row" | cut -f1)
+          else
             # Without a start tag, the notes may diff against one of the runtime releases of the same commit.
             previous=$(git ls-remote --tags --refs origin 'refs/tags/v*' | sed 's|.*refs/tags/||' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | awk -v t="$tag" '$0 == t {print p; exit} {p = $0}')
-            gh release create "$tag" --draft --verify-tag --title "skinsuit ${tag#v}" --generate-notes ${previous:+--notes-start-tag "$previous"}
-            row=$(info)
+            # The list of releases shows a new draft only seconds later, so the id comes from the answer of the create.
+            id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$tag" -f name="skinsuit ${tag#v}" -F draft=true -F generate_release_notes=true ${previous:+-f previous_tag_name="$previous"} --jq .id)
           fi
-          id=$(echo "$row" | cut -f1)
           # A draft is not public: an asset of an earlier attempt that differs from the tested file is replaced.
           for file in "$assets"/*.tar.gz; do
             want="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
