@@ -75,3 +75,10 @@ dependable
 deep dive
 deep dives
 /(?m)(?:^|(?<=[.!?] ))Actually,/
+align with
+aligns with
+aligning with
+emphasizing
+in the heart of
+rich cultural heritage
+diverse array

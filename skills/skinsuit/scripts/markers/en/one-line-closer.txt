@@ -34,3 +34,4 @@ the lesson was clear
 the lesson is clear
 the takeaway was clear
 the takeaway is clear
+/(?m)(?:^|(?<=[.!?] ))In summary,/

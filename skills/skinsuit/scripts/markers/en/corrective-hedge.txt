@@ -22,3 +22,5 @@ should not be confused with
 should be distinguished from
 should be differentiated from
 /(?i)\bshould be (?:treated|read|understood|presented) as\b[^.!?\n]{0,80}?\brather than\b/
+while details are limited
+based on available information

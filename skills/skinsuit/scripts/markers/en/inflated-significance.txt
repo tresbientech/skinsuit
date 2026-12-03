@@ -52,3 +52,10 @@ strong digital presence
 strong online presence
 evolving landscape
 setting the stage for
+plays a key role
+play a key role
+played a key role
+received independent coverage
+was featured in trade publications
+records identify
+/(?i)\bdespite these challenges,[^.!?\n]{0,80}\bcontinues? to thrive\b/
