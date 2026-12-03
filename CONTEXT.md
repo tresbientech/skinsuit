@@ -49,7 +49,7 @@ _Avoid_: humanize, scrub, polish
 
 **Detected language**:
 The language of a text that has a clear lead of weighted stopwords in the script
-of its letters. It picks the **Ban families** that can block. Every family that
+of its letters. It picks the **Marker families** that can block. Every family that
 is on still checks the text.
 _Avoid_: locale
 
@@ -57,25 +57,28 @@ _Avoid_: locale
 The language with the most weighted stopwords in a text, with or without a clear
 lead. English as the top score starts the parser.
 
-**Ban family**:
-One AI tell in one language, with its entries.
-_Avoid_: rule, regex, pattern
+**Marker family**:
+One AI tell in one language, with its entries. A family is identified by its
+name and its language: `em-dash` in English and `em-dash` in French are two
+families. A setting uses the bare name and covers every language of that name.
+_Avoid_: rule, regex, pattern, ban family
 
-**Ban list**:
-The text file of one **Ban family**: a header, then the entries.
-_Avoid_: ban file, language pack, bans.json
+**Marker list**:
+The text file of one **Marker family**: a header, then the entries. Its language
+comes from the folder of a shipped list, or from the key of the setting that adds it.
+_Avoid_: ban list, ban file, language pack, bans.json
 
 **Exception**:
-A line of a **Ban list** that silences the hits inside its match, in every list.
+A line of a **Marker list** that silences the hits inside its match, in every list.
 _Avoid_: allowlist, whitelist
 
 **Governed text**:
-The part of a text that the **Ban families** read: its prose, without code,
+The part of a text that the **Marker families** read: its prose, without code,
 blockquote lines, ATX headings, front matter and HTML blocks.
 _Avoid_: stripped text, body
 
 **False hit**:
-A match of a **Ban family** in text that does not have its tell.
+A match of a **Marker family** in text that does not have its tell.
 _Avoid_: false positive, noise
 
 **Reading test**:
@@ -138,13 +141,13 @@ _Avoid_: summary, activation rule
 - The **Gate** checks each **Chat reply** and lists its hits for the next
   **Chat reply**. Blocking the reply is a setting that is off by default.
 - A **Rewrite** applies to **Written content** that already exists.
-- The **Gate** uses the **Ban families** of the language of the reply.
+- The **Gate** uses the **Marker families** of the language of the reply.
 - The **Gate** and `check.py` read the **Governed text** of a text, and both
   read the settings files. Each one looks for `.skinsuit.json` from its own
   folder upward.
 - Once the parser is installed, the **Gate** also checks the readable sentences
   of an English **Chat reply**. These hits only remind.
-- A **Ban family** that ships with skinsuit blocks only when the corpus of its
+- A **Marker family** that ships with skinsuit blocks only when the corpus of its
   language measures its **False hits**. Without a corpus, it reminds.
 - A **Reading test** compares two texts from one prompt: one written with
   skinsuit and one without it.

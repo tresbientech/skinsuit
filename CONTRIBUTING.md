@@ -29,9 +29,10 @@ tokens, and they refuse to run in CI. See `evals/README.md`.
 ## Add a language
 
 The section "Add a language" of the [README](README.md#add-a-language) has the
-steps to write the stopword file and the ban lists. To add them to skinsuit,
-put the stopword file in `skills/skinsuit/scripts/stopwords/` and the ban lists
-in `skills/skinsuit/scripts/bans/`, which every part of skinsuit reads. Then run
+steps to write the stopword file and the marker lists. To add them to skinsuit,
+put the stopword file in `skills/skinsuit/scripts/stopwords/` and the marker
+lists in `skills/skinsuit/scripts/markers/<lang>/`, which every part of
+skinsuit reads. Then run
 these checks:
 
 ```sh

@@ -106,7 +106,7 @@ in `executables/<target>/`, where `<target>` is `Linux-x86_64`,
 In Claude Code and Codex CLI, the plugin downloads its parser in the background
 on its first session. The parser is two frozen parts, a runtime and a model, in
 `${XDG_DATA_HOME:-~/.local/share}/skinsuit/parser`. Until the download ends,
-the Gate runs only the regex bans.
+the Gate runs only the marker lists.
 
 The download is the only network access of skinsuit. It fetches the parts from
 GitHub (`github.com`, `release-assets.githubusercontent.com`) and checks the
@@ -161,7 +161,7 @@ Once the parser is installed, the Gate also parses each reply in the
 background when English has the top score. Its hits for noun stacks, a dropped `that`, inanimate subjects and
 long gaps join the reminder of the next prompt, and they never block.
 
-A family can block only when its ban list has the line `! Block: true`. The
+A family can block only when its marker list has the line `! Block: true`. The
 shipped families set it when they hit text written by people once per 10,000
 words or less. The
 [guide for contributors](https://github.com/tresbientech/skinsuit/blob/dev/CONTRIBUTING.md)
@@ -183,22 +183,27 @@ The hooks write their state, their log and the last payload of each event in
 
 skinsuit reads `~/.config/skinsuit/config.json`, then the first
 `.skinsuit.json` from the working folder upward. A later file overrides
-`families` and `gate`. The values of `bans` and `digest` add up.
+`families` and `gate`. The lists of `markers` and the values of `digest` add up.
 
 ```json
 {
-  "bans": ["my-bans.txt"],
+  "markers": {"en": ["my-markers.txt"], "any": ["my-any.txt"]},
   "families": {"em-dash": "off", "copula-substitute": "remind"},
   "digest": "my-rules.md",
   "gate": "block"
 }
 ```
 
-- `bans`: more ban lists and stopword files. A ban list is a text file that
-  has one family: see "Ban lists" and "Add a language". A file with a
-  `! Script:` line and no `! Family:` line is a stopword file, and it adds its
-  words to its language.
-- `families`: the action of a family: `remind`, `block` or `off`. The four
+- `markers`: more marker lists and stopword files, in one list of paths per
+  language. The key is the language of the lists under it, or `any` for a list
+  that applies to every language. A marker list is a text file that has one
+  family: see "Marker lists" and "Add a language". A file with a `! Script:`
+  line and no `! Family:` line is a stopword file, and it adds its words to its
+  language. It goes under the key of its own `! Lang:` line, never under `any`.
+- `families`: the action of a family: `remind`, `block` or `off`. The name has
+  no language suffix and covers every language of that name: `"em-dash": "off"`
+  turns off both the English and the French list. `block` needs `! Block: true`
+  in every list of that name. With no setting, the flag of each list applies. The four
   families of the parser (`noun-stack`, `dropped-that`, `inanimate-subject` and
   `long-gaps`) take `remind` or `off`. With all four off, the plugin neither
   installs nor runs the parser.
@@ -212,14 +217,13 @@ An error in a settings file shows as a message in the session. A
 the `CLAUDE.md` of the project. Its paths must stay in its folder, so read the
 file before you open a project that you do not trust.
 
-## Ban lists
+## Marker lists
 
-A ban list is a UTF-8 text file with one ban family. It starts with header
+A marker list is a UTF-8 text file with one marker family. It starts with header
 lines, then has one entry per line:
 
 ```
 ! Family: negative-parallelism
-! Lang: en
 ! Phrasing: State the claim. Drop the contrast frame.
 ! Block: true
 ! Match: It is not just a cache but a store.
@@ -230,9 +234,10 @@ deep dive
 leverag*
 ```
 
-- The header keys are `Family`, `Lang`, `Phrasing`, `Block`, `Match` and
-  `Clean`. `Family`, `Lang` and `Phrasing` appear once. `Lang` takes one code,
-  a comma list such as `en, fr`, or `any`. `Match` and `Clean`
+- The header keys are `Family`, `Phrasing`, `Block`, `Match` and `Clean`.
+  `Family` and `Phrasing` appear once. A list has no `! Lang:` line, and a list
+  that has one is refused. The language comes from the folder of a shipped list
+  or from the key of the `markers` setting. `Match` and `Clean`
   appear one or more times. A `Match` line has a text that the family must
   hit, and a `Clean` line has a text that it must pass. `Block` is `true` or
   `false`, and `false` is the default.
@@ -242,7 +247,7 @@ leverag*
   `! Source: name, SPDX id, https URL of the rule file`, which covers the
   entries after it, up to the next `! Source:` line. The id is `BSD-3-Clause`
   or `MIT`, and the license text of the project is in
-  `skills/skinsuit/scripts/bans/LICENSES/name.txt`. The line `! Source: skinsuit`
+  `skills/skinsuit/scripts/markers/LICENSES/name.txt`. The line `! Source: skinsuit`
   opens the entries of skinsuit itself. The static check of the repository
   verifies each of these.
 - A line between two slashes, such as `/(?i)\bfoo\b/`, is a Python regular
@@ -262,7 +267,7 @@ leverag*
   plain entry or a `/regex/`. A hit is dropped when one match
   of an exception contains it. With `@@deep dive into the heap`, the entry `deep dive`
   stays silent in that phrase and still hits in `a deep dive into the code`.
-  Exceptions apply to every loaded list, whatever its `Lang` and its action,
+  Exceptions apply to every loaded list, whatever its language and its action,
   so a list of yours can silence an entry of a shipped list. A list of only
   `@@` lines still needs the full header.
 
@@ -271,7 +276,7 @@ path of the file, and the line number when the error has one.
 
 ## Add a language
 
-A language is one stopword file and the ban lists of its tells. To write one:
+A language is one stopword file and the marker lists of its tells. To write one:
 
 1. Copy a stopword file of the same script, such as
    `skills/skinsuit/scripts/stopwords/fr.txt`, to a file named after the code
@@ -279,14 +284,25 @@ A language is one stopword file and the ban lists of its tells. To write one:
 2. Set the two header lines: `! Lang:` with the code, and `! Script:` with the
    scripts of the letters, such as `LATIN`. Replace the words with the stopwords
    of the language, one word per line.
-3. Write one `.txt` list per family in `skills/skinsuit/scripts/bans/`. Set
-   `! Lang:` to the code, and write the `! Phrasing:` line in the language.
+3. Write one `.txt` list per family in `skills/skinsuit/scripts/markers/<lang>/`,
+   with the code of the language as the folder name. Write the `! Phrasing:`
+   line in the language.
 
-For your own use, list the `.txt` files under `bans` in your settings. Write no
+For your own use, list the `.txt` files under the code of the language in the
+`markers` setting, such as `"markers": {"es": ["my-es.txt"]}`. Write no
 `! Block:` line in a list, so that each family only reminds. To add the language
 to skinsuit, follow the
 [guide for contributors](https://github.com/tresbientech/skinsuit/blob/dev/CONTRIBUTING.md).
 The parser checks for readable sentences run when English has the top score.
+
+## Upgrade
+
+The key `bans` of the settings became `markers`, with one list of paths per
+language. A list that was under `bans` goes under the key of its language, and a
+list for two languages goes under both keys. The French families have no `-fr`
+suffix now, so `"em-dash"` or `"x-means-y"` in `families` covers
+the English and the French list. A list has no `! Lang:` line any more. A
+settings file or a list in the old form is refused.
 
 ## Check a draft
 
@@ -300,7 +316,7 @@ executables/<target>/skinsuit check path/to/repo docs
 
 The first form checks files. The second checks the tracked Markdown of a git
 repo, limited to the paths after it. The command prints each hit with its line,
-and it exits 1 on a hit of a ban family. Run it with `--help` for the other
+and it exits 1 on a hit of a marker family. Run it with `--help` for the other
 options.
 
 The command reads the settings files of the section "Settings". It looks for

@@ -43,7 +43,7 @@ fewer words (`docs/adr/0003-the-skill-is-a-short-list.md`).
   model, case and run number.
 - Digest: a short form of the rules, which the installed skill adds to the
   context of every chat turn (`README.md`).
-- Gate: a check of each chat reply by the bans and the parser. It sends the
+- Gate: a check of each chat reply by the marker lists and the parser. It sends the
   hits back to the model (`README.md`, `evals/README.md`).
 
 ## Sources of the numbers
@@ -141,7 +141,7 @@ claude answers, Fable passes 83 to 88% of items and gpt-6.2-sol 65 to 67%
 
 `report` in `evals/run.py` adds metrics that need no model:
 
-- one metric per ban family of the language of the answer, as regular
+- one metric per marker family of the language of the answer, as regular
   expressions
 - four parser families on English answers, from spaCy
 - the required facts and the forbidden words, as substrings
@@ -579,7 +579,7 @@ The reviewers found these flaws, and the cited file confirms each one:
 - A rubric item of one case has 6 answers per model and arm, and weighs as
   much as the facts check, with 138. Five items come from one case.
 - The two French cases are 2 of 23 cases, but they carry about 16% of the
-  score of each model, through the ban families of French (Fable;
+  score of each model, through the marker families of French (Fable;
   `analysis/construct.out`).
 - About half of the metrics are at 97% or more in both arms: 25 or 26 of 56 in
   each comparison of rounds 5 to 7 (`analysis/sens-round5.out` to
