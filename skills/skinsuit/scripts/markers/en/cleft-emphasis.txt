@@ -6,8 +6,8 @@
 ! Homepage: https://github.com/tresbientech/SlopMarkers
 ! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
 ! Issues: https://github.com/tresbientech/SlopMarkers/issues
-! Version: 2026.12.03.1
-! Last modified: 03 Dec 2026 21:06 UTC
+! Version: 2026.12.03.2
+! Last modified: 03 Dec 2026 23:09 UTC
 /(?i)\b(?!here\b|there\b|that\b|this\b|it\b|which\b|what\b)[a-z]+ (?:is|are|was|were) what\b/
 /(?i)(?:^|(?<=[.!?] ))what [a-z][^.!?\n]{0,45}? (?:is|are) \b/
 /(?i)\bit (?:is|was) (?:the|this|that) [a-z]+ that\b/
