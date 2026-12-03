@@ -59,8 +59,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {target: Linux-x86_64, runner: ubuntu-latest, container: "almalinux:8@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342", python: python3.12, exe: skinsuit}
-          - {target: Linux-aarch64, runner: ubuntu-24.04-arm, container: "almalinux:8@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342", python: python3.12, exe: skinsuit}
+          - {target: Linux-x86_64, runner: ubuntu-latest, container: &almalinux "almalinux:8@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342", python: python3.12, exe: skinsuit}
+          - {target: Linux-aarch64, runner: ubuntu-24.04-arm, container: *almalinux, python: python3.12, exe: skinsuit}
           - {target: Darwin-arm64, runner: macos-15, python: python3, exe: skinsuit}
           - {target: Darwin-x86_64, runner: macos-15-intel, python: python3, exe: skinsuit}
           - {target: Windows_NT-x86_64, runner: windows-latest, python: python, exe: skinsuit.exe}

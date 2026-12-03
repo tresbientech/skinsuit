@@ -96,8 +96,9 @@ def export_pipeline(source, target, transformer):
         del listener['upstream'], listener['grad_factor']
         path = target / component / 'model'
         data = srsly.msgpack_loads(path.read_bytes())
-        for attrs in data['attrs']:
-            attrs.pop('_state', None)
+        # The index of the listener's node differs per component: 1 in the tagger, 4 in the parser and the NER.
+        listener_attrs, = [attrs for attrs in data['attrs'] if '_TRANSFORMER_LISTENER' in attrs]
+        del listener_attrs['_state']
         path.write_bytes(srsly.msgpack_dumps(data))
     cfg.to_disk(target / 'config.cfg')
     (target / 'transformer').mkdir()

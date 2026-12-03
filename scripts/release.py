@@ -74,13 +74,13 @@ def pack(src, archive):
 
 def gemini_hooks(target, out):
     # Gemini CLI replaces ${extensionPath} in the text of the command without quoting it, so the path goes through the variable.
-    windows = executable(target).endswith(".exe")
+    exe = executable(target)
     events = {}
     for key, event in hook.HOSTS["gemini"]["events"].items():
-        if windows:
-            command = f'& "$env:SKINSUIT_EXTENSION_ROOT\\executables\\{target}\\skinsuit.exe" hook gemini {key}'
+        if exe.endswith(".exe"):
+            command = f'& "$env:SKINSUIT_EXTENSION_ROOT\\executables\\{target}\\{exe}" hook gemini {key}'
         else:
-            command = f'"$SKINSUIT_EXTENSION_ROOT/executables/{target}/skinsuit" hook gemini {key}'
+            command = f'"$SKINSUIT_EXTENSION_ROOT/executables/{target}/{exe}" hook gemini {key}'
         entry = {"type": "command", "command": command, "timeout": GEMINI_TIMEOUT,
                  "env": {"SKINSUIT_EXTENSION_ROOT": "${extensionPath}"}}
         events[event] = [{"hooks": [entry]}]
@@ -91,8 +91,8 @@ def gemini_assets(dist, out_dir):
     for name, target in GEMINI_ASSETS.items():
         with tempfile.TemporaryDirectory() as tmp:
             tree = pathlib.Path(tmp) / "tree"
-            shutil.copytree(dist, tree,
-                            ignore=lambda folder, names: [n for n in names if pathlib.Path(folder).name == "executables" and n != target])
+            shutil.copytree(dist, tree, ignore=lambda folder, names: ["executables"] if folder == str(dist) else [])
+            shutil.copytree(pathlib.Path(dist) / "executables" / target, tree / "executables" / target)
             (tree / "hooks").mkdir(exist_ok=True)
             gemini_hooks(target, tree / "hooks" / "hooks.json")
             pack(tree, pathlib.Path(out_dir) / name)
