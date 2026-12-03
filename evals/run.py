@@ -228,7 +228,7 @@ def corpus(families, folder):
     exceptions = tuple(p for f in families for p in f["exceptions"])
     rows = []
     for family in families:
-        prose = [t for lang, of_lang in texts.items() if family["lang"] in (lang, "any") for t in of_lang]
+        prose = [t for lang, of_lang in texts.items() if markers.speaks(family, lang) for t in of_lang]
         count = sum(words(flat) for flat, _ in prose)
         hits = sum(len(markers.find(flat, lines, [family], exceptions)) for flat, lines in prose)
         rows.append((family, hits, count, hits * 10_000 / count if count else None))

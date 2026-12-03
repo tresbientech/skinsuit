@@ -75,7 +75,10 @@ def alternation(entries):
 
 
 def read_list(path, lang):
-    """The family of one marker list in that language, with its patterns compiled."""
+    """The family of one marker list in that language, with its patterns compiled.
+
+    A person writes a user list (setting `markers`), so each line is checked,
+    and an error names its line."""
     family = {"lang": lang, "block": False, "match": [], "clean": [], "compiled": [], "exceptions": []}
     entries = []
     seen = set()
@@ -147,7 +150,10 @@ def script(ch):
 
 
 def read_stopwords(path):
-    """The language, the scripts and the words of one stopword file."""
+    """The language, the scripts and the words of one stopword file.
+
+    A person writes a user stopword file (setting `markers`), so each line is
+    checked, and an error names its line."""
     data = {}
     words = []
     for number, line in enumerate(pathlib.Path(path).read_text(encoding="utf-8").splitlines(), 1):

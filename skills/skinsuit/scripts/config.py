@@ -57,6 +57,7 @@ def load(cwd):
     its file.
     """
     extra, words, digest, gate, choices = [], [], [], "remind", []
+    keys, languages = [], {"any", *(p.stem for p in markers.STOPWORDS)}
     for path in files(None if cwd is None else pathlib.Path(cwd)):
         def fail(problem):
             raise ValueError(f"{path}: {problem}")
@@ -84,6 +85,7 @@ def load(cwd):
                         if lang == "any" or own != lang:
                             raise ValueError(f"a stopword file goes under its own language: its Lang is {own!r}, the key is {lang!r}")
                         words.append(target)
+                        languages.add(own)
                         continue
                     for family in markers.load((target, lang)):
                         if family["name"] in parser_families.FAMILIES:
@@ -91,6 +93,7 @@ def load(cwd):
                 except (OSError, ValueError) as e:
                     fail(f"markers {lang!r} file {name}: {type(e).__name__}: {e}")
                 extra.append((target, lang))
+                keys.append((path, lang))
         for name, action in data.get("families", {}).items():
             if action not in ACTIONS:
                 fail(f"family {name!r}: action {action!r} is not one of {', '.join(ACTIONS)}")
@@ -105,6 +108,9 @@ def load(cwd):
                 fail(f"gate {data['gate']!r} is not one of {', '.join(GATES)}")
             gate = data["gate"]
 
+    for path, lang in keys:
+        if lang not in languages:
+            raise ValueError(f"{path}: markers {lang!r} is not `any` nor a language with stopwords")
     loaded = markers.load(*markers.LISTS, *extra)
     by_name = {}
     for f in loaded:

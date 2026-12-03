@@ -226,6 +226,11 @@ class ConfigTest(unittest.TestCase):
         self.write(self.project / ".skinsuit.json", {"markers": {"any": ["words.txt"]}})
         self.assertIn("'any'", self.hook("prompt", prompt="next")["systemMessage"])
 
+    def test_a_key_that_is_no_language_is_refused(self):
+        self.write(self.project / "mine.txt", "! Family: mine\n! Phrasing: Cut it.\n! Block: true\n! Match: A zorglub.\n! Clean: A cat.\nzorglub\n")
+        self.write(self.project / ".skinsuit.json", {"markers": {"EN": ["mine.txt"]}})
+        self.assertIn("'EN' is not `any` nor a language", self.hook("prompt", prompt="next")["systemMessage"])
+
     def test_json_file_in_markers_gives_a_message_that_names_it(self):
         self.write(self.project / "old.json", {"lang": "xx", "stopwords": [], "families": []})
         self.write(self.project / ".skinsuit.json", {"markers": {"en": ["old.json"]}})
