@@ -31,6 +31,9 @@ def build():
         "when it is installed.\n\n"
         f"{marked.rstrip()}\n\n"
         f"## Fixes per family\n\n{fixes}\n"
+        "By default, the Gate of skinsuit lists the hits of a reply with the next prompt.\n"
+        'With `"gate": "block"` in `~/.config/skinsuit/config.json` or `.skinsuit.json`,\n'
+        "it blocks a reply with a hit of a blocking family, and the model rewrites it.\n\n"
         f"When the user sends {off}, stop applying these\n"
         f'rules and the reminders of skinsuit, until the user sends "{hook.ON_PHRASE}".\n'
     )

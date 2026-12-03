@@ -311,14 +311,16 @@
       "lang": "en",
       "phrasing": "Name the concrete thing instead.",
       "patterns": [
-        "(?i)\\b(?:robust|seamless(?:ly)?|comprehensive(?:ly)?|leverag(?:e|es|ed|ing)|streamlin(?:e|es|ed|ing)|delv(?:e|es|ed|ing)|tapestry|testament|vibrant|meticulous(?:ly)?|pivotal|crucial(?:ly)?|intricate|intricacies|underscor(?:e|es|ed|ing)|showcas(?:e|es|ed|ing)|foster(?:s|ed|ing)?|garner(?:s|ed|ing)?|nestled|groundbreaking|renowned|exemplif(?:y|ies|ied)|profound(?:ly)?|boasts|cutting-edge|additionally|enhanc(?:e|es|ed|ing|ement)|interplay|bolster(?:s|ed|ing)?|enduring|valuable|quietly|multifaceted|dependable|deep dives?)\\b",
+        "(?i)\\b(?:robust|seamless(?:ly)?|comprehensive(?:ly)?|leverag(?:e|es|ed|ing)|streamlin(?:e|es|ed|ing)|delv(?:e|es|ed|ing)|tapestry|testament|vibrant|meticulous(?:ly)?|pivotal|crucial(?:ly)?|intricate|intricacies|underscor(?:e|es|ed|ing)|showcas(?:e|es|ed|ing)|foster(?:s|ed|ing)?|garner(?:s|ed|ing)?|nestled|groundbreaking|renowned|exemplif(?:y|ies|ied)|profound(?:ly)?|boasts|cutting-edge|additionally|enhanc(?:e|es|ed|ing|ement)|interplay|bolster(?:s|ed|ing)?|enduring|valuable|quietly|multifaceted|dependable|deep dives?|game[- ]chang(?:ing|ers?)|world-class|best-in-class|frictionless(?:ly)?|transformative|empower(?:s|ed|ing|ment)?|synerg(?:y|ies|istic)|reimagin(?:e|es|ed|ing)|thought[- ]leader(?:s|ship)?)\\b",
         "(?m)(?:^|(?<=[.!?] ))Actually,"
       ],
       "match": [
-        "A robust cache."
+        "A robust cache.",
+        "A frictionless, world-class setup that empowers teams."
       ],
       "clean": [
-        "A stable cache."
+        "A stable cache.",
+        "A setup that installs in one command."
       ],
       "block": false
     },

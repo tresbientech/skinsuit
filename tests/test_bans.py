@@ -65,7 +65,9 @@ class BansTest(unittest.TestCase):
 class FindTest(unittest.TestCase):
     def test_select_returns_the_language_and_any(self):
         self.assertEqual({f["lang"] for f in bans.select(FAMILIES, "fr")}, {"fr", "any"})
-        self.assertEqual({f["lang"] for f in bans.select(FAMILIES, None)}, {"any"})
+
+    def test_select_returns_every_family_with_no_language(self):
+        self.assertEqual(bans.select(FAMILIES, None), list(FAMILIES))
 
     def test_hit_has_its_family_line_and_start(self):
         text = "One.\n\n```\ncode\n```\nThe class serves as a base."
@@ -99,11 +101,10 @@ class FindTest(unittest.TestCase):
         reply = "Le fichier est robust, et la commande le lit dans le dossier de la session qui est ouverte."
         self.assertEqual(bans.gate(reply, SETTINGS), ("fr", []))
 
-    def test_short_reply_runs_only_the_families_of_any_language(self):
-        language, hits = bans.gate("Pushed — CI is green.", SETTINGS)
+    def test_short_reply_runs_every_family(self):
+        language, hits = bans.gate("Pushed — CI is green. The class serves as a base.", SETTINGS)
         self.assertIsNone(language)
-        self.assertEqual([h["family"] for h in hits], ["em-dash"])
-        self.assertEqual(bans.gate("The class serves as a base.", SETTINGS), (None, []))
+        self.assertEqual([h["family"] for h in hits], ["copula-substitute", "em-dash"])
 
     def test_scan_runs_every_family_on_a_text_with_no_language(self):
         language, hits = bans.scan("Le fichier est robust. The class serves as a base.", SETTINGS)

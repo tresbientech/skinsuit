@@ -50,7 +50,10 @@ def detect(flat, stopwords):
 
 
 def select(families, language):
-    """The families of that language and of any language."""
+    """The families of that language and of any language, or every family when
+    no language is detected."""
+    if language is None:
+        return list(families)
     return [f for f in families if f["lang"] in (language, "any")]
 
 
@@ -91,8 +94,7 @@ def gate(text, settings):
 
 
 def scan(text, settings):
-    """The language of a file, and every hit. A file with no detected language gets every family."""
+    """The language of a file, and every hit."""
     flat, lines = governed.flat(text)
     language = detect(flat, settings["stopwords"])
-    families = settings["families"] if language is None else select(settings["families"], language)
-    return language, find(flat, lines, families)
+    return language, find(flat, lines, select(settings["families"], language))

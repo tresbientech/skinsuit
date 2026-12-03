@@ -15,7 +15,7 @@ pattern, so rewrite the paragraph.
 | mid-2024 to mid-2025 | `align with`, `fostering`, `enhance`, `showcasing`, `highlighting`, `emphasizing` |
 | mid-2025 to mid-2026 | `enhance`, `showcasing`, `highlighting`, `emphasizing`, and praise of the sources (family 2) |
 | since mid-2026 | `challenge`, `clearer`, `dependable`, `echoed`, `foster`, `leverage`, `matters`, `multifaceted`, `practical`, `prioritize`, `quietly`, `steady`, `universally` |
-| any period | `robust`, `seamless`, `streamline`, `comprehensive`, `deep dive`, `Actually,` at the start of a sentence |
+| any period | `robust`, `seamless`, `streamline`, `comprehensive`, `deep dive`, `Actually,` at the start of a sentence, and the words of marketing: `game-changing`, `world-class`, `best-in-class`, `frictionless`, `transformative`, `empower`, `synergy`, `reimagine`, `thought leader` |
 
 Replace the word with a concrete fact. The synonyms of a listed word are not
 tells. Most words since mid-2026 are common in human text, so only a

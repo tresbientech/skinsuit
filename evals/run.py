@@ -374,7 +374,7 @@ def checks(answer, case, settings):
     language, hits = bans.scan(answer, settings)
     hit = {h["family"] for h in hits}
     of = language or case_language(case, settings)
-    families = settings["families"] if of is None else bans.select(settings["families"], of)
+    families = bans.select(settings["families"], of)
     result = {f"ban:{f['name']}": f["name"] not in hit for f in families}
     lower = answer.lower()
     if case["facts"]:
