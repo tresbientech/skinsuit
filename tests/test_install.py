@@ -10,7 +10,6 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 INSTALL = ROOT / "skills" / "skinsuit" / "scripts" / "install.py"
 DIGEST = (ROOT / "skills" / "skinsuit" / "digest.md").read_bytes()
 NOTES = b"# My notes\n\nAnswer in French.\n"
-OWN = b'{\n    "hooks": {\n        "Stop": [{"hooks": [{"type": "command", "command": "python3 mine.py"}]}]\n    },\n    "theme": "dark"\n}\n'
 
 
 class InstallTest(unittest.TestCase):
@@ -23,9 +22,9 @@ class InstallTest(unittest.TestCase):
                     "XDG_CONFIG_HOME": str(self.home / "config")}
         self.project = self.home / "project"
         self.project.mkdir()
-        self.files = {"gemini": self.home / ".gemini" / "settings.json",
-                      "copilot": self.home / "copilot" / "copilot-instructions.md"}
-        self.originals = {"gemini": OWN, "copilot": NOTES}
+        self.gemini = self.home / ".gemini" / "settings.json"
+        self.files = {"copilot": self.home / "copilot" / "copilot-instructions.md"}
+        self.originals = {"copilot": NOTES}
 
     def install(self, host, *flags):
         return subprocess.run([sys.executable, str(INSTALL), host, *flags], capture_output=True, text=True, env=self.env, cwd=self.project)
@@ -52,32 +51,40 @@ class InstallTest(unittest.TestCase):
                 with self.subTest(host, original=original is not None):
                     self.round_trip(host, original)
 
-    def test_gemini_events(self):
-        self.install("gemini")
-        self.assertEqual(sorted(json.loads(self.files["gemini"].read_bytes())["hooks"]), ["AfterAgent", "BeforeAgent"])
+    def test_gemini_remove_strips_only_the_old_entries(self):
+        old = {"type": "command", "command": '"/usr/bin/python3" "/x/skills/skinsuit/scripts/hook.py" gemini prompt'}
+        mine = {"type": "command", "command": "python3 mine.py"}
+        self.gemini.parent.mkdir(parents=True)
+        self.gemini.write_text(json.dumps({
+            "theme": "dark",
+            "hooks": {"BeforeAgent": [{"hooks": [old, mine]}], "AfterAgent": [{"hooks": [old]}], "Stop": [{"hooks": [old]}]},
+        }))
+        result = self.install("gemini", "--remove")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(self.gemini.read_text()),
+                         {"theme": "dark", "hooks": {"BeforeAgent": [{"hooks": [mine]}], "Stop": [{"hooks": [old]}]}})
+
+    def test_gemini_remove_reports_that_nothing_matched(self):
+        self.gemini.parent.mkdir(parents=True)
+        self.gemini.write_text(json.dumps({"theme": "dark"}))
+        result = self.install("gemini", "--remove")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("has no entry of skinsuit", result.stdout)
+        self.assertNotIn("removed", result.stdout)
+
+    def test_gemini_has_no_install(self):
+        self.assertEqual(self.install("gemini").returncode, 2)
+
+    def test_gemini_file_with_comments_stays(self):
+        self.gemini.parent.mkdir(parents=True)
+        self.gemini.write_bytes(b'{\n  // my theme\n  "theme": "dark"\n}\n')
+        result = self.install("gemini", "--remove")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Remove by hand", result.stdout)
+        self.assertEqual(self.gemini.read_bytes(), b'{\n  // my theme\n  "theme": "dark"\n}\n')
 
     def test_codex_has_no_install(self):
         self.assertEqual(self.install("codex").returncode, 2)
-
-    def test_remove_after_an_edit_keeps_the_edit(self):
-        path = self.files["gemini"]
-        path.parent.mkdir(parents=True)
-        path.write_bytes(OWN)
-        self.install("gemini")
-        data = json.loads(path.read_bytes())
-        data["model"] = "edited"
-        path.write_text(json.dumps(data))
-        self.install("gemini", "--remove")
-        self.assertEqual(json.loads(path.read_bytes()), {**json.loads(OWN), "model": "edited"})
-
-    def test_file_with_comments_stays(self):
-        path = self.files["gemini"]
-        path.parent.mkdir(parents=True)
-        path.write_bytes(b'{\n  // my theme\n  "theme": "dark"\n}\n')
-        result = self.install("gemini")
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("Add these hooks by hand", result.stderr)
-        self.assertEqual(path.read_bytes(), b'{\n  // my theme\n  "theme": "dark"\n}\n')
 
     def test_copilot_block_sits_between_markers(self):
         path = self.files["copilot"]
@@ -126,12 +133,6 @@ class InstallTest(unittest.TestCase):
         self.install("copilot")
         self.install("copilot", "--remove")
         self.assertEqual(path.read_bytes(), b"# Edited\n" + NOTES)
-
-    def test_doctor_sees_the_gemini_hooks(self):
-        self.install("gemini")
-        hook = ROOT / "skills" / "skinsuit" / "scripts" / "hook.py"
-        out = subprocess.run([sys.executable, str(hook), "doctor", "gemini"], capture_output=True, text=True, env=self.env).stdout
-        self.assertIn("AfterAgent: declared", out)
 
 
 if __name__ == "__main__":

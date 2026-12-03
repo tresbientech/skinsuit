@@ -22,10 +22,18 @@ class ShipTest(unittest.TestCase):
         cls.tmp = pathlib.Path(tmp.name)
         cls.copy = cls.tmp / "main"
         subprocess.run([sys.executable, str(ROOT / "scripts" / "ship.py"), str(cls.copy)], check=True)
+        cls.text = cls.tmp / "text"
+        subprocess.run([sys.executable, str(ROOT / "scripts" / "ship.py"), str(cls.text), "--main"], check=True)
 
     def test_copy_has_no_dev_file(self):
         for name in DEV_ONLY:
             self.assertFalse((self.copy / name).exists(), name)
+
+    def test_main_copy_has_the_text_files_and_no_script(self):
+        self.assertEqual(sorted(p for p in self.text.rglob("*.py")), [])
+        self.assertTrue((self.text / "skills" / "skinsuit" / "SKILL.md").is_file())
+        self.assertTrue((self.text / "skills" / "skinsuit" / "scripts" / "bans" / "en.json").is_file())
+        self.assertTrue((self.copy / "skills" / "skinsuit" / "scripts" / "hook.py").is_file())
 
     def test_manifest_paths_exist_in_the_copy(self):
         codex = json.loads((self.copy / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8"))
@@ -36,9 +44,9 @@ class ShipTest(unittest.TestCase):
 
     def test_session_start_prints_the_digest(self):
         work = self.tmp / "session"
-        lock = work / "data" / "skinsuit" / "parser" / "lock"
+        lock = work / "data" / "skinsuit" / "parser" / "fetch.lock"
         lock.parent.mkdir(parents=True)
-        lock.touch()  # a fresh lock stands for a running install, so that the hook starts none
+        lock.touch()  # a fresh lock stands for a running fetch, so that the hook starts none
         env = {**os.environ, "XDG_STATE_HOME": str(work / "state"), "XDG_CONFIG_HOME": str(work / "config"),
                "XDG_DATA_HOME": str(work / "data")}
         payload = {"session_id": "ship-test", "source": "startup", "cwd": str(work)}

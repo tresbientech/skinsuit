@@ -22,7 +22,7 @@
       "id": "S07",
       "description": "Points to the checker",
       "check": "contains",
-      "text": "scripts/check.py"
+      "text": "executables/<target>/skinsuit check draft.md"
     },
     {
       "id": "S09",

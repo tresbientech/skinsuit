@@ -2,10 +2,21 @@ name: Tests
 
 on:
   push:
+    branches: ['**']
+    tags: ['**', '!model-*']
   pull_request:
 
 permissions:
   contents: read
+
+env:
+  # The id of the published model: the release model-<first 8 digits of the id> of model.yml. The jobs fetch it.
+  MODEL_ID: 96d467ad76c32a4a773afc2a74da4ac0ef50a99bd3fa665ad7a0f5e187874846
+  # The SHA-256 of model.tar.gz of that release.
+  MODEL_SHA256: 11780de5abf41a311dff380df9acf727033944efc31ebc88fe4577e4fa073944
+  # nltk_data at a pinned commit. The runtime build bundles this WordNet.
+  WORDNET_URL: https://raw.githubusercontent.com/nltk/nltk_data/550b6625bcef1f2abff2ff770a5a0d272c9c6b2a/packages/corpora/wordnet.zip
+  WORDNET_SHA256: cbda5ea6eef7f36a97a43d4a75f85e07fccbb4f23657d27b4ccbc93e2646ab59
 
 jobs:
   test:
@@ -13,6 +24,13 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # test_manifests.py checks that the three manifests have one version.
+      - name: Check the tag against the version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version="$(python3 -c 'import json; print(json.load(open("gemini-extension.json"))["version"])')"
+          if [ "$GITHUB_REF" != "refs/tags/v$version" ]; then echo "the tag $GITHUB_REF differs from version $version" >&2; exit 1; fi
 
       # The runner has no spaCy, so the parser tests skip.
       - name: Run the unit tests
@@ -28,72 +46,449 @@ jobs:
       - name: Check the rates of the families on the corpus
         run: python3 evals/run.py corpus
 
-  parser:
+  # The small executable has the regex bans only. It reads the ban files and the Digest from the plugin tree.
+  # The job builds the parser runtime too, and runs the frozen tests against both with the model of MODEL_ID.
+  # The folder names are the `${OS:-$(uname -s)}-$(uname -m)` of the hook lines. The Linux builds run in
+  # AlmaLinux 8 (glibc 2.28), and its python3.12 has a shared libpython, which PyInstaller needs.
+  executable:
+    name: executable ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.container }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: Linux-x86_64, runner: ubuntu-latest, container: "almalinux:8@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342", python: python3.12, exe: skinsuit}
+          - {target: Linux-aarch64, runner: ubuntu-24.04-arm, container: "almalinux:8@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342", python: python3.12, exe: skinsuit}
+          - {target: Darwin-arm64, runner: macos-15, python: python3, exe: skinsuit}
+          - {target: Darwin-x86_64, runner: macos-15-intel, python: python3, exe: skinsuit}
+          - {target: Windows_NT-x86_64, runner: windows-latest, python: python, exe: skinsuit.exe}
+    defaults:
+      run:
+        shell: bash
+    env:
+      TREE: ${{ github.workspace }}/tree
+      PY: ${{ matrix.python }}
+    steps:
+      - name: Install Python in the container
+        if: matrix.container
+        run: dnf install -y python3.12 python3.12-pip git binutils tar
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The checkout belongs to another user than root, and ship.py runs git.
+      - name: Trust the checkout in the container
+        if: matrix.container
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: "!matrix.container"
+        with:
+          # 3.12.10 is the last 3.12 with binaries for macOS and Windows. The runtime id hashes the full version.
+          python-version: "3.12.10"
+
+      - name: Build the executable
+        run: |
+          "$PY" -m pip install "$(grep '^pyinstaller==' scripts/requirements-runtime.txt)" "$(grep '^markdown-it-py' scripts/requirements-runtime.txt)"
+          "$PY" -m PyInstaller --noconfirm --distpath "$RUNNER_TEMP/dist" --workpath "$RUNNER_TEMP/build" scripts/skinsuit.spec
+
+      - name: Lay out the plugin tree
+        run: |
+          "$PY" scripts/ship.py "$TREE"
+          mkdir -p "$TREE/executables/${{ matrix.target }}"
+          # The shipped trees have no symlinks, so the tests below run what ships.
+          cp -RLp "$RUNNER_TEMP/dist/skinsuit/." "$TREE/executables/${{ matrix.target }}/"
+
+      - name: Record the open checks
+        run: |
+          show() {
+            { echo; echo "Command: \`$1\`"; echo '```'; bash -c "$1" 2>&1; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          }
+          echo "### ${{ matrix.target }}" >> "$GITHUB_STEP_SUMMARY"
+          show 'echo "OS=${OS:-unset}"; uname -s; uname -m'
+          if [ "$RUNNER_OS" = Linux ]; then
+            show 'for f in $(find "$TREE/executables" -type f); do v=$(objdump -T "$f" 2>/dev/null | grep -o "GLIBC_[0-9.]*" | sort -Vu | tail -1); [ -n "$v" ] && echo "$v $f"; done | sort -V | tail -3'
+            show 'ldd --version | head -1'
+          fi
+          if [ "$RUNNER_OS" = macOS ]; then
+            show 'uname -m; sw_vers; echo "ImageOS=$ImageOS ImageVersion=$ImageVersion"'
+          fi
+
+      - name: Record the Windows Defender state
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $fence = '```'
+          Add-Content $env:GITHUB_STEP_SUMMARY @('', 'Command: `Get-MpComputerStatus | Format-List AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, AMProductVersion`', $fence)
+          Get-MpComputerStatus | Format-List AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, AMProductVersion | Out-String | Add-Content $env:GITHUB_STEP_SUMMARY
+          Add-Content $env:GITHUB_STEP_SUMMARY @($fence, '', 'Command: `Get-MpPreference | Format-List ExclusionPath, ExclusionProcess, ExclusionExtension`', $fence)
+          Get-MpPreference | Format-List ExclusionPath, ExclusionProcess, ExclusionExtension | Out-String | Add-Content $env:GITHUB_STEP_SUMMARY
+          Add-Content $env:GITHUB_STEP_SUMMARY $fence
+
+      - name: Check that the build has no parser
+        run: "! find \"$TREE/executables\" \\( -iname 'spacy*' -o -iname 'nltk*' \\) | grep ."
+
+      # The runtime comes from its release, then from the cache, and is built when neither has it. The id names
+      # the inputs of the build, so an id that a release or the cache holds is a build that already ran.
+      - name: Look for the runtime in its release
+        id: released
+        run: |
+          ID=$("$PY" scripts/release.py runtime-id "${{ matrix.target }}" "${{ matrix.container }}")
+          ARCHIVE="$RUNNER_TEMP/runtime/$ID.tar.gz"
+          mkdir -p "$RUNNER_TEMP/runtime"
+          code=$(curl -sSL -o "$ARCHIVE" -w '%{http_code}' "$("$PY" scripts/release.py runtime-url "$ID")")
+          case "$code" in
+            200) found=true ;;
+            404) found=false; rm -f "$ARCHIVE" ;;
+            *) echo "the release of runtime $ID answered $code" >&2; exit 1 ;;
+          esac
+          { echo "id=$ID"; echo "archive=$ARCHIVE"; echo "found=$found"; } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: cache
+        if: steps.released.outputs.found == 'false'
+        with:
+          key: runtime-${{ matrix.target }}-${{ steps.released.outputs.id }}
+          path: ${{ steps.released.outputs.archive }}
+
+      - name: Name the source of the runtime
+        id: source
+        run: |
+          if [ "${{ steps.released.outputs.found }}" = true ]; then source=released
+          elif [ "${{ steps.cache.outputs.cache-hit }}" = true ]; then source=cached
+          else source=built
+          fi
+          case "$source" in
+            built) echo "runtime ${{ steps.released.outputs.id }}: built" ;;
+            *) echo "runtime ${{ steps.released.outputs.id }}: $source, build skipped" ;;
+          esac
+          echo "source=$source" >> "$GITHUB_OUTPUT"
+
+      # The small executable is built, so the whole list of the runtime can go into this Python.
+      - name: Build the parser runtime
+        if: steps.source.outputs.source == 'built'
+        run: |
+          "$PY" -m pip install --only-binary=:all: -r scripts/requirements-runtime.txt
+          curl -fsSL -o "$RUNNER_TEMP/wordnet.zip" "$WORDNET_URL"
+          "$PY" -c 'import hashlib, sys; sys.exit(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest() != sys.argv[2])' "$RUNNER_TEMP/wordnet.zip" "$WORDNET_SHA256"
+          "$PY" -m zipfile -e "$RUNNER_TEMP/wordnet.zip" "$RUNNER_TEMP/nltk"
+          SKINSUIT_WORDNET="$RUNNER_TEMP/nltk/wordnet" "$PY" -m PyInstaller --noconfirm --distpath "$RUNNER_TEMP/parser-dist" --workpath "$RUNNER_TEMP/parser-build" scripts/runtime.spec
+          "$PY" scripts/release.py pack "$RUNNER_TEMP/parser-dist/skinsuit-parser" "${{ steps.released.outputs.archive }}"
+
+      # The model is the real release. The repository is public, so the asset needs no login. The runtime is the
+      # archive of this entry, as a file URL. The fetch checks both SHA-256 values, and the id that
+      # scripts/model_id.py computes from the fetched files must equal MODEL_ID.
+      - name: Fetch the parser parts with the executable
+        run: |
+          SHA256=$("$PY" -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "${{ steps.released.outputs.archive }}")
+          echo "SHA256=$SHA256" >> "$GITHUB_ENV"
+          "$PY" scripts/release.py parser-json "$TREE/skills/skinsuit/parser.json" --version 0.0.0 \
+            --runtime "${{ matrix.target }}" "${{ steps.released.outputs.id }}" "$SHA256" \
+            --local "${{ matrix.target }}" "${{ steps.released.outputs.archive }}"
+          export XDG_DATA_HOME="$RUNNER_TEMP/data"
+          "$TREE/executables/${{ matrix.target }}/${{ matrix.exe }}" parser fetch
+          "$PY" scripts/model_id.py "$XDG_DATA_HOME/skinsuit/parser/model/$MODEL_ID" | tee "$RUNNER_TEMP/model.out"
+          [ "$(sed -n 's/^model id: //p' "$RUNNER_TEMP/model.out")" = "$MODEL_ID" ]
+
+      # A skip means that a test did not find the parts.
+      - name: Compare the executable with the scripts
+        env:
+          SKINSUIT_TEST_PARSER_DATA: ${{ runner.temp }}/data
+        run: |
+          set -o pipefail
+          SKINSUIT_EXE="$TREE/executables/${{ matrix.target }}/${{ matrix.exe }}" SKINSUIT_TREE="$TREE" "$PY" -m unittest discover -s tests/frozen -v 2>&1 | tee "$RUNNER_TEMP/frozen.log"
+          ! grep -q '(skipped=' "$RUNNER_TEMP/frozen.log"
+
+      # The table shows which hook command of Claude Code each shell of Windows runs. It decides the manifest.
+      - name: Probe the hook commands of Claude Code
+        if: runner.os == 'Windows'
+        run: |
+          { echo "### Hook commands of Claude Code on Windows"; echo; SKINSUIT_EXE="$TREE/executables/${{ matrix.target }}/${{ matrix.exe }}" SKINSUIT_TREE="$TREE" "$PY" tests/frozen/windows_hook_forms.py; } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.source.outputs.source == 'built'
+        with:
+          key: runtime-${{ matrix.target }}-${{ steps.released.outputs.id }}
+          path: ${{ steps.released.outputs.archive }}
+
+      # Artifacts drop the execute bit, so the executable folder goes up packed. The pack copies the symlinks.
+      - name: Collect the build
+        run: |
+          mkdir "$RUNNER_TEMP/out"
+          "$PY" scripts/release.py pack "$RUNNER_TEMP/dist/skinsuit" "$RUNNER_TEMP/out/skinsuit.tar.gz"
+          cp "${{ steps.released.outputs.archive }}" "$RUNNER_TEMP/out/"
+          printf '{"target": "%s", "id": "%s", "sha256": "%s", "source": "%s"}\n' "${{ matrix.target }}" "${{ steps.released.outputs.id }}" "$SHA256" "${{ steps.source.outputs.source }}" > "$RUNNER_TEMP/out/runtime.json"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-${{ matrix.target }}
+          path: ${{ runner.temp }}/out
+          if-no-files-found: error
+
+      - name: Run the unit tests with the parser
+        if: matrix.target == 'Linux-x86_64'
+        env:
+          SKINSUIT_TEST_PARSER_DATA: ${{ runner.temp }}/data
+        run: |
+          set -o pipefail
+          "$PY" -m unittest discover -s tests -v 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          ! grep -q '(skipped=' "$RUNNER_TEMP/tests.log"
+
+  # The Linux builds come from AlmaLinux 8, whose libssl looks for its CA bundle in /etc/pki/tls. Ubuntu has none
+  # there, so this job runs the frozen fetch on a system that only the CA files of Debian cover.
+  ubuntu:
+    name: fetch on Ubuntu
+    needs: executable
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    env:
+      TREE: ${{ github.workspace }}/tree
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # The install of the plugin: a private venv with CPU torch, the model and WordNet.
-      - name: Install the parser
-        run: python3 skills/skinsuit/scripts/parser_env.py install
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: build-Linux-x86_64
+          path: ${{ runner.temp }}/build
 
-      # A test that skips here means that the parser did not load.
-      - name: Run the unit tests with the parser
+      - name: Fetch the parser parts with the executable
         run: |
-          set -o pipefail
-          "$(python3 skills/skinsuit/scripts/parser_env.py python)" -m unittest discover -s tests -v 2>&1 | tee "$RUNNER_TEMP/tests.log"
-          ! grep -q skipped "$RUNNER_TEMP/tests.log"
+          python3 scripts/ship.py "$TREE"
+          mkdir -p "$TREE/executables/Linux-x86_64"
+          python3 -c 'import sys, tarfile; tarfile.open(sys.argv[1]).extractall(sys.argv[2], filter="data")' "$RUNNER_TEMP/build/skinsuit.tar.gz" "$TREE/executables/Linux-x86_64"
+          ID=$(jq -r .id "$RUNNER_TEMP/build/runtime.json")
+          python3 scripts/release.py parser-json "$TREE/skills/skinsuit/parser.json" --version 0.0.0 \
+            --runtime Linux-x86_64 "$ID" "$(jq -r .sha256 "$RUNNER_TEMP/build/runtime.json")" \
+            --local Linux-x86_64 "$RUNNER_TEMP/build/$ID.tar.gz"
+          export XDG_DATA_HOME="$RUNNER_TEMP/data"
+          env | grep -i '^\(SSL_\|REQUESTS_\|CURL_\)' && exit 1
+          # The trace shows the CA file that the fetch opens: the compiled-in path under /etc/pki/tls is absent here,
+          # so the fetch must load a bundle of Debian from CA_FILES.
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq strace
+          strace -f -qq -e trace=openat -o "$RUNNER_TEMP/strace.log" "$TREE/executables/Linux-x86_64/skinsuit" parser fetch
+          grep -E '/etc/(pki/tls|ssl)/.*(cert|ca-bundle|ca-certificates)' "$RUNNER_TEMP/strace.log" | tee "$RUNNER_TEMP/ca.log"
+          grep -q '/etc/pki/tls/.*ENOENT' "$RUNNER_TEMP/ca.log"
+          grep -q '/etc/ssl/certs/ca-certificates.crt", O_RDONLY[^=]*= [0-9]' "$RUNNER_TEMP/ca.log"
+          cat "$XDG_DATA_HOME/skinsuit/parser/installed.json"
+          test -x "$XDG_DATA_HOME/skinsuit/parser/runtime/$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["runtime"])' "$XDG_DATA_HOME/skinsuit/parser/installed.json")/skinsuit-parser"
+          python3 scripts/model_id.py "$XDG_DATA_HOME/skinsuit/parser/model/$MODEL_ID" | grep -qx "model id: $MODEL_ID"
 
-      # check.py without site-packages runs again under the venv.
-      - name: Check a draft through the venv
+  # The tested runtimes, the release file with parser.json, the trees of dist and main, and the assets of Gemini CLI.
+  release:
+    needs: [test, executable, ubuntu]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: build-*
+          path: ${{ runner.temp }}/builds
+
+      - name: Write the release file
         run: |
-          printf '# T\n\nThe backup file path list is long.\n' > "$RUNNER_TEMP/draft.md"
-          out="$(python3 -I -S skills/skinsuit/scripts/check.py "$RUNNER_TEMP/draft.md")"
-          echo "$out"
-          echo "$out" | grep -q noun-stack
+          version="$(python3 -c 'import json; print(json.load(open("gemini-extension.json"))["version"])')"
+          mkdir "$RUNNER_TEMP/archives" "$RUNNER_TEMP/release"
+          args=()
+          for dir in "$RUNNER_TEMP"/builds/build-*; do
+            id=$(jq -r .id "$dir/runtime.json")
+            cp "$dir/$id.tar.gz" "$RUNNER_TEMP/archives/"
+            args+=(--runtime "$(jq -r .target "$dir/runtime.json")" "$id" "$(jq -r .sha256 "$dir/runtime.json")")
+          done
+          python3 scripts/release.py parser-json "$RUNNER_TEMP/release/parser.json" --version "$version" "${args[@]}"
+          cat "$RUNNER_TEMP/release/parser.json"
 
-  # main has only the files that ship.py copies: see docs/adr/0001-main-is-the-release-branch.md.
+      # dist is the plugin with the executables, main has the text files, and each asset of Gemini CLI has one target.
+      # The executable folders come out of their archives with the execute bit.
+      - name: Build the trees and the assets
+        run: |
+          dist="$RUNNER_TEMP/trees/dist"
+          python3 scripts/ship.py "$dist"
+          python3 scripts/ship.py "$RUNNER_TEMP/trees/main" --main
+          for dir in "$RUNNER_TEMP"/builds/build-*; do
+            target=$(jq -r .target "$dir/runtime.json")
+            mkdir -p "$dist/executables/$target"
+            python3 -c 'import sys, tarfile; tarfile.open(sys.argv[1]).extractall(sys.argv[2], filter="data")' "$dir/skinsuit.tar.gz" "$dist/executables/$target"
+          done
+          cp "$RUNNER_TEMP/release/parser.json" "$dist/skills/skinsuit/parser.json"
+          mkdir "$RUNNER_TEMP/gemini" "$RUNNER_TEMP/packed-dist" "$RUNNER_TEMP/packed-main"
+          python3 scripts/release.py gemini-assets "$dist" "$RUNNER_TEMP/gemini"
+          python3 scripts/release.py check "$RUNNER_TEMP/release/parser.json" "$RUNNER_TEMP/archives" --dist "$dist" --gemini "$RUNNER_TEMP/gemini"
+          python3 scripts/release.py pack "$dist" "$RUNNER_TEMP/packed-dist/dist.tar.gz"
+          python3 scripts/release.py pack "$RUNNER_TEMP/trees/main" "$RUNNER_TEMP/packed-main/main.tar.gz"
+          ls -l "$RUNNER_TEMP/gemini" "$dist/executables"/*
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: ${{ runner.temp }}/packed-dist
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: main
+          path: ${{ runner.temp }}/packed-main
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gemini
+          path: ${{ runner.temp }}/gemini
+          if-no-files-found: error
+
+  # Only a tag writes: a push of a branch publishes nothing.
   publish:
-    needs: [test, parser]
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/dev' || startsWith(github.ref, 'refs/tags/v'))
+    needs: release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     concurrency:
-      group: publish-${{ github.ref }}
+      group: publish
       cancel-in-progress: false
+      queue: max
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          fetch-depth: 0
+          pattern: '*'
+          path: ${{ runner.temp }}/artifacts
 
-      # An older run can end after a newer one, so only the tip of dev ships.
-      - name: Commit the shipped files onto main
-        if: github.ref == 'refs/heads/dev'
-        run: |
-          git fetch -q origin dev
-          if [ "$(git rev-parse origin/dev)" != "$GITHUB_SHA" ]; then echo "dev moved past $GITHUB_SHA"; exit 0; fi
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git worktree add -q --detach "$RUNNER_TEMP/main" origin/main
-          cd "$RUNNER_TEMP/main"
-          git rm -rq .
-          python3 "$GITHUB_WORKSPACE/scripts/ship.py" .
-          git add -A
-          if git diff --cached --quiet; then echo "main already has these files"; exit 0; fi
-          git commit -q -m "ship $GITHUB_REF_NAME at ${GITHUB_SHA::7}"
-          git push origin HEAD:refs/heads/main
-
-      # Gemini CLI installs the single asset of the latest release.
-      - name: Release the tag
-        if: startsWith(github.ref, 'refs/tags/v')
+      # A runtime release is immutable: an id that exists must hold the archive that the jobs tested.
+      # The tag and the asset name come from the URL of parser.json, which is the URL that the users fetch.
+      - name: Publish the runtimes
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="$(python3 -c 'import json; print(json.load(open("gemini-extension.json"))["version"])')"
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then echo "the tag $GITHUB_REF_NAME differs from version $version" >&2; exit 1; fi
-          python3 scripts/ship.py "$RUNNER_TEMP/release"
-          tar -czf "$RUNNER_TEMP/skinsuit.tar.gz" -C "$RUNNER_TEMP/release" $(ls -A "$RUNNER_TEMP/release")
-          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/skinsuit.tar.gz" --title "skinsuit $version" --generate-notes
+          release="$RUNNER_TEMP/artifacts/release/parser.json"
+          for target in $(jq -r '.runtime | keys[]' "$release"); do
+            url=$(jq -r --arg t "$target" '.runtime[$t].url' "$release")
+            sha256=$(jq -r --arg t "$target" '.runtime[$t].sha256' "$release")
+            asset="${url##*/}"
+            tag="$(basename "$(dirname "$url")")"
+            if gh release view "$tag" > /dev/null 2>&1; then
+              digest=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq ".assets[] | select(.name == \"$asset\") | .digest")
+              if [ "$digest" != "sha256:$sha256" ]; then echo "$tag holds $digest, and the tested archive is sha256:$sha256" >&2; exit 1; fi
+            else
+              gh release create "$tag" "$RUNNER_TEMP/artifacts/build-$target/$asset" --latest=false --target "$GITHUB_SHA" --title "runtime $target" --notes "The parser runtime of $target. Asset: $asset"
+            fi
+          done
+
+      # The model and each runtime sit in a release whose asset digest is the SHA-256 of parser.json.
+      - name: Check the published parts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          release="$RUNNER_TEMP/artifacts/release/parser.json"
+          check() {
+            url="$1"; sha256="$2"
+            tag="$(basename "$(dirname "$url")")"
+            digest=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq ".assets[] | select(.name == \"${url##*/}\") | .digest")
+            if [ "$digest" != "sha256:$sha256" ]; then echo "$tag holds $digest for ${url##*/}, and parser.json has sha256:$sha256" >&2; exit 1; fi
+          }
+          check "$(jq -r .model.url "$release")" "$(jq -r .model.sha256 "$release")"
+          for target in $(jq -r '.runtime | keys[]' "$release"); do
+            check "$(jq -r --arg t "$target" '.runtime[$t].url' "$release")" "$(jq -r --arg t "$target" '.runtime[$t].sha256' "$release")"
+          done
+
+      # One decision for the three steps below: a newer vX.Y.Z tag on the remote means that this run is not the latest.
+      - name: Look for a newer version
+        id: newer
+        run: |
+          highest=$(git ls-remote --tags --refs origin 'refs/tags/v*' | sed 's|.*refs/tags/||' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          if [ "$highest" = "$GITHUB_REF_NAME" ]; then newer=false; else newer=true; fi
+          echo "this tag $GITHUB_REF_NAME, highest $highest, newer=$newer"
+          echo "newer=$newer" >> "$GITHUB_OUTPUT"
+
+      # Gemini CLI installs the asset of its platform from the latest release. The release stays a draft until its five
+      # assets have the digest of the tested files, and a run that stopped halfway resumes the draft.
+      - name: Release the version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEWER: ${{ steps.newer.outputs.newer }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          assets="$RUNNER_TEMP/artifacts/gemini"
+          info() { gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"$tag\") | [.id, .draft] | @tsv"; }
+          digests() { gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$1" --jq '.assets[] | [.name, .digest] | @tsv'; }
+          # The bytes of a build differ from run to run, so a rerun of all jobs makes assets that differ from the release.
+          compare() {
+            for file in "$assets"/*.tar.gz; do
+              want="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+              have=$(digests "$1" | awk -F'\t' -v n="$(basename "$file")" '$1 == n {print $2}')
+              if [ "$have" != "$want" ]; then
+                echo "$(basename "$file") holds $have, and the tested file is $want. The release is public, so delete it by hand and use Re-run failed jobs." >&2
+                exit 1
+              fi
+            done
+          }
+          row=$(info)
+          if [ -n "$row" ] && [ "$(echo "$row" | cut -f2)" = false ]; then
+            compare "$(echo "$row" | cut -f1)"
+            exit 0
+          fi
+          if [ -z "$row" ]; then
+            # Without a start tag, the notes may diff against one of the runtime releases of the same commit.
+            previous=$(git ls-remote --tags --refs origin 'refs/tags/v*' | sed 's|.*refs/tags/||' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | awk -v t="$tag" '$0 == t {print p; exit} {p = $0}')
+            gh release create "$tag" --draft --verify-tag --title "skinsuit ${tag#v}" --generate-notes ${previous:+--notes-start-tag "$previous"}
+            row=$(info)
+          fi
+          id=$(echo "$row" | cut -f1)
+          # A draft is not public: an asset of an earlier attempt that differs from the tested file is replaced.
+          for file in "$assets"/*.tar.gz; do
+            want="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            have=$(digests "$id" | awk -F'\t' -v n="$(basename "$file")" '$1 == n {print $2}')
+            [ "$have" = "$want" ] || gh release upload "$tag" "$file" --clobber
+          done
+          compare "$id"
+          if [ "$NEWER" = true ]; then latest=false; else latest=true; fi
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=false -f make_latest="$latest" --silent
+
+      # One commit with no parent holds the dist tree, so that the branch keeps no history and a fresh clone is small.
+      - name: Push dist
+        if: steps.newer.outputs.newer == 'false'
+        run: |
+          mkdir "$RUNNER_TEMP/dist"
+          tar -xzf "$RUNNER_TEMP/artifacts/dist/dist.tar.gz" -C "$RUNNER_TEMP/dist"
+          export GIT_WORK_TREE="$RUNNER_TEMP/dist" GIT_INDEX_FILE="$RUNNER_TEMP/dist.index"
+          git add -A -f
+          tree=$(git write-tree)
+          unset GIT_WORK_TREE GIT_INDEX_FILE
+          if git ls-remote --exit-code origin refs/heads/dist > /dev/null; then
+            git fetch -q --depth=1 origin refs/heads/dist
+            if [ "$(git rev-parse FETCH_HEAD^{tree})" = "$tree" ]; then echo "dist has this tree"; exit 0; fi
+          fi
+          commit=$(GIT_AUTHOR_NAME="github-actions[bot]" GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com" \
+            GIT_COMMITTER_NAME="github-actions[bot]" GIT_COMMITTER_EMAIL="41898282+github-actions[bot]@users.noreply.github.com" \
+            git commit-tree "$tree" -m "ship $GITHUB_REF_NAME at ${GITHUB_SHA::7}")
+          git push --force origin "$commit:refs/heads/dist"
+
+      # main has the text files and the catalogs that point at dist. The commit goes on top of main, with no force.
+      - name: Commit main
+        if: steps.newer.outputs.newer == 'false'
+        run: |
+          mkdir "$RUNNER_TEMP/main"
+          tar -xzf "$RUNNER_TEMP/artifacts/main/main.tar.gz" -C "$RUNNER_TEMP/main"
+          export GIT_WORK_TREE="$RUNNER_TEMP/main" GIT_INDEX_FILE="$RUNNER_TEMP/main.index"
+          git add -A -f
+          tree=$(git write-tree)
+          unset GIT_WORK_TREE GIT_INDEX_FILE
+          git fetch -q --depth=1 origin refs/heads/main
+          if [ "$(git rev-parse FETCH_HEAD^{tree})" = "$tree" ]; then echo "main has this tree"; exit 0; fi
+          commit=$(GIT_AUTHOR_NAME="github-actions[bot]" GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com" \
+            GIT_COMMITTER_NAME="github-actions[bot]" GIT_COMMITTER_EMAIL="41898282+github-actions[bot]@users.noreply.github.com" \
+            git commit-tree "$tree" -p FETCH_HEAD -m "ship $GITHUB_REF_NAME at ${GITHUB_SHA::7}")
+          git push origin "$commit:refs/heads/main"

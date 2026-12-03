@@ -99,20 +99,19 @@ skinsuit has four parts:
 
 ## Install
 
-In Claude Code and Codex CLI, the plugin installs its parser in the background
-on its first session. The parser is a private Python venv of about 1.7 GB, in
-`${XDG_DATA_HOME:-~/.local/share}/skinsuit/parser`. It needs Python 3.10 to
-3.14 with its `venv` module. Until the install ends, the Gate runs only the
-regex bans.
+skinsuit needs no Python. The plugin ships its programs as frozen executables
+in `executables/<target>/`, where `<target>` is `Linux-x86_64`,
+`Linux-aarch64`, `Darwin-arm64`, `Darwin-x86_64` or `Windows_NT-x86_64`.
 
-The install is the only network access of skinsuit. It downloads packages from
-PyPI (`pypi.org`, `files.pythonhosted.org`) and CPU torch from PyTorch
-(`download.pytorch.org`, `download-r2.pytorch.org`). It downloads the spaCy
-model from GitHub (`github.com`, `release-assets.githubusercontent.com`), and
-WordNet from `raw.githubusercontent.com`. It fetches pip from
-`bootstrap.pypa.io` only when the venv of the system has no pip. Every package
-has a fixed version, in `parser_env.py` and `requirements-parser.txt`. The
-hooks, the Gate and the checker run on your machine and send no text.
+In Claude Code and Codex CLI, the plugin downloads its parser in the background
+on its first session. The parser is two frozen parts, a runtime and a model, in
+`${XDG_DATA_HOME:-~/.local/share}/skinsuit/parser`. Until the download ends,
+the Gate runs only the regex bans.
+
+The download is the only network access of skinsuit. It fetches the parts from
+GitHub (`github.com`, `release-assets.githubusercontent.com`) and checks the
+SHA-256 of each archive against `skills/skinsuit/parser.json`. The hooks, the
+Gate and the checker run on your machine and send no text.
 
 ### Claude Code
 
@@ -130,6 +129,8 @@ codex plugin add skinsuit@skinsuit
 
 Codex runs the hooks of a plugin only after you review and trust them, so
 accept the hooks of skinsuit when Codex asks.
+
+On Windows, the hooks of skinsuit in Claude Code need Git for Windows.
 
 ### Other agents
 
@@ -158,11 +159,12 @@ or less. The [guide for contributors](https://github.com/tresbientech/skinsuit/b
 that measures it.
 
 To see what the hooks did, run `doctor` with the name of the host. To run one
-payload again, use `replay`:
+payload again, use `replay`. Both run through the executable in the plugin
+folder (`skinsuit.exe` on Windows):
 
 ```sh
-python3 skills/skinsuit/scripts/hook.py doctor claude
-python3 skills/skinsuit/scripts/hook.py replay claude reply < payload.json
+executables/<target>/skinsuit doctor claude
+executables/<target>/skinsuit replay claude reply < payload.json
 ```
 
 The hooks write their state, their log and the last payload of each event in
@@ -219,9 +221,12 @@ The parser checks for readable sentences run on English only.
 
 ## Check a draft
 
+Run the executable in the plugin folder. `<target>` is `$(uname -s)-$(uname -m)`,
+or `Windows_NT-x86_64` on Windows (`skinsuit.exe`):
+
 ```sh
-python3 skills/skinsuit/scripts/check.py draft.md
-python3 skills/skinsuit/scripts/check.py path/to/repo docs
+executables/<target>/skinsuit check draft.md
+executables/<target>/skinsuit check path/to/repo docs
 ```
 
 The first form checks files. The second checks the tracked Markdown of a git
@@ -235,22 +240,24 @@ It prints the path of each settings file that it read. A family set to `off`
 there is not checked. Each file gets the families of its language and of any
 language, or every family when no language is detected.
 
-The regex bans need nothing but Python. The parser checks for readable
-sentences run on English files and on files with no detected language. They
-run through the venv of the parser, which `check.py` finds on its own. The
-plugin installs that venv on its first session. To install it by hand:
+The parser checks for readable sentences run on English files and on files
+with no detected language. They run through the parser parts, which `check`
+finds on its own. The plugin downloads them on its first session. To download
+them by hand:
 
 ```sh
-python3 skills/skinsuit/scripts/parser_env.py install
+executables/<target>/skinsuit parser fetch
 ```
 
 To remove the parser, delete `${XDG_DATA_HOME:-~/.local/share}/skinsuit/parser`, and set its four
-families to `off` so that the plugin does not install it again.
+families to `off` so that the plugin does not download it again.
 
 ## Contribute
 
-The branch `main` has only the files that run on your machine. The work, the
-tests and the evals are on the branch `dev`, so send pull requests to `dev`.
+The branch `main` has the text files: the skill, the rules and the catalogs.
+The branch `dist` has the plugin with its executables, and the hosts install
+from it. The work, the tests and the evals are on the branch `dev`, so send
+pull requests to `dev`.
 The [guide for contributors](https://github.com/tresbientech/skinsuit/blob/dev/CONTRIBUTING.md) has the checks to run.
 The data of the Behavioral tests of the skill is in the dataset
 [tresbientech/skinsuit-behavioral-tests](https://huggingface.co/datasets/tresbientech/skinsuit-behavioral-tests)

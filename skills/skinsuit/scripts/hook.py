@@ -16,7 +16,6 @@ import datetime
 import json
 import os
 import pathlib
-import platform
 import re
 import sys
 import time
@@ -26,20 +25,27 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import bans  # noqa: E402
 import config  # noqa: E402
-import parser_env  # noqa: E402
+import governed  # noqa: E402
+import parser_families  # noqa: E402
+import parser_parts  # noqa: E402
+import root  # noqa: E402
 
-PLUGIN_ROOT = HERE.parents[2]
+PLUGIN_ROOT = root.SKILL.parents[1]
 # The session id becomes a file name, so it must not carry a path.
 SESSION_ID = re.compile(r"[A-Za-z0-9-]+")
-# Every command that runs this file has this path in it.
+# The commands that an old install of Gemini CLI wrote into its settings have this path in them.
 MARK = "skills/skinsuit/scripts/hook.py"
+# Every `command` line of the hook files has the executable in it: skinsuit, or skinsuit.exe on Windows.
+EXE_MARK = re.compile(r'[/\\]skinsuit(\.exe)?" hook ')
 MAX_AGE = 7 * 24 * 3600
-DIGEST = HERE.parent / "digest.md"
+DIGEST = root.SKILL / "digest.md"
 # The hosts move a longer additionalContext to a file and show a preview of it.
 DIGEST_LIMIT = 10_000
 OFF_PHRASES = ("stop skinsuit", "normal mode")
 ON_PHRASE = "skinsuit"
 STALE = 120  # seconds; a parse job deletes its reply file within seconds of its start
+FOUND_LIMIT = 3
+FOUND_CHARS = 200
 
 # Codex CLI uses the events and fields of Claude Code.
 CLAUDE = {
@@ -65,11 +71,10 @@ HOSTS = {
 
 def wiring(host):
     """The file that wires the hooks of skinsuit into the host."""
-    home = pathlib.Path(os.path.expanduser("~"))
     return {
         "claude": PLUGIN_ROOT / ".claude-plugin" / "plugin.json",
         "codex": PLUGIN_ROOT / "hooks" / "codex.json",
-        "gemini": home / ".gemini" / "settings.json",
+        "gemini": PLUGIN_ROOT / "hooks" / "hooks.json",
     }[host]
 
 
@@ -125,52 +130,75 @@ def listing(hits):
     return "\n".join(f'  {h["family"]}: "{h["found"]}" -> {h["phrasing"][:200]}' for h in hits)
 
 
-def start_parse(path, text):
-    """Write the reply next to the state of its session and start the parser on it, without a wait."""
+def reply_prose(text):
+    """The reply as one text for one parse: the limits of long-gaps were measured on whole replies."""
+    return "\n\n".join(p for p in (governed.prose(section) for _, section in governed.sections(text)) if p)
+
+
+def findings(found, families):
+    """The hits of the families that are on, from the object that the runtime wrote for one text."""
+    return [
+        {"family": f, "phrasing": parser_families.PHRASING[f], "found": "; ".join(found[f][:FOUND_LIMIT])[:FOUND_CHARS]}
+        for f in families if found[f]
+    ]
+
+
+def start_parse(path, text, installed):
+    """Write the prose of the reply next to the state of its session and start the parser runtime on it, without a wait.
+
+    False when the reply has no prose, so that no runtime starts.
+    """
+    prose = reply_prose(text)
+    if not prose:
+        return False
     folder = path.parent / "parser"
     folder.mkdir(mode=0o700, exist_ok=True)
     name = f"{path.stem}.{uuid.uuid4().hex}"
-    reply, out = folder / f"{name}.reply", folder / f"{name}.parsed.json"
+    reply, out = folder / f"{name}.reply", folder / f"{name}.found.json"
     # The file has the reply, so only the owner may read it. A host can send a lone surrogate.
     with os.fdopen(os.open(reply, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8", errors="replace") as f:
-        f.write(text)
-    parser_env.spawn([parser_env.python(), "-I", HERE / "readability.py", "--job", reply, out], state_dir() / "parser.log")
+        json.dump([prose], f, ensure_ascii=False)
+    parser_parts.spawn(parser_parts.command(installed, reply, out), state_dir() / "parser.log")
+    return True
 
 
-def parsed_hits(path, settings):
+def parsed_hits(path, settings, entry):
     """The hits of the finished parser jobs of the session, of the families that are on. It deletes their files."""
     folder = path.parent / "parser"
     for reply in folder.glob(f"{path.stem}.*.reply"):
-        reply_age = parser_env.age(reply)
-        # A reply that no job took within STALE means that the Python of the venv no longer runs.
+        reply_age = parser_parts.age(reply)
+        # A reply that no job took within STALE: the runtime did not start, or died.
         if reply_age is not None and reply_age > STALE:
             reply.unlink(missing_ok=True)
-            parser_env.break_ready(f"a parse did not start; see {state_dir() / 'parser.log'}")
+            entry["stale"] = entry.get("stale", 0) + 1
     hits = []
-    for result in sorted(folder.glob(f"{path.stem}.*.parsed.json")):
-        hits += [h for h in json.loads(result.read_text(encoding="utf-8")) if h["family"] in settings["parser"]]
+    for result in sorted(folder.glob(f"{path.stem}.*.found.json")):
+        [found] = json.loads(result.read_text(encoding="utf-8"))
+        hits += findings(found, settings["parser"])
         result.unlink()
     return hits
 
 
 def parser_note(settings):
-    """Start the install of the parser when it is due. The message for the user, or None."""
-    if not settings["parser"]:
+    """Start the fetch of the parser when it is due. The message for the user, or None."""
+    if not settings["parser"] or parser_parts.status() == "unreleased":
         return None
     log = state_dir() / "parser.log"
-    if parser_env.due() and parser_env.reserve():
-        previous = parser_env.take_failure()
+    if parser_parts.due() and parser_parts.reserve():
+        previous = parser_parts.take_failure()
+        # A frozen skinsuit is its own interpreter.
+        cmd = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, "-I", root.SKILL / "scripts" / "skinsuit.py"]
         try:
-            parser_env.spawn([sys.executable, "-I", HERE / "parser_env.py", "install", "--reserved"], log)
+            parser_parts.spawn([*cmd, "parser", "fetch", "--reserved"], log)
         except OSError as e:
-            parser_env.fail(f"the install did not start: {e}")
-            parser_env.release()
-            return f"skinsuit: the install of its parser did not start: {e}"
-        note = (f"skinsuit is installing its parser in the background: about 1.7 GB on disk, in "
-                f"{parser_env.root()}. Its checks start when the install ends. Log: {log}")
-        return note + (f" The last install failed: {previous}" if previous else "")
-    error = parser_env.take_failure()
-    return f"skinsuit: the install of its parser failed: {error}. Log: {log}" if error else None
+            parser_parts.fail(f"the fetch did not start: {e}")
+            parser_parts.release()
+            return f"skinsuit: the fetch of its parser did not start: {e}"
+        note = (f"skinsuit is downloading its parser in the background, into {parser_parts.folder()}. "
+                f"Its checks start when the download ends. Log: {log}")
+        return note + (f" The last fetch failed: {previous}" if previous else "")
+    error = parser_parts.take_failure()
+    return f"skinsuit: the fetch of its parser failed: {error}. Log: {log}" if error else None
 
 
 def on_session_start(host, payload, path, entry, settings):
@@ -179,12 +207,13 @@ def on_session_start(host, payload, path, entry, settings):
     out = context(host, "session-start", digest(settings))
     try:
         note = parser_note(settings)
-    except Exception as e:  # the Digest goes out even when the install of the parser cannot start
+        if note:
+            entry["parser"] = parser_parts.status()
+    except Exception as e:  # the Digest goes out even when the fetch of the parser cannot start
         entry["parser_error"] = f"{type(e).__name__}: {e}"
-        note = f"skinsuit: the install of its parser could not start: {e}"
+        note = f"skinsuit: the fetch of its parser could not start: {e}"
     if note:
         out["systemMessage"] = note
-        entry["parser"] = parser_env.status()
     return out
 
 
@@ -211,10 +240,10 @@ def on_reply(host, payload, path, entry, settings):
         return {"decision": HOSTS[host]["decision"], "reason": reason}
     state["pending"] = hits
     write_state(path, state)
-    if language == "en" and settings["parser"] and parser_env.status() == "ready":
+    installed = parser_parts.parts() if language == "en" and settings["parser"] else None
+    if installed:
         try:
-            start_parse(path, text)
-            entry["parse"] = True
+            entry["parse"] = start_parse(path, text, installed)
         except OSError as e:  # the regex hits are saved above; the parse skips this reply
             entry["parse_error"] = f"{type(e).__name__}: {e}"
     return None
@@ -226,13 +255,13 @@ def on_prompt(host, payload, path, entry, settings):
     if command in OFF_PHRASES or command == ON_PHRASE:
         state["off"] = command != ON_PHRASE
         state["pending"] = []
-        parsed_hits(path, settings)
+        parsed_hits(path, settings, entry)
         write_state(path, state)
         entry["off"] = state["off"]
         return None if state["off"] else context(host, "prompt", digest(settings))
     if state["off"]:
         return None
-    hits = state["pending"] + parsed_hits(path, settings)
+    hits = state["pending"] + parsed_hits(path, settings, entry)
     entry["hits"] = len(hits)
     if not hits:
         return None
@@ -271,7 +300,7 @@ def run(host, event, raw):
 
 
 def doctor(host):
-    print(f"python: {platform.python_version()} ({sys.executable})")
+    print(f"executable: {sys.executable}")
     print(f"state folder: {state_dir()}")
     path = wiring(host)
     try:
@@ -281,13 +310,13 @@ def doctor(host):
         hooks = {}
     for event in HOSTS[host]["events"].values():
         commands = [h.get("command", "") for g in hooks.get(event, []) for h in g.get("hooks", [])]
-        print(f"{event}: {'declared' if any(MARK in c for c in commands) else 'MISSING'} in {path}")
+        print(f"{event}: {'declared' if any(EXE_MARK.search(c) for c in commands) else 'MISSING'} in {path}")
     log = state_dir() / "hook.log"
     lines = [l for l in log.read_text(encoding="utf-8").splitlines() if json.loads(l)["host"] == host] if log.is_file() else []
     print(f"last log lines ({len(lines)} for {host}):")
     for line in lines[-5:]:
         print(f"  {line}")
-    print(f"parser: {parser_env.status()} in {parser_env.root()}")
+    print(f"parser: {parser_parts.status()} in {parser_parts.folder()}")
     states = sorted((state_dir() / host).glob("*.json"), key=lambda p: p.stat().st_mtime)
     print(f"newest state: {states[-1].name} {states[-1].read_text(encoding='utf-8')}" if states else "newest state: none")
     for last in sorted((state_dir() / host).glob("last-*.payload")):

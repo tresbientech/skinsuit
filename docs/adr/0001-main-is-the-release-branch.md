@@ -1,5 +1,7 @@
 # main is the release branch, dev is the work branch
 
+Superseded by [0004](0004-dist-is-the-plugin-and-main-has-the-text.md).
+
 Claude Code, Codex CLI and Gemini CLI install skinsuit from the default branch
 of the repo, and each of them copies the whole tree. So `main` has only the
 files that the hosts install, and the work happens on `dev`. A workflow

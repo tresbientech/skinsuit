@@ -220,10 +220,10 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("--aa current is the base arm", result.stderr)
 
-    def refusal(self, rows, *args, status="ready"):
+    def refusal(self, rows, *args, parts=object()):
         with tempfile.TemporaryDirectory() as tmp:
             (pathlib.Path(tmp) / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
-            with mock.patch.object(run.parser_env, "status", return_value=status), \
+            with mock.patch.object(run.parser_parts, "parts", return_value=parts), \
                     mock.patch("sys.argv", ["run.py", "report", tmp, *args]), \
                     mock.patch("sys.stderr", new=io.StringIO()) as err, self.assertRaises(SystemExit) as raised:
                 run.main()
@@ -243,7 +243,7 @@ class ReportTest(unittest.TestCase):
         self.assertIn("current on codex:m has 1 duplicate rows", self.refusal(rows, "--aa", "current-b"))
 
     def test_report_without_the_parser_is_refused(self):
-        self.assertIn("the parser is not installed", self.refusal(self.full(), "--aa", "current-b", status="missing"))
+        self.assertIn("the parser is not installed", self.refusal(self.full(), "--aa", "current-b", parts=None))
 
     def test_agreement_counts_items(self):
         self.assertIn("claude:opus agrees with vibe:j on 50% of 2 items", run.agreement(self.rows()))

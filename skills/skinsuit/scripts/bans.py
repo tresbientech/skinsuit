@@ -7,8 +7,9 @@ import pathlib
 import re
 
 import governed
+import root
 
-BANS_DIR = pathlib.Path(__file__).resolve().with_name("bans")
+BANS_DIR = root.SKILL / "scripts" / "bans"
 # One ban file per language; a new file there adds its language.
 FILES = tuple(sorted(BANS_DIR.glob("*.json")))
 WORD = re.compile(r"[^\W\d_]+")

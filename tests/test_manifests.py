@@ -1,7 +1,10 @@
+import base64
 import json
+import os
 import pathlib
 import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -19,6 +22,11 @@ class ManifestTest(unittest.TestCase):
         markets = [load(".claude-plugin/marketplace.json")["plugins"][0], load(".agents/plugins/marketplace.json")["plugins"][0]]
         self.assertEqual({m["name"] for m in markets}, {"skinsuit"})
 
+    def test_the_catalogs_point_at_dist(self):
+        claude = load(".claude-plugin/marketplace.json")["plugins"][0]["source"]
+        self.assertEqual(claude, {"source": "github", "repo": "tresbientech/skinsuit", "ref": "dist"})
+        self.assertEqual(load(".agents/plugins/marketplace.json")["plugins"][0]["source"]["ref"], "dist")
+
     def test_codex_plugin_paths_exist(self):
         codex = load(".codex-plugin/plugin.json")
         for key in ("skills", "hooks"):
@@ -29,7 +37,13 @@ class ManifestTest(unittest.TestCase):
         hooks = json.loads((ROOT / "hooks" / "codex.json").read_text())["hooks"]
         self.assertEqual(sorted(hooks), ["SessionStart", "Stop", "UserPromptSubmit"])
         for event, arg in (("SessionStart", "session-start"), ("Stop", "reply"), ("UserPromptSubmit", "prompt")):
-            self.assertIn(f'scripts/hook.py" codex {arg}', hooks[event][0]["hooks"][0]["command"])
+            hook = hooks[event][0]["hooks"][0]
+            self.assertTrue(hook["command"].startswith("sh -c 'exec \"$PLUGIN_ROOT/executables/"))
+            self.assertTrue(hook["command"].endswith(f'/skinsuit" hook codex {arg}\''))
+            # One line has to run under cmd.exe and PowerShell, so it is an encoded PowerShell command.
+            encoded = hook["commandWindows"].removeprefix("powershell.exe -NoProfile -EncodedCommand ")
+            self.assertEqual(base64.b64decode(encoded).decode("utf-16-le"),
+                             f'& "$env:PLUGIN_ROOT\\executables\\Windows_NT-x86_64\\skinsuit.exe" hook codex {arg}')
         self.assertFalse((ROOT / "hooks" / "hooks.json").exists())
         self.assertFalse((ROOT / "plugin.json").exists())
 
@@ -38,6 +52,19 @@ class ManifestTest(unittest.TestCase):
         out = subprocess.run([sys.executable, str(hook), "doctor", "codex"], capture_output=True, text=True).stdout
         for event in ("SessionStart", "Stop", "UserPromptSubmit"):
             self.assertIn(f"{event}: declared", out)
+
+    def test_doctor_sees_the_gemini_hooks_of_both_shells(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = pathlib.Path(tmp) / "tree"
+            subprocess.run([sys.executable, str(ROOT / "scripts" / "ship.py"), str(tree)], check=True)
+            (tree / "hooks").mkdir(exist_ok=True)
+            for target in ("Linux-x86_64", "Windows_NT-x86_64"):
+                subprocess.run([sys.executable, str(ROOT / "scripts" / "release.py"), "gemini-hooks", target,
+                                str(tree / "hooks" / "hooks.json")], check=True)
+                out = subprocess.run([sys.executable, str(tree / "skills" / "skinsuit" / "scripts" / "hook.py"), "doctor", "gemini"],
+                                     capture_output=True, text=True, env={**os.environ, "XDG_STATE_HOME": tmp}).stdout
+                for event in ("BeforeAgent", "AfterAgent"):
+                    self.assertIn(f"{event}: declared", out, target)
 
 
 if __name__ == "__main__":

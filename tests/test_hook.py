@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import os
 import pathlib
@@ -12,16 +14,17 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 HOOK = ROOT / "skills" / "skinsuit" / "scripts" / "hook.py"
 sys.path.insert(0, str(HOOK.parent))
 import hook  # noqa: E402
+from test_hosts import PARSER_DATA  # noqa: E402
 HIT = "The class serves as a base for the parser, and the tests of the module use it for the checks."
 DIGEST = (ROOT / "skills" / "skinsuit" / "digest.md").read_text(encoding="utf-8")
 
 
 
 def no_download(root):
-    """A data folder whose fresh lock stands for a running install, so that no hook starts one."""
+    """A data folder whose fresh lock stands for a running fetch, so that no hook starts one."""
     parser = pathlib.Path(root) / "data" / "skinsuit" / "parser"
     parser.mkdir(parents=True)
-    (parser / "lock").touch()
+    (parser / "fetch.lock").touch()
     return str(parser.parents[1])
 
 class HookBase(unittest.TestCase):
@@ -30,7 +33,7 @@ class HookBase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        # A data folder of its own, so that a venv of the parser on this machine stays out of the run.
+        # A data folder of its own, so that the parser parts of this machine stay out of the run.
         self.env = {**os.environ, "XDG_STATE_HOME": self.tmp.name, "XDG_CONFIG_HOME": os.path.join(self.tmp.name, "config"),
                     "XDG_DATA_HOME": no_download(self.data_root())}
         self.state = pathlib.Path(self.tmp.name) / "skinsuit"
@@ -152,6 +155,7 @@ class HookTest(HookBase):
         replay = self.hook("replay", "claude", "prompt", payload={"session_id": "s1"})
         self.assertIn('"hits": 1', replay.stderr)
         doctor = self.hook("doctor", "claude").stdout
+        self.assertIn(f"executable: {sys.executable}", doctor)
         self.assertIn(f"state folder: {self.state}", doctor)
         self.assertIn("Stop: declared", doctor)
         self.assertIn("UserPromptSubmit: declared", doctor)
@@ -176,44 +180,36 @@ class WiringTest(unittest.TestCase):
         self.assertEqual(sorted(hooks), ["SessionStart", "Stop", "UserPromptSubmit"])
         for event, arg in (("SessionStart", "session-start"), ("Stop", "reply"), ("UserPromptSubmit", "prompt")):
             command = hooks[event][0]["hooks"][0]["command"]
-            self.assertIn(f"skills/skinsuit/scripts/hook.py\" claude {arg}", command)
+            self.assertTrue(command.startswith('"${CLAUDE_PLUGIN_ROOT}/executables/'))
+            self.assertTrue(command.endswith(f'/skinsuit" hook claude {arg}'))
 
 
 
-SCRIPTS = ROOT / "skills" / "skinsuit" / "scripts"
 EN_STACK = ("The backup file path list of the project is long, and the tool reads it "
             "when it starts, so that the files are in the order that we want.")
 FR = "Le fichier de la sauvegarde est dans le dossier du projet, et le script le lit quand il démarre, avec les autres."
+RUNTIME_ID, MODEL_ID = "a1b2", "c3d4"
+FOUND = {"noun-stack": ["file path list"], "dropped-that": [], "inanimate-subject": [], "long-gaps": []}
 
 
-def nltk_paths():
-    """The WordNet folders of an isolated Python that loads the parser, or None when it does not."""
-    probe = subprocess.run(
-        [sys.executable, "-I", "-c", f"import os, sys; sys.path.insert(0, {str(SCRIPTS)!r}); "
-         "import nltk, readability; print(os.pathsep.join(nltk.data.path))"],
-        capture_output=True, text=True,
-    )
-    return probe.stdout.strip() if probe.returncode == 0 else None
-
-
-@unittest.skipIf(os.name == "nt", "the fake venv is a shell script")
+@unittest.skipIf(os.name == "nt", "the fake runtime is a shell script")
 class ParserGateTest(HookBase):
     def ready(self, body="exit 0"):
-        """A parser venv marked ready, whose Python runs body."""
+        """Installed parser parts whose runtime is a shell script that runs body."""
         root = pathlib.Path(self.env["XDG_DATA_HOME"]) / "skinsuit" / "parser"
-        python = root / "venv" / "bin" / "python"
-        python.parent.mkdir(parents=True, exist_ok=True)
-        python.write_text(f"#!/bin/sh\n{body}\n")
-        python.chmod(0o755)
-        (root / "ready").write_text(json.dumps({"build": hook.parser_env.build_id()}))
-        return root
+        runtime = root / "runtime" / RUNTIME_ID / "skinsuit-parser"
+        runtime.parent.mkdir(parents=True, exist_ok=True)
+        runtime.write_text(f"#!/bin/sh\n{body}\n")
+        runtime.chmod(0o755)
+        (root / "installed.json").write_text(json.dumps({"runtime": RUNTIME_ID, "model": MODEL_ID}))
+        return runtime
 
     def results(self, suffix):
         return sorted((self.state / "claude" / "parser").glob(f"s1.*.{suffix}"))
 
-    def put_result(self, hits):
+    def put_result(self, found):
         (self.state / "claude" / "parser").mkdir(parents=True, exist_ok=True)
-        (self.state / "claude" / "parser" / "s1.abc.parsed.json").write_text(json.dumps(hits))
+        (self.state / "claude" / "parser" / "s1.abc.found.json").write_text(json.dumps([found]))
 
     def test_english_reply_starts_a_parse(self):
         self.ready()
@@ -221,8 +217,9 @@ class ParserGateTest(HookBase):
         self.assertTrue(self.log()[-1]["parse"])
         [reply] = self.results("reply")
         self.assertEqual(reply.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(json.loads(reply.read_text(encoding="utf-8")), [EN_STACK])
 
-    def test_no_parse_without_venv_french_short_or_families_off(self):
+    def test_no_parse_without_parts_french_short_or_families_off(self):
         self.reply(EN_STACK, session="missing")
         self.ready()
         self.reply(FR, session="fr")
@@ -234,73 +231,82 @@ class ParserGateTest(HookBase):
         self.assertEqual(list((self.state / "claude").glob("**/*.reply")), [])
         self.assertFalse(any(e.get("parse") for e in self.log()))
 
+    def test_a_reply_without_prose_starts_no_runtime(self):
+        self.ready()
+        path = self.state / "claude" / "s1.json"
+        path.parent.mkdir(parents=True)
+        self.assertFalse(hook.start_parse(path, "```\ncode\n```\n", (None, None)))
+        self.assertEqual(self.results("reply"), [])
+
     def test_parser_only_hits_reach_the_next_prompt_once(self):
-        self.put_result([{"family": "noun-stack", "phrasing": "Break the stack.", "found": "file path list"}])
+        self.put_result(FOUND)
         out = self.prompt()
-        self.assertIn('noun-stack: "file path list"', out["hookSpecificOutput"]["additionalContext"])
-        self.assertEqual(self.results("parsed.json"), [])
+        self.assertIn('noun-stack: "file path list" -> Break the stack', out["hookSpecificOutput"]["additionalContext"])
+        self.assertEqual(self.results("found.json"), [])
         self.assertIsNone(self.prompt())
+
+    def test_a_finding_list_is_cut_to_three_and_200_characters(self):
+        self.put_result({**FOUND, "noun-stack": ["a b c", "d e f", "g h i", "j k l"], "long-gaps": ["x" * 300]})
+        context = self.prompt()["hookSpecificOutput"]["additionalContext"]
+        self.assertIn('noun-stack: "a b c; d e f; g h i" ->', context)
+        self.assertIn(f'long-gaps: "{"x" * 200}" ->', context)
 
     def test_families_off_drop_parser_hits(self):
         config = pathlib.Path(self.env["XDG_CONFIG_HOME"]) / "skinsuit" / "config.json"
         config.parent.mkdir(parents=True)
         config.write_text(json.dumps({"families": {"noun-stack": "off"}}))
-        self.put_result([{"family": "noun-stack", "phrasing": "Break the stack.", "found": "file path list"}])
+        self.put_result(FOUND)
         self.assertIsNone(self.prompt())
 
     def test_off_switch_deletes_parser_results(self):
-        self.put_result([{"family": "noun-stack", "phrasing": "Break the stack.", "found": "file path list"}])
+        self.put_result(FOUND)
         self.prompt(text="stop skinsuit")
-        self.assertEqual(self.results("parsed.json"), [])
+        self.assertEqual(self.results("found.json"), [])
 
     def test_old_parse_files_are_removed(self):
         folder = self.state / "claude" / "parser"
         folder.mkdir(parents=True)
         old = time.time() - 8 * 24 * 3600
-        for name in ("x.abc.reply", "x.abc.parsed.json", "x.abc.parsed.tmp"):
+        for name in ("x.abc.reply", "x.abc.found.json", "x.abc.parsed.tmp"):
             (folder / name).write_text("[]")
             os.utime(folder / name, (old, old))
         self.reply("OK.")
         self.assertEqual(sorted(p.name for p in folder.iterdir() if p.name.startswith("x.")), [])
 
-    def test_unread_reply_marks_the_venv_broken(self):
-        root = self.ready()
+    def test_unread_reply_is_deleted_and_counted(self):
         folder = self.state / "claude" / "parser"
         folder.mkdir(parents=True)
-        (folder / "s1.abc.reply").write_text("text")
-        old = time.time() - hook.STALE - 60
-        os.utime(folder / "s1.abc.reply", (old, old))
+        for name, age in (("s1.abc.reply", hook.STALE + 60), ("s1.def.reply", 0)):
+            (folder / name).write_text("text")
+            os.utime(folder / name, (time.time() - age,) * 2)
         self.prompt()
-        self.assertFalse((root / "ready").exists())
-        self.assertIn("did not start", json.loads((root / "failed").read_text())["error"])
+        self.assertEqual([p.name for p in folder.glob("*.reply")], ["s1.def.reply"])
+        self.assertEqual(self.log()[-1]["stale"], 1)
 
     def test_failed_parse_start_keeps_the_regex_hits(self):
-        root = self.ready()
-        (root / "venv" / "bin" / "python").chmod(0o644)
+        self.ready().chmod(0o644)
         self.reply(HIT)
         self.assertIn("parse_error", self.log()[-1])
         self.assertIn("copula-substitute", self.prompt()["hookSpecificOutput"]["additionalContext"])
 
     def test_doctor_prints_the_parser(self):
-        self.assertIn("parser: installing in", self.hook("doctor", "claude").stdout)
+        self.assertIn("parser: unreleased in", self.hook("doctor", "claude").stdout)
 
     def test_parse_round_trip(self):
-        paths = nltk_paths()
-        if paths is None:
-            self.skipTest("needs spaCy, en_core_web_trf and WordNet in an isolated Python")
-        self.env["NLTK_DATA"] = paths
-        self.ready(f'exec "{sys.executable}" "$@"')
+        if not PARSER_DATA:
+            self.skipTest("needs the parser parts: SKINSUIT_TEST_PARSER_DATA")
+        self.env["XDG_DATA_HOME"] = PARSER_DATA
         self.reply(EN_STACK)
         deadline = time.time() + 120
-        while not self.results("parsed.json") and time.time() < deadline:
+        while not self.results("found.json") and time.time() < deadline:
             time.sleep(0.2)
         out = self.prompt()
         self.assertIn("noun-stack", out["hookSpecificOutput"]["additionalContext"])
         self.assertIsNone(self.prompt())
 
 
-class ParserInstallTest(unittest.TestCase):
-    """SessionStart starts the install of the parser. The hook runs in-process, with the start of the process replaced."""
+class ParserFetchTest(unittest.TestCase):
+    """SessionStart starts the fetch of the parser. The hook runs in-process, with the start of the process replaced."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -311,7 +317,13 @@ class ParserInstallTest(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         self.root = self.dir / "data" / "skinsuit" / "parser"
-        spawn = mock.patch.object(hook.parser_env, "spawn")
+        release = self.dir / "parser.json"
+        entry = {"id": "ab", "url": "file:///x", "sha256": "0"}
+        release.write_text(json.dumps({"version": "1.2.0", "model": entry, "runtime": {hook.parser_parts.target(): entry}}))
+        patch = mock.patch.object(hook.parser_parts, "RELEASE", release)
+        patch.start()
+        self.addCleanup(patch.stop)
+        spawn = mock.patch.object(hook.parser_parts, "spawn")
         self.spawn = spawn.start()
         self.addCleanup(spawn.stop)
 
@@ -321,60 +333,106 @@ class ParserInstallTest(unittest.TestCase):
         self.assertNotIn("error", entry)
         return out.get("systemMessage")
 
-    def failed(self, age, error="pip exited with 1"):
+    def failed(self, age, error="the download broke"):
         self.root.mkdir(parents=True)
-        data = {"time": time.time() - age, "error": error, "shown": False}
-        (self.root / "failed").write_text(json.dumps(data))
+        data = {"time": time.time() - age, "error": error, "shown": False, "ids": hook.parser_parts.wanted_ids()}
+        (self.root / "fetch.failed").write_text(json.dumps(data))
 
-    def test_missing_parser_starts_one_install(self):
-        self.assertIn("installing its parser", self.start())
-        self.assertEqual(self.spawn.call_args.args[0][-2:], ["install", "--reserved"])
-        self.assertTrue((self.root / "lock").exists(), "the hook holds the lock for the install")
+    def test_missing_parser_starts_one_fetch(self):
+        message = self.start()
+        self.assertIn("downloading its parser", message)
+        self.assertIn(str(self.root), message)
+        self.assertIn("parser.log", message)
+        self.assertEqual(self.spawn.call_args.args[0][-3:], ["parser", "fetch", "--reserved"])
+        self.assertTrue((self.root / "fetch.lock").exists(), "the hook holds the lock for the fetch")
         self.assertIsNone(self.start())
         self.assertEqual(self.spawn.call_count, 1)
 
-    def test_recent_failure_shows_once_without_an_install(self):
+    def test_a_script_runs_isolated_and_a_frozen_executable_runs_itself(self):
+        self.start()
+        script = hook.root.SKILL / "scripts" / "skinsuit.py"
+        self.assertEqual(self.spawn.call_args.args[0], [sys.executable, "-I", script, "parser", "fetch", "--reserved"])
+        (self.root / "fetch.lock").unlink()
+        with mock.patch.object(sys, "frozen", True, create=True):
+            self.start()
+        self.assertEqual(self.spawn.call_args.args[0], [sys.executable, "parser", "fetch", "--reserved"])
+
+    def test_no_release_file_says_nothing_and_shows_no_failure(self):
+        self.failed(age=60)
+        with mock.patch.object(hook.parser_parts, "RELEASE", self.dir / "none.json"):
+            self.assertIsNone(self.start())
+        self.spawn.assert_not_called()
+        self.assertFalse(json.loads((self.root / "fetch.failed").read_text())["shown"])
+
+    def test_recent_failure_shows_once_without_a_fetch(self):
         self.failed(age=60)
         message = self.start()
-        self.assertIn("pip exited with 1", message)
+        self.assertIn("the download broke", message)
         self.assertIn("parser.log", message)
         self.assertIsNone(self.start())
         self.spawn.assert_not_called()
 
-    def test_old_failure_installs_again_with_its_error(self):
-        self.failed(age=hook.parser_env.RETRY + 60, error="boom")
+    def test_old_failure_fetches_again_with_its_error(self):
+        self.failed(age=hook.parser_parts.RETRY + 60, error="boom")
         message = self.start()
-        self.assertIn("installing its parser", message)
+        self.assertIn("downloading its parser", message)
         self.assertIn("boom", message)
         self.spawn.assert_called_once()
 
-    def test_no_install_with_the_parser_families_off(self):
+    def test_no_fetch_with_the_parser_families_off(self):
         (self.dir / "config" / "skinsuit").mkdir(parents=True)
-        off = {name: "off" for name in hook.parser_env.FAMILIES}
+        off = {name: "off" for name in hook.parser_families.FAMILIES}
         (self.dir / "config" / "skinsuit" / "config.json").write_text(json.dumps({"families": off}))
         self.assertIsNone(self.start())
         self.spawn.assert_not_called()
 
-    def test_no_install_when_ready(self):
-        python = hook.parser_env.python()
-        python.parent.mkdir(parents=True)
-        python.touch()
-        (self.root / "ready").write_text(json.dumps({"build": hook.parser_env.build_id()}))
+    def test_no_fetch_when_ready(self):
+        exe = hook.parser_parts.runtime_exe("ab")
+        exe.parent.mkdir(parents=True)
+        exe.touch()
+        (self.root / "installed.json").write_text(json.dumps({"model": "ab", "runtime": "ab"}))
         self.assertIsNone(self.start())
         self.spawn.assert_not_called()
 
     def test_failed_start_records_the_failure(self):
         self.spawn.side_effect = OSError("no such file")
         self.assertIn("did not start", self.start())
-        self.assertEqual(hook.parser_env.status(), "failed")
-        self.assertFalse((self.root / "lock").exists())
+        self.assertEqual(hook.parser_parts.status(), "failed")
+        self.assertFalse((self.root / "fetch.lock").exists())
 
     def test_digest_survives_a_parser_error(self):
         raw = json.dumps({"session_id": "s1", "source": "startup", "cwd": str(self.dir)}).encode()
-        with mock.patch.object(hook.parser_env, "due", side_effect=ValueError("boom")):
+        with mock.patch.object(hook.parser_parts, "due", side_effect=ValueError("boom")):
             out, entry = hook.run("claude", "session-start", raw)
         self.assertEqual(out["hookSpecificOutput"]["additionalContext"], DIGEST)
         self.assertIn("boom", out["systemMessage"])
+
+    def test_a_release_file_without_this_target_fails_once_and_is_due_after_a_day(self):
+        release = json.loads(hook.parser_parts.RELEASE.read_text())
+        release["runtime"] = {"Plan9-mips": release["runtime"][hook.parser_parts.target()]}
+        hook.parser_parts.RELEASE.write_text(json.dumps(release))
+        # The fetch runs in-process, where the hook would start a process.
+        self.spawn.side_effect = lambda cmd, log: self.assertEqual(hook.parser_parts.fetch(reserved=True), 1)
+        self.assertIn("downloading its parser", self.start())
+        message = self.start()
+        self.assertIn(hook.parser_parts.target(), message)
+        self.assertIn("no parser runtime", message)
+        self.assertIsNone(self.start(), "a failure shows once")
+        self.assertEqual(self.spawn.call_count, 1)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            hook.doctor("claude")
+        self.assertIn(f"parser: failed in {self.root}", out.getvalue())
+        path = self.root / "fetch.failed"
+        data = json.loads(path.read_text())
+        path.write_text(json.dumps({**data, "time": time.time() - hook.parser_parts.RETRY - 60}))
+        self.assertTrue(hook.parser_parts.due())
+
+    def test_the_log_entry_has_the_status_when_a_message_shows(self):
+        raw = json.dumps({"session_id": "s1", "source": "startup", "cwd": str(self.dir)}).encode()
+        _, entry = hook.run("claude", "session-start", raw)
+        self.assertEqual(entry["parser"], "installing")
+
 
 if __name__ == "__main__":
     unittest.main()

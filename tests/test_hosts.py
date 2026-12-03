@@ -11,6 +11,9 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 HOOK = ROOT / "skills" / "skinsuit" / "scripts" / "hook.py"
+# A folder to use as XDG_DATA_HOME that has skinsuit/parser/installed.json and the parts: a local build of the
+# parser runtime and its model. The tests that run the parser skip when it is unset.
+PARSER_DATA = os.environ.get("SKINSUIT_TEST_PARSER_DATA")
 HIT = "The class serves as a base for the parser, and the tests of the module use it for the checks."
 
 CODEX_STOP = {"session_id": "c1", "transcript_path": "/tmp/t.jsonl", "cwd": "/tmp", "hook_event_name": "Stop", "model": "gpt-5",
@@ -27,10 +30,10 @@ GEMINI_BEFORE = {"session_id": "g1", "transcript_path": "/tmp/t.json", "cwd": "/
 
 
 def no_download(root):
-    """A data folder whose fresh lock stands for a running install, so that no hook starts one."""
+    """A data folder whose fresh lock stands for a running fetch, so that no hook starts one."""
     parser = pathlib.Path(root) / "data" / "skinsuit" / "parser"
     parser.mkdir(parents=True)
-    (parser / "lock").touch()
+    (parser / "fetch.lock").touch()
     return str(parser.parents[1])
 
 class HostTest(unittest.TestCase):

@@ -1,8 +1,11 @@
 """Wire skinsuit into a host that no plugin manifest can wire.
 
-install.py gemini [--remove]                       the hooks, in the settings of Gemini CLI
+install.py gemini --remove                         the hooks of an old install, from the settings of Gemini CLI
 install.py cursor [--project PATH] [--remove]      the Digest, as a rule of the project
 install.py copilot [--remove]                      the Digest, in the personal instructions
+
+The extension of Gemini CLI brings its own hooks, so `gemini` has no install. Older
+installs wrote hooks that run hook.py into the settings, and --remove strips them.
 
 The first install keeps the original bytes of the file. --remove puts them back
 when nobody changed the file since; otherwise it removes only the part of
@@ -20,12 +23,9 @@ import sys
 import config
 import hook
 
-HOOK = hook.HERE / "hook.py"
-TIMEOUT = {"gemini": 10_000}  # milliseconds
 BEGIN, END = b"<!-- skinsuit:begin -->\n", b"<!-- skinsuit:end -->\n"
 CURSOR_RULE = b"---\ndescription: Plain text without AI tells\nalwaysApply: true\n---\n\n"
 NOTES = {
-    "gemini": "Install the extension for the Digest: gemini extensions install https://github.com/tresbientech/skinsuit",
     "cursor": "Cursor applies the rule to every chat of this project.",
     "copilot": "Copilot CLI reads the instructions when a session starts.",
 }
@@ -35,46 +35,40 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def strip_hooks(data):
-    """The settings without the hooks of skinsuit."""
+def strip_gemini(data):
+    """The settings without the hooks of an old install: the entries of BeforeAgent and AfterAgent that run hook.py."""
     hooks = data.get("hooks", {})
-    for event in list(hooks):
-        groups = [{**g, "hooks": [h for h in g["hooks"] if hook.MARK not in h.get("command", "")]} for g in hooks[event]]
-        hooks[event] = [g for g in groups if g["hooks"]]
-        if not hooks[event]:
-            del hooks[event]
-    if data.get("hooks") == {}:
+    for event in hook.HOSTS["gemini"]["events"].values():
+        groups = [{**g, "hooks": [h for h in g["hooks"] if hook.MARK not in h.get("command", "")]} for g in hooks.get(event, [])]
+        groups = [g for g in groups if g["hooks"]]
+        if groups:
+            hooks[event] = groups
+        else:
+            hooks.pop(event, None)
+    if "hooks" in data and not hooks:
         del data["hooks"]
     return data
 
 
-def settings_file(host):
-    python, script = pathlib.Path(sys.executable).as_posix(), HOOK.as_posix()
-    ours = {event: [{"hooks": [{"type": "command", "command": f'"{python}" "{script}" {host} {key}', "timeout": TIMEOUT[host]}]}]
-            for key, event in hook.HOSTS[host]["events"].items()}
-
-    def parse(raw):
-        try:
-            return json.loads(raw) if raw is not None else {}
-        except ValueError:
-            # The settings of Gemini CLI may have comments, which this script cannot keep.
-            sys.exit(f"{hook.wiring(host)} is not plain JSON, so it stays as it is. Add these hooks by hand:\n"
-                     + json.dumps({"hooks": ours}, indent=2))
-
-    def dump(data):
-        return (json.dumps(data, indent=2) + "\n").encode("utf-8")
-
-    def build(raw):
-        wanted = strip_hooks(parse(raw))
-        for event, groups in ours.items():
-            wanted.setdefault("hooks", {}).setdefault(event, []).extend(groups)
-        return raw if wanted == parse(raw) else dump(wanted)
-
-    def strip(raw):
-        stripped = strip_hooks(parse(raw))
-        return raw if stripped == parse(raw) else dump(stripped)
-
-    return {"path": hook.wiring(host), "build": build, "strip": strip, "whole": False}
+def remove_gemini():
+    path = pathlib.Path(os.path.expanduser("~")) / ".gemini" / "settings.json"
+    if not path.is_file():
+        print(f"{path} does not exist")
+        return 0
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        # The settings of Gemini CLI may have comments, which this script cannot keep.
+        print(f"{path} is not plain JSON, so it stays as it is. Remove by hand the entries of {', '.join(hook.HOSTS['gemini']['events'].values())} "
+              f"whose command has {hook.MARK}.")
+        return 1
+    stripped = strip_gemini(json.loads(json.dumps(data)))
+    if stripped == data:
+        print(f"{path} has no entry of skinsuit")
+        return 0
+    write(path, (json.dumps(stripped, indent=2) + "\n").encode("utf-8"))
+    print(f"removed skinsuit from {path}")
+    return 0
 
 
 def cursor(project):
@@ -123,7 +117,11 @@ def main(argv):
     ap.add_argument("--remove", action="store_true")
     ap.add_argument("--project", type=pathlib.Path, default=pathlib.Path.cwd(), help="the project of a Cursor rule")
     args = ap.parse_args(argv)
-    handler = {"cursor": lambda: cursor(args.project), "copilot": copilot}.get(args.host, lambda: settings_file(args.host))()
+    if args.host == "gemini":
+        if not args.remove:
+            ap.error("gemini has only --remove: the extension brings its hooks")
+        return remove_gemini()
+    handler = {"cursor": lambda: cursor(args.project), "copilot": copilot}[args.host]()
     path = handler["path"].resolve()
     record = hook.state_dir() / "install" / f"{sha(str(path).encode())[:16]}.json"
     raw = path.read_bytes() if path.is_file() else None

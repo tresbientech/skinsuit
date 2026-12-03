@@ -3,12 +3,15 @@
 ## Branches
 
 The work happens on the branch `dev`, so send pull requests to `dev`. The
-branch `main` has only the files that the hosts install, and every host
-installs from it.
+tag job writes two branches, and a push of `dev` publishes nothing:
 
-Start each branch from `dev`. Never commit to `main`: the workflow replaces
-the whole tree of `main` at the next push of `dev`, so a commit made there
-by hand disappears.
+- `dist` is the plugin with its executables, as one commit with no parent.
+  Claude Code and Codex CLI install from it.
+- `main` has the text files and the catalogs that point at `dist`.
+
+Start each branch from `dev`. Never commit to `dist` or `main`: the tag job
+replaces `dist` and adds to `main` at each release, and a commit made there by
+hand is lost or conflicts.
 
 ## Run the checks
 
@@ -69,10 +72,9 @@ on Hugging Face, under CC BY 4.0. The repo has no run data, so
 
 ## Ship a change
 
-After each push to `dev`, the workflow runs the tests. When they pass on the
-tip of `dev`, it copies the files that `scripts/ship.py` lists onto `main`.
-Add a new file that the hosts need to the list in `ship.py`, or no host
-installs it.
+A push of `dev` runs the tests and builds the executables, and publishes
+nothing. Add a new file that the hosts need to the list in `scripts/ship.py`,
+or no host installs it.
 
 To release a version:
 
@@ -81,5 +83,16 @@ To release a version:
 2. Push `dev`, and wait for the workflow to pass.
 3. Tag that commit `vX.Y.Z` and push the tag.
 
-The workflow then creates the GitHub release with `skinsuit.tar.gz`, the
-files of `main`, which Gemini CLI installs.
+The tag job publishes the runtimes if their releases are new, and creates the
+release `vX.Y.Z` with one asset for each platform of Gemini CLI. When no newer
+version exists, it then writes `dist` first and `main` after it.
+
+After a failed tag run, use "Re-run failed jobs" and never "Re-run all jobs".
+A full rerun builds new executables, whose bytes differ from the first
+attempt, so the assets of a published release no longer match. If that happens,
+delete the release by hand and use "Re-run failed jobs".
+
+A new model has its own release. Push a tag `model-*` so that `model.yml`
+publishes it, then copy the id and the SHA-256 into `MODEL_ID` and
+`MODEL_SHA256` at the top of `.github/workflows/test.yml`. Run the comparison of
+issue #5 once for each model id.

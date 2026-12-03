@@ -19,10 +19,10 @@ GERMAN = "Die Klasse ist die Basis für den Parser, und die Tests des Moduls nut
 
 
 def no_download(root):
-    """A data folder whose fresh lock stands for a running install, so that no hook starts one."""
+    """A data folder whose fresh lock stands for a running fetch, so that no hook starts one."""
     parser = pathlib.Path(root) / "data" / "skinsuit" / "parser"
     parser.mkdir(parents=True)
-    (parser / "lock").touch()
+    (parser / "fetch.lock").touch()
     return str(parser.parents[1])
 
 class ConfigTest(unittest.TestCase):
@@ -155,7 +155,7 @@ class ParserFamiliesTest(unittest.TestCase):
         return config.load(str(self.dir))
 
     def test_all_parser_families_are_on_by_default(self):
-        self.assertEqual(self.load({})["parser"], list(config.parser_env.FAMILIES))
+        self.assertEqual(self.load({})["parser"], list(config.parser_families.FAMILIES))
 
     def test_off_drops_a_parser_family(self):
         self.assertNotIn("noun-stack", self.load({"families": {"noun-stack": "off"}})["parser"])

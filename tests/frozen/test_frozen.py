@@ -1,0 +1,119 @@
+"""Runs the frozen executable against the Python scripts. It needs a build:
+
+SKINSUIT_EXE=<path>/skinsuit SKINSUIT_TREE=<plugin root> python3 -m unittest discover -s tests/frozen -v
+
+SKINSUIT_TREE has the shipped files and the build at executables/<target>/.
+"""
+
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+import test_hosts as hosts  # noqa: E402
+
+EXE = pathlib.Path(os.environ["SKINSUIT_EXE"])
+TREE = pathlib.Path(os.environ["SKINSUIT_TREE"])
+SCRIPTS = TREE / "skills" / "skinsuit" / "scripts"
+CLAUDE_START = {"session_id": "a1", "source": "startup"}
+CLAUDE_STOP = {"session_id": "a1", "hook_event_name": "Stop", "stop_hook_active": False, "last_assistant_message": hosts.HIT}
+CLAUDE_PROMPT = {"session_id": "a1", "hook_event_name": "UserPromptSubmit", "prompt": "next"}
+# Each host has its events in the order of a session.
+SESSIONS = {
+    "claude": [("session-start", CLAUDE_START), ("reply", CLAUDE_STOP), ("prompt", CLAUDE_PROMPT)],
+    "codex": [("session-start", hosts.CODEX_START), ("reply", hosts.CODEX_STOP), ("prompt", hosts.CODEX_PROMPT)],
+    "gemini": [("reply", hosts.GEMINI_AFTER), ("prompt", hosts.GEMINI_BEFORE)],
+}
+DRAFT = "# Title\n\nThe class serves as a base for the parser, and the tests of the module use it for the checks.\n"
+
+
+class Side:
+    """One way to run skinsuit, with its own state, config and data folders."""
+
+    def __init__(self, testcase, command, cwd, data=None):
+        root = pathlib.Path(tempfile.mkdtemp())
+        testcase.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        self.command, self.cwd = command, cwd
+        self.env = {**os.environ, "XDG_STATE_HOME": str(root / "state"), "XDG_CONFIG_HOME": str(root / "config"),
+                    "XDG_DATA_HOME": data or hosts.no_download(root)}
+
+    def run(self, *args, stdin=""):
+        return subprocess.run([*self.command, *args], input=stdin, capture_output=True, text=True, env=self.env, cwd=self.cwd)
+
+
+class FrozenTest(unittest.TestCase):
+    def test_hooks_print_the_json_of_the_scripts(self):
+        for host, session in SESSIONS.items():
+            frozen, script = Side(self, [str(EXE), "hook"], TREE), Side(self, [sys.executable, str(SCRIPTS / "hook.py")], TREE)
+            for event, payload in session:
+                with self.subTest(host=host, event=event):
+                    stdin = json.dumps({**payload, "cwd": str(TREE)})
+                    a, b = frozen.run(host, event, stdin=stdin), script.run(host, event, stdin=stdin)
+                    self.assertEqual((a.returncode, a.stderr), (b.returncode, b.stderr))
+                    self.assertEqual(json.loads(a.stdout) if a.stdout else None, json.loads(b.stdout) if b.stdout else None)
+                    if event == "prompt":
+                        self.assertIn("copula-substitute", a.stdout)
+
+    def test_check_prints_the_hit_of_the_script(self):
+        draft = pathlib.Path(tempfile.mkdtemp()) / "draft.md"
+        self.addCleanup(shutil.rmtree, draft.parent, ignore_errors=True)
+        draft.write_text(DRAFT, encoding="utf-8")
+        a = Side(self, [str(EXE), "check"], TREE).run(str(draft))
+        # -s keeps the spaCy of a developer machine out, as the frozen build has none.
+        b = Side(self, [sys.executable, "-s", str(SCRIPTS / "check.py")], TREE).run(str(draft))
+        self.assertEqual((a.returncode, a.stdout), (b.returncode, b.stdout))
+        self.assertEqual(a.returncode, 1)
+        self.assertIn("copula-substitute", a.stdout)
+
+    @unittest.skipUnless(hosts.PARSER_DATA, "needs the parser parts: SKINSUIT_TEST_PARSER_DATA")
+    def test_check_prints_the_parser_hit_of_the_script(self):
+        draft = pathlib.Path(tempfile.mkdtemp()) / "draft.md"
+        self.addCleanup(shutil.rmtree, draft.parent, ignore_errors=True)
+        draft.write_text("# Title\n\nThe backup file path list is long.\n", encoding="utf-8")
+        a = Side(self, [str(EXE), "check"], TREE, hosts.PARSER_DATA).run(str(draft))
+        b = Side(self, [sys.executable, "-s", str(SCRIPTS / "check.py")], TREE, hosts.PARSER_DATA).run(str(draft))
+        self.assertEqual((a.returncode, a.stdout), (b.returncode, b.stdout))
+        self.assertIn("noun-stack: file path list", a.stdout)
+
+    @unittest.skipUnless(hosts.PARSER_DATA, "needs the parser parts: SKINSUIT_TEST_PARSER_DATA")
+    def test_a_word_list_next_to_the_executable_applies_to_the_same_runtime(self):
+        copy = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, copy, ignore_errors=True)
+        shutil.copytree(TREE, copy / "plugin", symlinks=True)
+        draft = copy / "draft.md"
+        draft.write_text("# Title\n\nThe cache sprints ahead of the loader.\n", encoding="utf-8")
+        check = Side(self, [str(copy / "plugin" / EXE.relative_to(TREE)), "check"], copy, hosts.PARSER_DATA)
+        self.assertNotIn("inanimate-subject", check.run(str(draft)).stdout)
+        logic = copy / "plugin" / "skills" / "skinsuit" / "scripts" / "readability.py"
+        source = logic.read_text(encoding="utf-8")
+        logic.write_text(source.replace("ANIMATE_VERBS = {", 'ANIMATE_VERBS = {"sprint", ', 1), encoding="utf-8")
+        self.assertIn("inanimate-subject: cache sprints", check.run(str(draft)).stdout)
+
+    def test_a_ban_file_next_to_the_executable_applies_without_a_rebuild(self):
+        copy = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, copy, ignore_errors=True)
+        shutil.copytree(TREE, copy / "plugin", symlinks=True)
+        draft = copy / "draft.md"
+        draft.write_text(DRAFT + "\nThe zebrafish swims in the tank, and the keeper feeds it at noon.\n", encoding="utf-8")
+        exe = copy / "plugin" / EXE.relative_to(TREE)
+        check = Side(self, [str(exe), "check"], copy)
+        self.assertNotIn("zebrafish", check.run(str(draft)).stdout)
+        ban = copy / "plugin" / "skills" / "skinsuit" / "scripts" / "bans" / "en.json"
+        data = json.loads(ban.read_text(encoding="utf-8"))
+        data["families"].append({"name": "test-animal", "lang": "en", "phrasing": "Name no fish.", "patterns": [r"(?i)\bzebrafish\b"]})
+        ban.write_text(json.dumps(data), encoding="utf-8")
+        self.assertIn("test-animal", check.run(str(draft)).stdout)
+
+    def test_hook_runs_only_a_host(self):
+        result = Side(self, [str(EXE)], TREE).run("hook", "doctor", "claude")
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(Side(self, [str(EXE)], TREE).run("unknown").returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

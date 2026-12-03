@@ -7,24 +7,11 @@ checks on each section of a Markdown file, under its rate cap.
 import json
 import os
 import pathlib
-import re
-import sys
 
-# Under python -I, the directory of this script is not on the import path.
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from nltk.corpus import wordnet as wn
 
-import nltk  # noqa: E402
-import spacy  # noqa: E402
-
-import governed  # noqa: E402
-import parser_env  # noqa: E402
-from parser_env import MODEL  # noqa: E402
-
-# The venv of the plugin has WordNet in its own folder.
-nltk.data.path.insert(0, str(parser_env.nltk_data()))
-from nltk.corpus import wordnet as wn  # noqa: E402
-
-FOUND_LIMIT = 3
+import onnx_pipeline
+from parser_families import DROPPED_THAT, INANIMATE_SUBJECT, LONG_GAPS, NOUN_STACK
 
 ANIMATE_VERBS = {
     "want", "know", "think", "believe", "hope", "expect", "promise", "forget",
@@ -50,32 +37,6 @@ BINS = {"1-5": (1, 5), "6-10": (6, 10), "11-15": (11, 15), "16-20": (16, 20), "2
 WEIGHTS = {"1-5": 0.0147, "6-10": 0.1011, "11-15": 0.2013, "16-20": 0.2515, "21-30": 0.4313}
 # 95th percentile of the standardized mean arc of those posts, by the post's count of binned sentences.
 LIMITS = [(4, 2.935), (9, 2.712), (14, 2.604), (10**6, 2.530)]
-
-LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
-EMPHASIS = re.compile(r"\*\*|__")
-LIST_ITEM = re.compile(r"^[ \t]*(?:[-*+]|\d+\.)[ \t]+")
-TABLE_ROW = re.compile(r"^[ \t]*\|")
-_nlp = []
-
-
-def prose(section):
-    """One section of governed.sections as one sentence-ended block per paragraph or list item.
-
-    A list item without a final period would otherwise run into the next one as one sentence.
-    """
-    text = EMPHASIS.sub("", LINK.sub(r"\1", section))
-    blocks, current = [], []
-    for line in text.splitlines() + [""]:
-        item = LIST_ITEM.match(line)
-        if item or not line.strip() or TABLE_ROW.match(line):
-            if current:
-                blocks.append(" ".join(current))
-            current = []
-            if not item:
-                continue
-            line = line[item.end():]
-        current.append(line.strip())
-    return "\n\n".join(b if b.endswith((".", "!", "?")) else b.rstrip(":;,") + "." for b in blocks)
 
 
 def noun_stacks(doc):
@@ -173,41 +134,21 @@ def long_gaps(doc):
 
 
 CHECKS = {
-    "noun-stack": noun_stacks,
-    "dropped-that": dropped_that,
-    "inanimate-subject": inanimate_subjects,
-    "long-gaps": long_gaps,
+    NOUN_STACK: noun_stacks,
+    DROPPED_THAT: dropped_that,
+    INANIMATE_SUBJECT: inanimate_subjects,
+    LONG_GAPS: long_gaps,
 }
 
 
-def check(text):
-    if not _nlp:
-        _nlp.append(spacy.load(MODEL))
-    # One parse for the whole reply: the limits of long-gaps were measured on whole replies.
-    text = "\n\n".join(p for p in (prose(section) for _, section in governed.sections(text)) if p)
-    if not text:
-        return []
-    doc = _nlp[0](text)
-    hits = []
-    for family, fn in CHECKS.items():
-        found = fn(doc)
-        if found:
-            hits.append({"family": family, "phrasing": parser_env.PHRASING[family], "found": "; ".join(found[:FOUND_LIMIT])[:200]})
-    return hits
-
-
-def job(src, out):
-    """Parse the reply in src, delete src, and write the hits to out through a rename."""
+def job(model, src, out):
+    """Parse the JSON list of texts in src, delete src, and write one object of findings per text to out through a rename."""
     src, out = pathlib.Path(src), pathlib.Path(out)
-    text = src.read_text(encoding="utf-8")
+    texts = json.loads(src.read_text(encoding="utf-8"))
     src.unlink()
+    nlp = onnx_pipeline.load(model)
+    found = [{family: check(doc) for family, check in CHECKS.items()} for doc in nlp.pipe(texts, batch_size=32)]
     tmp = out.with_suffix(".tmp")
     with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
-        json.dump(check(text), f)
+        json.dump(found, f)
     os.replace(tmp, out)
-
-
-if __name__ == "__main__":
-    if len(sys.argv) != 4 or sys.argv[1] != "--job":
-        sys.exit("usage: readability.py --job REPLY_FILE HITS_FILE")
-    job(sys.argv[2], sys.argv[3])
