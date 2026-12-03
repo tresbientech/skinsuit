@@ -5,7 +5,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" codex session-start || python \"${PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" codex session-start",
+            "command": "sh -c 'exec \"$PLUGIN_ROOT/executables/${OS:-$(uname -s)}-$(uname -m)/skinsuit\" hook codex session-start'",
+            "commandWindows": "powershell.exe -NoProfile -EncodedCommand JgAgACIAJABlAG4AdgA6AFAATABVAEcASQBOAF8AUgBPAE8AVABcAGUAeABlAGMAdQB0AGEAYgBsAGUAcwBcAFcAaQBuAGQAbwB3AHMAXwBOAFQALQB4ADgANgBfADYANABcAHMAawBpAG4AcwB1AGkAdAAuAGUAeABlACIAIABoAG8AbwBrACAAYwBvAGQAZQB4ACAAcwBlAHMAcwBpAG8AbgAtAHMAdABhAHIAdAA=",
             "timeout": 10
           }
         ]
@@ -16,7 +17,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" codex reply || python \"${PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" codex reply",
+            "command": "sh -c 'exec \"$PLUGIN_ROOT/executables/${OS:-$(uname -s)}-$(uname -m)/skinsuit\" hook codex reply'",
+            "commandWindows": "powershell.exe -NoProfile -EncodedCommand JgAgACIAJABlAG4AdgA6AFAATABVAEcASQBOAF8AUgBPAE8AVABcAGUAeABlAGMAdQB0AGEAYgBsAGUAcwBcAFcAaQBuAGQAbwB3AHMAXwBOAFQALQB4ADgANgBfADYANABcAHMAawBpAG4AcwB1AGkAdAAuAGUAeABlACIAIABoAG8AbwBrACAAYwBvAGQAZQB4ACAAcgBlAHAAbAB5AA==",
             "timeout": 10
           }
         ]
@@ -27,7 +29,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" codex prompt || python \"${PLUGIN_ROOT}/skills/skinsuit/scripts/hook.py\" codex prompt",
+            "command": "sh -c 'exec \"$PLUGIN_ROOT/executables/${OS:-$(uname -s)}-$(uname -m)/skinsuit\" hook codex prompt'",
+            "commandWindows": "powershell.exe -NoProfile -EncodedCommand JgAgACIAJABlAG4AdgA6AFAATABVAEcASQBOAF8AUgBPAE8AVABcAGUAeABlAGMAdQB0AGEAYgBsAGUAcwBcAFcAaQBuAGQAbwB3AHMAXwBOAFQALQB4ADgANgBfADYANABcAHMAawBpAG4AcwB1AGkAdAAuAGUAeABlACIAIABoAG8AbwBrACAAYwBvAGQAZQB4ACAAcAByAG8AbQBwAHQA",
             "timeout": 10
           }
         ]

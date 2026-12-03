@@ -9,7 +9,7 @@
       "source": {
         "source": "url",
         "url": "https://github.com/tresbientech/skinsuit.git",
-        "ref": "main"
+        "ref": "dist"
       },
       "policy": {
         "installation": "AVAILABLE",
