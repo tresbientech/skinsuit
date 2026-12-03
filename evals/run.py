@@ -296,8 +296,8 @@ class Gate:
             print("The parser is not installed, so the gate runs the marker lists only.", file=sys.stderr)
 
     def hits(self, text):
-        _, top, found = markers.scan(text, self.settings)
-        hits = hook.labelled(markers.first(found))
+        language, top, found = markers.scan(text, self.settings)
+        hits = hook.labelled(markers.first(markers.distinct(found, language)))
         if top == "en" and self.parser:
             with tempfile.TemporaryDirectory() as tmp:
                 src, out = pathlib.Path(tmp, "texts.json"), pathlib.Path(tmp, "found.json")

@@ -157,8 +157,8 @@ def main(argv):
     regex, units, problems = [], [], []
     for name, path in files:
         text = path.read_text(encoding="utf-8")
-        _, top, found = markers.scan(text, settings)
-        regex += [(name, h["line"], markers.label(h), h["found"]) for h in found]
+        language, top, found = markers.scan(text, settings)
+        regex += [(name, h["line"], markers.label(h), h["found"]) for h in markers.distinct(found, language)]
         if top == "en":
             units += [(name, line, section) for line, section in governed.sections(text)]
         if args.against and name in at_rev:

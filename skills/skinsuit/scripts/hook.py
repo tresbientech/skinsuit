@@ -232,7 +232,7 @@ def on_reply(host, payload, path, entry, settings):
         entry["reply"] = "missing"
         return None
     language, top, found = markers.scan(text, settings)
-    hits = labelled(markers.first(found))
+    hits = labelled(markers.first(markers.distinct(found, language)))
     entry["lang"] = language
     entry["top"] = top
     entry["hits"] = len(hits)

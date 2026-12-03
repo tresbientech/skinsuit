@@ -284,6 +284,15 @@ def find(flat, lines, families, exceptions):
     return hits
 
 
+def distinct(hits, language):
+    """One hit per name and start, in the order of hits: the lists of one name in two languages match the same
+    text. The hit of the family in the language wins."""
+    chosen = {}
+    for hit in sorted(hits, key=lambda hit: hit["lang"] != language):
+        chosen.setdefault((hit["family"], hit["start"]), id(hit))
+    return [hit for hit in hits if chosen[(hit["family"], hit["start"])] == id(hit)]
+
+
 def first(hits):
     """The first hit of each family, a family being a name in a language."""
     families = {}

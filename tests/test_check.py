@@ -79,7 +79,7 @@ class CheckTest(unittest.TestCase):
         text = "# T\n\n```\n" + "x\n" * 100 + "```\n- Fast \u2014 yes\n"
         out = self.run_check(self.write("a.md", text))
         self.assertIn("a.md:105 em-dash [en]: \u2014", out.stdout)
-        self.assertIn("a.md:105 em-dash [fr]: \u2014", out.stdout)
+        self.assertNotIn("em-dash [fr]", out.stdout)
 
     def test_front_matter_is_not_checked(self):
         text = "---\ndescription: The class serves as a base.\n---\n\n" + CLEAN

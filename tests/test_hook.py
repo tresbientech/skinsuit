@@ -114,6 +114,12 @@ class HookTest(HookBase):
         self.reply("I read the log of the run. It is not a bug, it is the expected order of the steps that the tool runs.")
         self.assertIn("negative-parallelism", self.prompt()["hookSpecificOutput"]["additionalContext"])
 
+    def test_dash_with_no_language_gets_one_reminder(self):
+        self.reply("Pushed \u2014 CI is green.")
+        context = self.prompt()["hookSpecificOutput"]["additionalContext"]
+        self.assertEqual(context.count("em-dash"), 1)
+        self.assertIsNone(self.log()[-2]["lang"])
+
     def test_clean_reply_gives_no_reminder(self):
         self.reply("The script reads the file and prints the result.")
         self.assertIsNone(self.prompt())

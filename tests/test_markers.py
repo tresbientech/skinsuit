@@ -245,6 +245,16 @@ class NameTest(unittest.TestCase):
                          [("en", "First.", False, ["a", "c"]), ("fr", "Autre.", False, ["e"])])
         self.assertEqual([h["found"] for h in markers.find(*governed.flat("foo bar"), merged, ())], ["foo", "bar"])
 
+    def test_a_name_in_two_languages_reports_a_start_once(self):
+        families = self.load(("en", "! Family: x\n! Phrasing: p\n! Match: a\n! Clean: b\n/—/\n"),
+                             ("fr", "! Family: x\n! Phrasing: p\n! Match: a\n! Clean: b\n/—/\n"))
+        hits = markers.find(*governed.flat("Fast — cheap — done."), families, ())
+        for language, kept in ((None, "en"), ("en", "en"), ("fr", "fr")):
+            with self.subTest(language=language):
+                found = markers.distinct(hits, language)
+                self.assertEqual([(h["lang"], h["start"]) for h in found], [(kept, 5), (kept, 13)])
+
+
 class ExceptionTest(unittest.TestCase):
     HEADER = "! Family: {}\n! Phrasing: Fix it.\n! Match: a\n! Clean: b\n"
 
