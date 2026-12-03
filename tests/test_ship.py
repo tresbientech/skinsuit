@@ -46,7 +46,8 @@ class ShipTest(unittest.TestCase):
 
     def test_the_license_of_an_imported_source_ships(self):
         for tree in (self.text, self.copy):
-            self.assertTrue((tree / "skills" / "skinsuit" / "scripts" / "markers" / "LICENSES" / "vale-proselint.txt").is_file())
+            for source in ("vale-proselint",):
+                self.assertTrue((tree / "skills" / "skinsuit" / "scripts" / "markers" / "LICENSES" / f"{source}.txt").is_file())
 
     def test_manifest_paths_exist_in_the_copy(self):
         codex = json.loads((self.copy / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8"))
