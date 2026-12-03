@@ -173,6 +173,11 @@ class ReadListTest(unittest.TestCase):
         family = self.family(self.HEADER + "foo\n! Match: extra\n! Block: true\n")
         self.assertEqual((family["match"], family["block"]), (["a"], False))
 
+    def test_source_lines_leave_the_entries_alone(self):
+        sourced = "! Source: skinsuit\nfoo\n! Source: acme, MIT, https://example.org/a.yml\nbar\n"
+        self.assertEqual(self.hits(sourced, "foo bar"), self.hits("foo\nbar\n", "foo bar"))
+        self.assertEqual(self.hits(sourced, "foo bar"), ["foo", "bar"])
+
     def test_unknown_key_and_blank_lines_are_skipped(self):
         self.assertEqual(self.hits("! Note: for people\n\nfoo\n", "foo"), ["foo"])
 

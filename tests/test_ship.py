@@ -43,6 +43,10 @@ class ShipTest(unittest.TestCase):
             self.assertEqual(len(list(folder.glob("*.txt"))), 58)
             self.assertTrue((folder / "LICENSE").is_file())
 
+    def test_the_license_of_an_imported_source_ships(self):
+        for tree in (self.text, self.copy):
+            self.assertTrue((tree / "skills" / "skinsuit" / "scripts" / "bans" / "LICENSES" / "vale-proselint.txt").is_file())
+
     def test_manifest_paths_exist_in_the_copy(self):
         codex = json.loads((self.copy / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8"))
         claude = json.loads((self.copy / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
