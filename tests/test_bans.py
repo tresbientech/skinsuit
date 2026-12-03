@@ -163,9 +163,9 @@ class ExceptionTest(unittest.TestCase):
         found = self.hits(["deep dive\n@@deep dive into the heap\n"], "a deep dive into the code")
         self.assertEqual(found, ["deep dive"])
 
-    def test_pattern_with_leading_blank_is_not_silenced_by_a_shorter_exception(self):
+    def test_exception_covers_a_hit_from_its_first_visible_character(self):
         found = self.hits([r"/\s+deep dive/" + "\n@@deep dive into the heap\n"], "a deep dive into the heap")
-        self.assertEqual(found, ["deep dive"])
+        self.assertEqual(found, [])
 
     def test_longer_entry_still_hits_after_the_shorter_one_is_silenced(self):
         entries = "deep dive\ndeep dive into the heap and back\n@@deep dive into the heap\n"

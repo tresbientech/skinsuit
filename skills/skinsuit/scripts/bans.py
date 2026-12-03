@@ -108,7 +108,7 @@ def find(flat, lines, families, exceptions):
     """Every hit in the flat text of governed.flat, in the order of the families, then of the text.
 
     A family has one hit per start, from the first of its patterns that matches there.
-    A match inside the span of one match of an exception is dropped.
+    A hit inside the span of one match of an exception is dropped.
     """
     spans = [m.span() for p in exceptions for m in p.finditer(flat)]
     hits = []
@@ -116,11 +116,11 @@ def find(flat, lines, families, exceptions):
         found = {}
         for pattern in family["compiled"]:
             for m in pattern.finditer(flat):
-                if any(s <= m.start() and m.end() <= e for s, e in spans):
-                    continue
                 raw = m.group(0)
                 # A pattern that starts with \s can begin on a blank line above the hit.
-                found.setdefault(m.start() + len(raw) - len(raw.lstrip()), " ".join(raw.split())[:80])
+                start = m.start() + len(raw) - len(raw.lstrip())
+                if not any(s <= start and m.end() <= e for s, e in spans):
+                    found.setdefault(start, " ".join(raw.split())[:80])
         hits += [
             {"family": family["name"], "phrasing": family["phrasing"], "found": text,
              "line": lines[flat.count("\n", 0, start)], "start": start}
