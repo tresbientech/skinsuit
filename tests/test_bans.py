@@ -70,6 +70,14 @@ class ShippedListsTest(unittest.TestCase):
     def names(self, text):
         return {hit["family"] for hit in find(text)}
 
+    def test_an_opener_a_denial_and_a_buzzword_each_hit_their_family(self):
+        names = self.names("Here is the thing: Rome did not just conquer markets, it built a seamless ecosystem.")
+        self.assertLessEqual({"dramatic-reveal", "negative-parallelism", "banned-vocab"}, names)
+
+    def test_the_uncontracted_denial_and_the_french_opener_hit(self):
+        self.assertIn("negative-parallelism", self.names("The team would not merely ship it."))
+        self.assertIn("dramatic-reveal-fr", self.names("Voici le truc : le cache est vide."))
+
     def test_marketing_words_hit_marketing_and_not_banned_vocab(self):
         names = self.names("Our frictionless, world-class platform empowers thought leaders.")
         self.assertIn("marketing", names)

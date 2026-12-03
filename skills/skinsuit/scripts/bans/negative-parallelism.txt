@@ -145,6 +145,50 @@ were not just
 were not only
 were not merely
 were not simply
+did not just
+did not only
+did not merely
+did not simply
+does not just
+does not only
+does not merely
+does not simply
+do not just
+do not only
+do not merely
+do not simply
+will not just
+will not only
+will not merely
+will not simply
+would not just
+would not only
+would not merely
+would not simply
+has not just
+has not only
+has not merely
+has not simply
+have not just
+have not only
+have not merely
+have not simply
+had not just
+had not only
+had not merely
+had not simply
+could not just
+could not only
+could not merely
+could not simply
+should not just
+should not only
+should not merely
+should not simply
+cannot just
+cannot only
+cannot merely
+cannot simply
 /(?i)\bnot\s+(?:just|merely|simply)\s+\S+[^.!?\n]{0,80}?\bbut\b/
 /(?i)\bit'?s\s+not\s+[^.!?\n]{1,60},\s*it'?s\b/
 /(?i)\bno\s+\w+,\s*no\s+\w+/

@@ -109,7 +109,8 @@ an edit.
   `Ultimately, ...`), a row of fragments (`No prior. No nostalgia.`), or a
   sentence after an example that explains what the example showed. End on the
   last fact.
-- Staged openings: `Let's dive in`, `Here's what you need to know`, and a
+- Staged openings: `Let's dive in`, `Here's what you need to know`,
+  `Here is the thing` (French: `Voici le truc`), and a
   lone `Honestly?` or `Look,`. The word `part` does this too:
   `the hard part is X`. State X.
 - Sayings that sound deep: `at its core`, `fundamentally`,

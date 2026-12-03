@@ -3,6 +3,7 @@
 ! Phrasing: Commence par le fait, pas par la revelation.
 ! Block: true
 ! Match: Il s'avère que le cache est vide.
+! Match: Voici le truc : le cache est vide.
 ! Clean: Le problème vient du cache.
 il s'avère que
 le vrai problème
@@ -15,6 +16,7 @@ le véritable souci
 le véritable enjeu
 le véritable point
 le véritable sujet
+voici le truc
 voilà le truc
 voilà le hic
 voilà le point
