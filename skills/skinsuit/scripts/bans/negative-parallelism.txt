@@ -8,6 +8,7 @@
 ! Clean: If it is not cached, it is fetched from disk.
 ! Clean: If this is not the primary replica, it is safe to restart it.
 ! Clean: It is not ready, so the build waits.
+! Clean: It runs not only on Linux but on Windows.
 isnt just
 isnt only
 isnt merely
@@ -144,7 +145,7 @@ were not just
 were not only
 were not merely
 were not simply
-/(?i)\bnot\s+(?:just|only|merely|simply)\s+\S+[^.!?\n]{0,80}?\bbut\b/
+/(?i)\bnot\s+(?:just|merely|simply)\s+\S+[^.!?\n]{0,80}?\bbut\b/
 /(?i)\bit'?s\s+not\s+[^.!?\n]{1,60},\s*it'?s\b/
 /(?i)\bno\s+\w+,\s*no\s+\w+/
 /(?i),\s+no\s+\w+ing(?=[.;!?]|$)/
