@@ -399,6 +399,7 @@ class StopwordFileTest(unittest.TestCase):
         for text, problem in (
             ("! Script: LATIN\nword\n", "Lang is missing"),
             ("! Lang: xx\nword\n", "Script is missing"),
+            ("! Lang: xx\nword\n! Script: LATIN\n", "line 2: Script is missing"),
             ("! Lang:\n! Script: LATIN\n", "line 1: Lang is empty"),
             ("! Lang: xx\n! Lang: yy\n! Script: LATIN\n", "line 2: Lang appears twice"),
         ):

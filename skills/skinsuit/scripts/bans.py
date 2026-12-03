@@ -156,6 +156,8 @@ def read_stopwords(path):
             raise ValueError(f"{path} line {number}: {problem}")
         line = line.strip()
         if len(data) < 2:
+            if line and not line.startswith("!"):
+                fail(f"{'Lang' if 'Lang' not in data else 'Script'} is missing")
             key, _, value = line[1:].partition(":")
             key, value = key.strip(), value.strip()
             if line.startswith("!") and key in ("Lang", "Script"):
@@ -215,7 +217,7 @@ def detect(flat, stopwords):
     for lang, entry in stopwords.items():
         if main not in entry["scripts"]:
             continue
-        if entry["scripts"] & set(NO_SPACE):
+        if not entry["scripts"].isdisjoint(NO_SPACE):
             scores[lang] = sum(weight * text.count(word) for word, weight in entry["words"].items())
         else:
             scores[lang] = sum(weight * tokens[word] for word, weight in entry["words"].items())
