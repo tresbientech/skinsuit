@@ -1,0 +1,38 @@
+! Family: marketing
+! Lang: en
+! Phrasing: Say what the product does, with a number.
+! Block: false
+! Match: A frictionless, world-class setup that empowers teams.
+! Clean: A setup that installs in one command.
+! Source: skinsuit
+game-changing
+game-changer
+game-changers
+game changing
+game changer
+game changers
+world-class
+best-in-class
+frictionless
+frictionlessly
+transformative
+empower
+empowers
+empowered
+empowering
+empowerment
+synergy
+synergies
+synergistic
+reimagine
+reimagines
+reimagined
+reimagining
+thought-leader
+thought-leaders
+thought-leadership
+thought leader
+thought leaders
+thought leadership
+! Source: vale-proselint, BSD-3-Clause, https://github.com/vale-cli/proselint/blob/master/proselint/CorporateSpeak.yml
+circle back around

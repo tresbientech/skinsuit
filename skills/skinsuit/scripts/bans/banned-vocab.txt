@@ -3,9 +3,7 @@
 ! Phrasing: Name the concrete thing instead.
 ! Block: false
 ! Match: A robust cache.
-! Match: A frictionless, world-class setup that empowers teams.
 ! Clean: A stable cache.
-! Clean: A setup that installs in one command.
 robust
 seamless
 seamlessly
@@ -77,33 +75,4 @@ multifaceted
 dependable
 deep dive
 deep dives
-game-changing
-game-changer
-game-changers
-game changing
-game changer
-game changers
-world-class
-best-in-class
-frictionless
-frictionlessly
-transformative
-empower
-empowers
-empowered
-empowering
-empowerment
-synergy
-synergies
-synergistic
-reimagine
-reimagines
-reimagined
-reimagining
-thought-leader
-thought-leaders
-thought-leadership
-thought leader
-thought leaders
-thought leadership
 /(?m)(?:^|(?<=[.!?] ))Actually,/

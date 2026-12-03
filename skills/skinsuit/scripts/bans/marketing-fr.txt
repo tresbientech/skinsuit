@@ -1,0 +1,16 @@
+! Family: marketing-fr
+! Lang: fr
+! Phrasing: Dis ce que fait le produit, avec un chiffre.
+! Block: false
+! Match: Une plateforme de classe mondiale, clé en main.
+! Clean: Une plateforme qui s'installe en une commande.
+! Source: skinsuit
+incontournable*
+révolutionnaire*
+de classe mondiale
+disruptif*
+disruptive*
+sans friction
+clé en main
+à la pointe
+synergie*

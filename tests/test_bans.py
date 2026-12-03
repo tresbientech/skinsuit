@@ -66,6 +66,16 @@ class BansTest(unittest.TestCase):
         self.assertEqual(len(twice), 2 * len(FAMILIES))
 
 
+class ShippedListsTest(unittest.TestCase):
+    def names(self, text):
+        return {hit["family"] for hit in find(text)}
+
+    def test_marketing_words_hit_marketing_and_not_banned_vocab(self):
+        names = self.names("Our frictionless, world-class platform empowers thought leaders.")
+        self.assertIn("marketing", names)
+        self.assertNotIn("banned-vocab", names)
+
+
 class ReadListTest(unittest.TestCase):
     HEADER = "! Family: x\n! Lang: en\n! Phrasing: Fix it.\n! Match: a\n! Clean: b\n"
 

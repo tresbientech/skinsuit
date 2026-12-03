@@ -40,6 +40,8 @@ Follow George Orwell's six rules for writers. Apply them in the language of the 
 - `dramatic-reveal`: Open with the fact, not a reveal.
 - `em-dash`: Comma, colon, parentheses, or a period.
 - `inflated-significance`: Keep the fact. Name what changed, or drop the claim.
+- `marketing-fr`: Dis ce que fait le produit, avec un chiffre.
+- `marketing`: Say what the product does, with a number.
 - `negative-parallelism-fr`: Dis ce que la chose est. Retire le cadre d'opposition.
 - `negative-parallelism`: State the claim. Drop the contrast frame.
 - `one-line-closer`: Cut the closer. End on the last fact.
