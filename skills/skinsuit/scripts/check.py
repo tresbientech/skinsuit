@@ -157,10 +157,9 @@ def main(argv):
     regex, units, problems = [], [], []
     for name, path in files:
         text = path.read_text(encoding="utf-8")
-        language, found = bans.scan(text, settings)
+        _, top, found = bans.scan(text, settings)
         regex += [(name, h["line"], h["family"], h["found"]) for h in found]
-        # The parser has an English model. A short draft has no detected language and is parsed too.
-        if language in ("en", None):
+        if top == "en":
             units += [(name, line, section) for line, section in governed.sections(text)]
         if args.against and name in at_rev:
             old = git(repo, "show", f"{rev}:{name}").decode()

@@ -3,7 +3,6 @@
 import collections
 import functools
 import itertools
-import json
 import pathlib
 import re
 import unicodedata
@@ -13,10 +12,11 @@ import root
 
 BANS_DIR = root.SKILL / "scripts" / "bans"
 LISTS = tuple(sorted(BANS_DIR.glob("*.txt")))
-# One stopword file per language; a new file there adds its language.
-STOPWORDS = tuple(sorted(BANS_DIR.glob("*.json")))
-WORD = re.compile(r"[^\W\d_]+")
-MIN_STOPWORDS = 8
+# One or more stopword files per language; a new file there adds its language.
+STOPWORDS = tuple(sorted((root.SKILL / "scripts" / "stopwords").glob("*.txt")))
+KANA = 0.05
+MIN_SCORE = 3.0
+LEAD = 1.5
 KEYS = {"Family": "name", "Lang": "lang", "Phrasing": "phrasing", "Block": "block", "Match": "match", "Clean": "clean"}
 
 
@@ -35,6 +35,7 @@ def _marks():
 
 MARKS = _marks()
 INSIDE = f"[\\w{MARKS}]"
+WORD = re.compile(f"[^\\W\\d_](?:[^\\W\\d_]|[{MARKS}])*")
 STAR = f"(?:[^\\W\\d_]|[{MARKS}])*"
 # Scripts written without spaces: an entry that ends in one matches inside a word.
 NO_SPACE = ("CJK", "HIRAGANA", "KATAKANA", "IDEOGRAPHIC", "THAI", "LAO", "KHMER", "MYANMAR")
@@ -138,25 +139,93 @@ def load(*paths):
     return tuple(read_list(path) for path in paths)
 
 
+def script(ch):
+    """The script of a character: the first word of its Unicode name."""
+    name = unicodedata.name(ch, "").partition(" ")[0]
+    if name.startswith("IDEOGRAPHIC"):
+        return "CJK"
+    return "KATAKANA" if name == "KATAKANA-HIRAGANA" else name
+
+
+def read_stopwords(path):
+    """The language, the scripts and the words of one stopword file."""
+    data = {}
+    words = []
+    for number, line in enumerate(pathlib.Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        def fail(problem):
+            raise ValueError(f"{path} line {number}: {problem}")
+        line = line.strip()
+        if len(data) < 2:
+            key, _, value = line[1:].partition(":")
+            key, value = key.strip(), value.strip()
+            if line.startswith("!") and key in ("Lang", "Script"):
+                if key in data:
+                    fail(f"{key} appears twice")
+                if not value:
+                    fail(f"{key} is empty")
+                data[key] = value
+            continue
+        word = governed.norm(line).strip().casefold()
+        if word:
+            words.append(word)
+    for key in ("Lang", "Script"):
+        if key not in data:
+            raise ValueError(f"{path}: {key} is missing")
+    return {"lang": data["Lang"], "scripts": frozenset(s.strip() for s in data["Script"].split(",")), "words": words}
+
+
 @functools.lru_cache(maxsize=None)
 def stopwords(*paths):
-    """The stopwords of each language."""
+    """The scripts and the weighted words of each language: a word weighs 1 over
+    the number of languages that have it."""
     languages = {}
     for path in paths:
-        data = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
-        languages[data["lang"]] = languages.get(data["lang"], frozenset()) | frozenset(data["stopwords"])
-    return languages
+        data = read_stopwords(path)
+        entry = languages.setdefault(data["lang"], {"scripts": frozenset(), "words": set()})
+        entry["scripts"] |= data["scripts"]
+        entry["words"] |= set(data["words"])
+    owners = {}
+    for entry in languages.values():
+        for word in entry["words"]:
+            owners[word] = owners.get(word, 0) + 1
+    return {
+        lang: {"scripts": e["scripts"], "words": {w: 1 / owners[w] for w in e["words"]}}
+        for lang, e in languages.items()
+    }
 
 
 def detect(flat, stopwords):
-    """The language with the most stopwords in the flat text of governed.flat,
-    or None below MIN_STOPWORDS or on a tie."""
-    words = [w.casefold() for w in WORD.findall(flat)]
-    counts = collections.Counter({lang: sum(w in stop for w in words) for lang, stop in stopwords.items()})
-    ranked = counts.most_common(2)
-    if ranked[0][1] < MIN_STOPWORDS or ranked[1][1] == ranked[0][1]:
-        return None
-    return ranked[0][0]
+    """(language, top) of the flat text of governed.flat.
+
+    The scripts of the letters give the candidates, then the weighted stopwords
+    rank them. The language, which picks the hits that can block, needs a score
+    of MIN_SCORE and a lead of LEAD; the top score, which starts the parser,
+    needs only the first place.
+    """
+    text = flat.casefold()
+    letters = collections.Counter(script(ch) for ch in text if ch.isalpha())
+    total = sum(letters.values())
+    if not total:
+        return None, None
+    if letters["HIRAGANA"] + letters["KATAKANA"] >= KANA * total:
+        return "ja", "ja"
+    main = letters.most_common(1)[0][0]
+    tokens = collections.Counter(WORD.findall(text))
+    scores = {}
+    for lang, entry in stopwords.items():
+        if main not in entry["scripts"]:
+            continue
+        if entry["scripts"] & set(NO_SPACE):
+            scores[lang] = sum(weight * text.count(word) for word, weight in entry["words"].items())
+        else:
+            scores[lang] = sum(weight * tokens[word] for word, weight in entry["words"].items())
+    if not scores:
+        return None, None
+    ranked = sorted(scores.items(), key=lambda item: -item[1]) + [(None, 0)]
+    (first, high), (_, second) = ranked[0], ranked[1]
+    top = first if high > 0 and high > second else None
+    language = first if high >= MIN_SCORE and high >= LEAD * second else None
+    return language, top
 
 
 def speaks(family, language):
@@ -205,14 +274,8 @@ def first(hits):
     return list(families.values())
 
 
-def gate(text, settings):
-    """The language of a Chat reply, and the first hit of each family."""
-    language, hits = scan(text, settings)
-    return language, first(hits)
-
-
 def scan(text, settings):
-    """The language of a file, and every hit."""
+    """The language, the top score and every hit of a text."""
     flat, lines = governed.flat(text)
-    language = detect(flat, settings["stopwords"])
-    return language, find(flat, lines, settings["families"], settings["exceptions"])
+    language, top = detect(flat, stopwords(*settings["stopwords"]))
+    return language, top, find(flat, lines, settings["families"], settings["exceptions"])

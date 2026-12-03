@@ -32,10 +32,16 @@ class ShipTest(unittest.TestCase):
     def test_main_copy_has_the_text_files_and_no_script(self):
         self.assertEqual(sorted(p for p in self.text.rglob("*.py")), [])
         self.assertTrue((self.text / "skills" / "skinsuit" / "SKILL.md").is_file())
-        self.assertTrue((self.text / "skills" / "skinsuit" / "scripts" / "bans" / "en.json").is_file())
+        self.assertTrue((self.text / "skills" / "skinsuit" / "scripts" / "stopwords" / "en.txt").is_file())
         self.assertTrue((self.copy / "skills" / "skinsuit" / "scripts" / "hook.py").is_file())
         for tree in (self.text, self.copy):
             self.assertTrue((tree / "skills" / "skinsuit" / "scripts" / "bans" / "em-dash.txt").is_file())
+
+    def test_the_stopword_files_and_their_license_ship(self):
+        for tree in (self.text, self.copy):
+            folder = tree / "skills" / "skinsuit" / "scripts" / "stopwords"
+            self.assertEqual(len(list(folder.glob("*.txt"))), 58)
+            self.assertTrue((folder / "LICENSE").is_file())
 
     def test_manifest_paths_exist_in_the_copy(self):
         codex = json.loads((self.copy / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8"))

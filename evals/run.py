@@ -284,8 +284,9 @@ class Gate:
             print("The parser is not installed, so the gate runs the bans only.", file=sys.stderr)
 
     def hits(self, text):
-        language, hits = bans.gate(text, self.settings)
-        if language == "en" and self.parser:
+        _, top, found = bans.scan(text, self.settings)
+        hits = bans.first(found)
+        if top == "en" and self.parser:
             with tempfile.TemporaryDirectory() as tmp:
                 src, out = pathlib.Path(tmp, "texts.json"), pathlib.Path(tmp, "found.json")
                 src.write_text(json.dumps([hook.reply_prose(text)]), encoding="utf-8")
@@ -372,8 +373,8 @@ def behavioral(spec, arms, models, runs, judges, out, jobs):
 
 
 def checks(answer, case, settings):
-    """The language of an answer, and its deterministic metrics, each True when the answer passes."""
-    language, hits = bans.scan(answer, settings)
+    """The language and the top score of an answer, and its deterministic metrics, each True when the answer passes."""
+    language, top, hits = bans.scan(answer, settings)
     hit = {h["family"] for h in hits}
     of = language or case_language(case, settings)
     families = bans.select(settings["families"], of)
@@ -387,7 +388,7 @@ def checks(answer, case, settings):
         blocks = [text for _, text in governed.sections(answer)]
         result["cap:block"] = all(len(WORD.findall(b)) <= BLOCK_CAP for b in blocks)
         result["cap:sentence"] = all(len(WORD.findall(s)) <= SENTENCE_CAP for b in blocks for s in SENTENCE.split(b))
-    return language, result
+    return top, result
 
 
 def parser_hits(answers):
@@ -411,7 +412,7 @@ def parser_hits(answers):
 
 def case_language(case, settings):
     """The language of the input of a case, or None."""
-    return bans.detect(governed.flat(case["input"])[0], settings["stopwords"])
+    return bans.detect(governed.flat(case["input"])[0], bans.stopwords(*settings["stopwords"]))[0]
 
 
 def case_languages(spec, settings):
@@ -424,8 +425,8 @@ def score_rows(rows, spec, settings, judge_name):
     cases = {c["id"]: c for c in spec["cases"]}
     english, scored = {}, []
     for i, row in enumerate(rows):
-        language, result = checks(row["answer"], cases[row["case"]], settings)
-        if language in ("en", None):
+        top, result = checks(row["answer"], cases[row["case"]], settings)
+        if top == "en":
             english[i] = row["answer"]
         name = COUNTED[row["model"].split(":")[0]] if judge_name == "counted" else judge_name
         if name in row["judges"]:

@@ -151,8 +151,14 @@ detected language must be one of the languages of that family. A reply with no
 detected language only reminds. The rewrite only gets reminders, so a reply is
 never blocked twice.
 
-Once the parser is installed, the Gate also parses each English reply in the
-background. Its hits for noun stacks, a dropped `that`, inanimate subjects and
+The Gate detects the language from the script of the letters first. Then it
+counts the stopwords of each language that uses that script, and a word that
+several languages share weighs less. The detected language is the one with a
+clear lead. The language with the top score, even without a clear lead, starts
+the parser.
+
+Once the parser is installed, the Gate also parses each reply in the
+background when English has the top score. Its hits for noun stacks, a dropped `that`, inanimate subjects and
 long gaps join the reminder of the next prompt, and they never block.
 
 A family can block only when its ban list has the line `! Block: true`. The
@@ -188,8 +194,10 @@ skinsuit reads `~/.config/skinsuit/config.json`, then the first
 }
 ```
 
-- `bans`: more ban lists. A ban list is a text file that has one family:
-  see "Ban lists" and "Add a language".
+- `bans`: more ban lists and stopword files. A ban list is a text file that
+  has one family: see "Ban lists" and "Add a language". A file with a
+  `! Script:` line and no `! Family:` line is a stopword file, and it adds its
+  words to its language.
 - `families`: the action of a family: `remind`, `block` or `off`. The four
   families of the parser (`noun-stack`, `dropped-that`, `inanimate-subject` and
   `long-gaps`) take `remind` or `off`. With all four off, the plugin neither
@@ -258,22 +266,20 @@ path of the file, and the line number when the error has one.
 
 A language is one stopword file and the ban lists of its tells. To write one:
 
-1. Copy `skills/skinsuit/scripts/bans/fr.json`, a JSON file with `lang` and
-   `stopwords`, to a file named after the code of the language, such as
-   `es.json`, in the same folder.
-2. Set `lang` to that code. Replace `stopwords` with about 50 common function
-   words of the language, which `bans.py` counts to detect it.
-3. Write one `.txt` list per family, in the same folder. Set `! Lang:` to the
-   code, and write the `! Phrasing:` line in the language.
+1. Copy a stopword file of the same script, such as
+   `skills/skinsuit/scripts/stopwords/fr.txt`, to a file named after the code
+   of the language, such as `es.txt`, in the same folder.
+2. Set the two header lines: `! Lang:` with the code, and `! Script:` with the
+   scripts of the letters, such as `LATIN`. Replace the words with the stopwords
+   of the language, one word per line.
+3. Write one `.txt` list per family in `skills/skinsuit/scripts/bans/`. Set
+   `! Lang:` to the code, and write the `! Phrasing:` line in the language.
 
 For your own use, list the `.txt` files under `bans` in your settings. Write no
-`! Block:` line, so that each family only reminds. To add the language to
-skinsuit, follow the
+`! Block:` line in a list, so that each family only reminds. To add the language
+to skinsuit, follow the
 [guide for contributors](https://github.com/tresbientech/skinsuit/blob/dev/CONTRIBUTING.md).
-For now, a new language needs its stopword file in the shipped `bans/` folder.
-From the settings, a list in a new language runs only on texts with no
-detected language.
-The parser checks for readable sentences run on English only.
+The parser checks for readable sentences run when English has the top score.
 
 ## Check a draft
 
@@ -295,8 +301,7 @@ The command reads the settings files of the section "Settings". It looks for
 It prints the path of each settings file that it read. A family set to `off`
 there is not checked. Every family that is on checks every file.
 
-The parser checks for readable sentences run on English files and on files
-with no detected language. They run through the parser parts, which `check`
+The parser checks for readable sentences run when English has the top score. They run through the parser parts, which `check`
 finds on its own. The plugin downloads them on its first session. To download
 them by hand:
 

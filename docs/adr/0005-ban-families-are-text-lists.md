@@ -12,7 +12,7 @@ family.
   the `Block` flag and the `Match` and `Clean` fixtures.
 - Each line after the header is one entry. A plain line is a word or a phrase,
   with `*` inside a word for letters. A line between slashes is a Python regex.
-- `en.json` and `fr.json` have only `lang` and `stopwords`.
+- `en.json` and `fr.json` held only `lang` and `stopwords`. They were a step: Phase 5 replaces them with one text file per language in `skills/skinsuit/scripts/stopwords/`.
 
 ## Considered options
 

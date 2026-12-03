@@ -47,6 +47,16 @@ An edit that brings existing text in line with the rules, with every fact of
 the original kept.
 _Avoid_: humanize, scrub, polish
 
+**Detected language**:
+The language of a text that has a clear lead of weighted stopwords in the script
+of its letters. It picks the **Ban families** that can block. Every family that
+is on still checks the text.
+_Avoid_: locale
+
+**Top score**:
+The language with the most weighted stopwords in a text, with or without a clear
+lead. English as the top score starts the parser.
+
 **Ban family**:
 One AI tell in one language, with its entries.
 _Avoid_: rule, regex, pattern

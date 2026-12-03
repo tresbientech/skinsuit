@@ -10,8 +10,10 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "skills" / 
 import bans  # noqa: E402
 import governed  # noqa: E402
 
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
 FAMILIES = bans.load(*bans.LISTS)
-SETTINGS = {"families": FAMILIES, "exceptions": (), "stopwords": bans.stopwords(*bans.STOPWORDS)}
+SETTINGS = {"families": FAMILIES, "exceptions": (), "stopwords": bans.STOPWORDS}
 
 PASSES = [
     "The script reads the file and prints the result.",
@@ -111,7 +113,7 @@ class ReadListTest(unittest.TestCase):
 
     def scan(self, family, text):
         settings = {"families": [family], "exceptions": (), "stopwords": SETTINGS["stopwords"]}
-        return [h["found"] for h in bans.scan(text, settings)[1]]
+        return [h["found"] for h in bans.scan(text, settings)[2]]
 
     def one(self, entry, text):
         return self.scan(self.family(self.HEADER + entry + "\n"), text)
@@ -291,51 +293,141 @@ class FindTest(unittest.TestCase):
 
     def test_english_families_hit_a_french_reply(self):
         reply = "Le fichier est robust, et la commande le lit dans le dossier de la session qui est ouverte."
-        language, hits = bans.gate(reply, SETTINGS)
+        language, _, hits = bans.scan(reply, SETTINGS)
         self.assertEqual((language, [(h["family"], h["found"]) for h in hits]), ("fr", [("banned-vocab", "robust")]))
 
     def test_short_reply_runs_every_family(self):
-        language, hits = bans.gate("Pushed — CI is green. The class serves as a base.", SETTINGS)
+        language, _, hits = bans.scan("Pushed — CI is green. The class serves as a base.", SETTINGS)
         self.assertIsNone(language)
         self.assertEqual([h["family"] for h in hits], ["copula-substitute", "em-dash"])
 
     def test_scan_runs_every_family_on_a_text_with_no_language(self):
-        language, hits = bans.scan("Le fichier est robust. The class serves as a base.", SETTINGS)
+        language, _, hits = bans.scan("Le fichier est robust. The class serves as a base.", SETTINGS)
         self.assertIsNone(language)
         self.assertEqual([h["family"] for h in hits], ["banned-vocab", "copula-substitute"])
 
     def test_scan_runs_the_english_families_on_a_french_text(self):
         reply = "Le fichier est robust, et la commande le lit dans le dossier de la session qui est ouverte."
-        language, hits = bans.scan(reply, SETTINGS)
+        language, _, hits = bans.scan(reply, SETTINGS)
         self.assertEqual((language, [h["family"] for h in hits]), ("fr", ["banned-vocab"]))
 
     def test_scan_returns_every_hit_of_a_family(self):
         text = "The hook reads the reply from the host, and it stores the hits for the next prompt of the session.\n"
-        _, hits = bans.scan(text + "The wall stands as a border.\n\nThe class serves as a base.\n", SETTINGS)
+        _, _, hits = bans.scan(text + "The wall stands as a border.\n\nThe class serves as a base.\n", SETTINGS)
         self.assertEqual([(h["found"], h["line"]) for h in hits], [("stands as", 2), ("serves as", 4)])
 
 
 class DetectTest(unittest.TestCase):
     ENGLISH = "The hook reads the reply from the host, and it stores the hits for the next prompt of the session."
-    FRENCH = "Le hook lit la réponse de l'hôte, et il garde les erreurs pour la prochaine demande de la session."
+    FRENCH = "Le hook lit la réponse de l'hôte, et il garde les erreurs pour la prochaine demande de la session, dans le dossier."
+    SENTENCES = {
+        "zh": "这是一个关于系统如何读取文件并保存结果的很好的例子。",
+        "ja": "このシステムは、ファイルを読み込んで結果を保存することができます。",
+        "th": "ระบบนี้อ่านไฟล์และบันทึกผลลัพธ์ได้อย่างรวดเร็วและปลอดภัย",
+        "hi": "यह प्रणाली फ़ाइल को पढ़ती है और परिणाम को सहेजती है और यह बहुत तेज़ है।",
+        "de": "Das System liest die Datei und speichert das Ergebnis, weil es für die Nutzer wichtig ist.",
+        "ru": "Система читает файл и сохраняет результат, потому что это важно для всех пользователей.",
+    }
+    INLINE = "An inline comment is a comment on the same line as a statement."
 
     def detect(self, text):
-        return bans.detect(governed.flat(text)[0], SETTINGS["stopwords"])
+        return bans.detect(governed.flat(text)[0], bans.stopwords(*bans.STOPWORDS))
 
     def test_english(self):
-        self.assertEqual(self.detect(self.ENGLISH), "en")
+        self.assertEqual(self.detect(self.ENGLISH), ("en", "en"))
 
     def test_french(self):
-        self.assertEqual(self.detect(self.FRENCH), "fr")
+        self.assertEqual(self.detect(self.FRENCH), ("fr", "fr"))
 
-    def test_short_reply_has_no_language(self):
-        self.assertIsNone(self.detect("It is not a bug, it is the expected order."))
+    def test_one_sentence_of_each_script_is_detected(self):
+        for lang, text in self.SENTENCES.items():
+            with self.subTest(lang):
+                self.assertEqual(self.detect(text), (lang, lang))
+
+    def test_four_words_have_no_language(self):
+        self.assertEqual(self.detect("Lies die Datei jetzt.")[0], None)
+
+    def test_a_close_score_has_a_top_and_no_language(self):
+        self.assertEqual(self.detect(self.INLINE), (None, "en"))
 
     def test_code_does_not_count(self):
-        self.assertIsNone(self.detect("```\n" + self.ENGLISH + "\n```\nLe fichier est là."))
+        self.assertEqual(self.detect("```\n" + self.ENGLISH + "\n```\nLe fichier est là."), (None, "fr"))
 
-    def test_a_tie_has_no_language(self):
-        self.assertIsNone(self.detect("the the the the the the the the le le le le le le le le"))
+    def test_a_tie_has_no_top(self):
+        both = {"scripts": frozenset({"LATIN"}), "words": {"x": 1.0}}
+        self.assertEqual(bans.detect("x", {"aa": both, "bb": both}), (None, None))
+
+    def test_a_sole_candidate_ranks_against_zero(self):
+        self.assertEqual(self.detect("Καλή τύχη."), (None, None))
+
+    def test_no_letter_has_no_language(self):
+        self.assertEqual(self.detect("12345 !?"), (None, None))
+
+    def test_kana_makes_a_text_japanese_whatever_the_other_words(self):
+        self.assertEqual(self.detect("カー Microsoft Adobe Excel"), ("ja", "ja"))
+
+    def test_the_iteration_mark_is_a_cjk_letter_of_zh_and_ja(self):
+        stopwords = bans.stopwords(*bans.STOPWORDS)
+        self.assertEqual(bans.script("々"), "CJK")
+        self.assertEqual(bans.script("ー"), "KATAKANA")
+        self.assertEqual([lang for lang, e in stopwords.items() if "CJK" in e["scripts"]], ["ja", "zh"])
+        self.assertEqual(self.detect("々々々"), (None, None))
+
+    def test_the_corpus_has_no_wrong_language(self):
+        stopwords = bans.stopwords(*bans.STOPWORDS)
+        result = {"right": 0, "None": 0, "wrong": 0}
+        for path in sorted((ROOT / "evals" / "corpus").glob("*.txt")):
+            flat = governed.flat(path.read_text(encoding="utf-8"))[0]
+            for paragraph in re.split(r"\n\s*\n", flat):
+                if len(paragraph.split()) > 15:
+                    language = bans.detect(paragraph, stopwords)[0]
+                    result["right" if language == path.name[:2] else "None" if language is None else "wrong"] += 1
+        self.assertEqual(result["wrong"], 0, result)
+        self.assertEqual(sum(result.values()), 1488)
+        self.assertGreaterEqual(result["right"], 1450)
+
+
+class StopwordFileTest(unittest.TestCase):
+    def read(self, text):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = pathlib.Path(tmp.name, "xx.txt")
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def test_missing_or_empty_or_repeated_header_is_an_error(self):
+        for text, problem in (
+            ("! Script: LATIN\nword\n", "Lang is missing"),
+            ("! Lang: xx\nword\n", "Script is missing"),
+            ("! Lang:\n! Script: LATIN\n", "line 1: Lang is empty"),
+            ("! Lang: xx\n! Lang: yy\n! Script: LATIN\n", "line 2: Lang appears twice"),
+        ):
+            with self.subTest(text):
+                path = self.read(text)
+                with self.assertRaisesRegex(ValueError, f"{re.escape(str(path))}.*{problem}"):
+                    bans.read_stopwords(path)
+
+    def test_a_word_after_the_header_may_start_with_a_bang(self):
+        data = bans.read_stopwords(self.read("! Lang: xx\n! Script: LATIN, CYRILLIC\n!\n!a\nB\n"))
+        self.assertEqual(data, {"lang": "xx", "scripts": frozenset({"LATIN", "CYRILLIC"}), "words": ["!", "!a", "b"]})
+
+    def test_a_word_in_two_languages_weighs_half(self):
+        one, two = self.read("! Lang: xx\n! Script: LATIN\nsame\nonly\n"), self.read("! Lang: yy\n! Script: LATIN\nsame\n")
+        data = bans.stopwords(one, two)
+        self.assertEqual(data["xx"]["words"], {"same": 0.5, "only": 1.0})
+        self.assertEqual(data["yy"]["words"], {"same": 0.5})
+
+    def test_two_files_of_a_language_count_a_word_once(self):
+        one, two = self.read("! Lang: xx\n! Script: LATIN\nsame\n"), self.read("! Lang: xx\n! Script: CYRILLIC\nsame\n")
+        self.assertEqual(bans.stopwords(one, two), {"xx": {"scripts": frozenset({"LATIN", "CYRILLIC"}), "words": {"same": 1.0}}})
+
+    def test_each_shipped_file_has_both_headers(self):
+        self.assertEqual(len(bans.STOPWORDS), 58)
+        for path in bans.STOPWORDS:
+            with self.subTest(path.name):
+                data = bans.read_stopwords(path)
+                self.assertEqual(data["lang"], path.stem)
+                self.assertTrue(data["scripts"] and data["words"])
 
 
 if __name__ == "__main__":

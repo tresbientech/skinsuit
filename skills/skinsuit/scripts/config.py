@@ -38,6 +38,16 @@ def inside(path, name):
     return target
 
 
+def is_stopwords(path):
+    """True when the header of a file, the lines before the first line that does not start with !, has a Script key and no Family key."""
+    keys = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip().startswith("!"):
+            break
+        keys.append(line.strip()[1:].partition(":")[0].strip())
+    return "Script" in keys and "Family" not in keys
+
+
 def load(cwd):
     """The families that are not off, each with its action, the stopwords of
     each language, the files to append to the Digest, and the gate mode.
@@ -45,7 +55,7 @@ def load(cwd):
     A person writes these files, so each value is checked, and an error names
     its file.
     """
-    extra, digest, gate, choices = [], [], "remind", []
+    extra, words, digest, gate, choices = [], [], [], "remind", []
     for path in files(None if cwd is None else pathlib.Path(cwd)):
         def fail(problem):
             raise ValueError(f"{path}: {problem}")
@@ -65,6 +75,10 @@ def load(cwd):
                 fail("bans must be a list of file names")
             target = inside(path, name)
             try:
+                if is_stopwords(target):
+                    bans.read_stopwords(target)
+                    words.append(target)
+                    continue
                 for family in bans.load(target):
                     if family["name"] in parser_families.FAMILIES:
                         raise ValueError(f"the name {family['name']!r} belongs to a parser family")
@@ -103,7 +117,7 @@ def load(cwd):
     return {
         "exceptions": tuple(p for f in loaded for p in f["exceptions"]),
         "families": [f for f in families if f["action"] != "off"],
-        "stopwords": bans.stopwords(*bans.STOPWORDS),
+        "stopwords": (*bans.STOPWORDS, *words),
         "digest": digest,
         "gate": gate,
         "parser": [name for name in parser_families.FAMILIES if name not in parser_off],

@@ -115,7 +115,6 @@ class ConfigTest(unittest.TestCase):
 
     def test_mixed_reply_reminds_the_families_of_both_languages(self):
         context = self.reminder(COPULA + "\n\n" + FRENCH)
-        self.assertEqual(self.hook_log()[0]["lang"], "fr")
         self.assertIn("copula-substitute", context)
         self.assertIn("dramatic-reveal-fr", context)
 
@@ -192,6 +191,23 @@ class ConfigTest(unittest.TestCase):
         self.exception_list(header="! Lang: fr\n")
         reply = "The class is a base for the parser, and a deep dive into the heap shows the leak in the cache of the tests."
         self.assertEqual(self.reminder(reply), "")
+
+    def test_user_stopword_file_adds_a_word_to_its_language(self):
+        reply = "Zork zork zork zork zork zork zork."
+        self.write(self.project / ".skinsuit.json", {"bans": ["words.txt"]})
+        self.write(self.project / "words.txt", "! Lang: en\n! Script: LATIN\nzork\n")
+        self.hook("reply", last_assistant_message=reply)
+        self.assertEqual(self.hook_log()[-1]["lang"], "en")
+        (self.project / ".skinsuit.json").unlink()
+        self.hook("reply", last_assistant_message=reply)
+        self.assertIsNone(self.hook_log()[-1]["lang"])
+
+    def test_user_stopword_file_without_lang_names_the_file(self):
+        self.write(self.project / "words.txt", "! Script: LATIN\nzork\n")
+        self.write(self.project / ".skinsuit.json", {"bans": ["words.txt"]})
+        message = self.hook("prompt", prompt="next")["systemMessage"]
+        self.assertIn("words.txt", message)
+        self.assertIn("Lang is missing", message)
 
     def test_json_file_in_bans_gives_a_message_that_names_it(self):
         self.write(self.project / "old.json", {"lang": "xx", "stopwords": [], "families": []})

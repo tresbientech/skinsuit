@@ -132,6 +132,15 @@ class RuntimeTest(unittest.TestCase):
         self.assertEqual(out.returncode, 2)
         self.assertIn("the model is missing", out.stderr)
 
+    def test_the_parser_runs_when_english_has_the_top_score(self):
+        self.install("sys.exit('started')")
+        inline = "An inline comment is a comment on the same line as a statement."
+        out = self.check(inline + "\n")
+        self.assertEqual(out.returncode, 2)
+        self.assertIn("started", out.stderr)
+        out = self.check("Система читает файл и сохраняет результат, потому что это важно для всех пользователей.\n")
+        self.assertEqual(out.returncode, 0, out.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

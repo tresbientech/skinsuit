@@ -226,9 +226,10 @@ def on_reply(host, payload, path, entry, settings):
     if text is None:
         entry["reply"] = "missing"
         return None
-    language, found = bans.scan(text, settings)
+    language, top, found = bans.scan(text, settings)
     hits = bans.first(found)
     entry["lang"] = language
+    entry["top"] = top
     entry["hits"] = len(hits)
     # A corpus measures the false hits of a family in its own language, so a reply with no detected language only reminds.
     blocking = set() if language is None else {
@@ -243,7 +244,7 @@ def on_reply(host, payload, path, entry, settings):
         return {"decision": HOSTS[host]["decision"], "reason": reason}
     state["pending"] = hits
     write_state(path, state)
-    installed = parser_parts.parts() if language == "en" and settings["parser"] else None
+    installed = parser_parts.parts() if top == "en" and settings["parser"] else None
     if installed:
         try:
             entry["parse"] = start_parse(path, text, installed)

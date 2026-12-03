@@ -219,6 +219,19 @@ class ParserGateTest(HookBase):
         self.assertEqual(reply.stat().st_mode & 0o777, 0o600)
         self.assertEqual(json.loads(reply.read_text(encoding="utf-8")), [EN_STACK])
 
+    def test_a_reply_with_the_top_score_in_english_starts_a_parse(self):
+        self.ready()
+        self.reply("An inline comment is a comment on the same line as a statement.")
+        self.assertIsNone(self.log()[-1]["lang"])
+        self.assertEqual(self.log()[-1]["top"], "en")
+        self.assertTrue(self.log()[-1]["parse"])
+
+    def test_a_russian_reply_starts_no_parse(self):
+        self.ready()
+        self.reply("Система читает файл и сохраняет результат, потому что это важно для всех пользователей.")
+        self.assertEqual(self.log()[-1]["top"], "ru")
+        self.assertFalse(self.log()[-1].get("parse"))
+
     def test_no_parse_without_parts_french_short_or_families_off(self):
         self.reply(EN_STACK, session="missing")
         self.ready()
