@@ -101,6 +101,10 @@ class ConfigTest(unittest.TestCase):
         self.assertIn("copula-substitute", out["reason"])
         self.assertIn("copula-substitute", self.reminder(COPULA, stop_hook_active=True))
 
+    def test_reply_with_no_language_only_reminds(self):
+        self.write(self.user / "config.json", {"gate": "block"})
+        self.assertIn("copula-substitute", self.reminder("The class serves as a base."))
+
     def test_family_without_block_only_reminds(self):
         self.write(self.user / "config.json", {"gate": "block"})
         self.assertIn("em-dash", self.reminder(DASH))

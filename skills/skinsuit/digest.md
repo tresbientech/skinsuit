@@ -53,7 +53,7 @@ Follow George Orwell's six rules for writers. Apply them in the language of the 
 - `banned-vocab-fr`: Nomme la chose concrete.
 
 By default, the Gate of skinsuit lists the hits of a reply with the next prompt.
-With `"gate": "block"` in `~/.config/skinsuit/config.json` or `.skinsuit.json`,
+With `"gate": "block"` in the settings of skinsuit (see its README),
 it blocks a reply with a hit of a blocking family, and the model rewrites it.
 
 When the user sends "stop skinsuit" or "normal mode", stop applying these

@@ -230,7 +230,8 @@ def on_reply(host, payload, path, entry, settings):
     entry["lang"] = language
     entry["hits"] = len(hits)
     actions = {f["name"]: f["action"] for f in bans.select(settings["families"], language)}
-    blocked = [h for h in hits if actions[h["family"]] == "block"]
+    # A corpus measures the false hits of a family in its own language, so a reply with no detected language only reminds.
+    blocked = [h for h in hits if language is not None and actions[h["family"]] == "block"]
     # After a block, the host sets the active flag on the rewrite, which then only reminds.
     if settings["gate"] == "block" and blocked and not payload.get(HOSTS[host]["active"]):
         state["pending"] = []
