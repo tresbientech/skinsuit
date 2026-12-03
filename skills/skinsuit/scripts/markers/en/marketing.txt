@@ -63,3 +63,5 @@ productise
 reach out
 reached out
 reaching out
+! Source: vale-google, MIT, https://github.com/vale-cli/Google/blob/master/Google/ExcessiveClaims.yml
+fastest
