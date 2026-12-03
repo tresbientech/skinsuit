@@ -17,14 +17,15 @@ runs this mode.
 ## Corpus
 
 ```sh
-python3 evals/run.py corpus [BAN_LIST ...]
+python3 evals/run.py corpus [LANG=PATH ...] [--folder DIR]
 ```
 
 The files of `corpus/` have text that people wrote before language models
 wrote prose. `SOURCES.md` lists their sources and licenses. The mode prints the
 hits of each family per 10,000 words of its language. It exits 1 when a family
-with `! Block: true` is over 1 hit per 10,000 words. Give it your own marker
-lists to measure your families. CI runs this mode.
+with `! Block: true` is over 1 hit per 10,000 words. To measure your own
+families, give it your marker lists with their language, such as
+`en=my-list.txt`. CI runs this mode.
 
 ## Behavioral
 
@@ -42,7 +43,8 @@ The cases W01 to W06 reuse situations from a session published by webchick at
 https://webchick.tech/that-time-i-cyber-bullied-claude-into-blue-teaming.
 
 An arm whose name ends in `+gate`, such as `current+gate`, also runs the Gate
-on each answer: every marker family, and the parser for an English answer.
+on each answer: every marker family, and the parser when English has the top
+score.
 When they find hits, the model gets its prompt, its answer and the hits in the
 words of the hook, and the judges score its second answer. The row keeps the
 first answer and the hits. The default models are two from codex, two

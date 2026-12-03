@@ -70,7 +70,7 @@ class ShipTest(unittest.TestCase):
         context = json.loads(out.stdout)["hookSpecificOutput"]["additionalContext"]
         self.assertIn((self.copy / "skills" / "skinsuit" / "digest.md").read_text(encoding="utf-8"), context)
 
-    def test_check_finds_a_ban_in_the_copy(self):
+    def test_check_finds_a_marker_in_the_copy(self):
         work = self.tmp / "check"
         work.mkdir()
         draft = work / "draft.md"

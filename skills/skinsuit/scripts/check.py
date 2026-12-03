@@ -9,7 +9,7 @@ The settings are those of the Gate: config.json of the config folder, then the
 first .skinsuit.json from the repo, or from the folder of the first file, upward.
 A family that is off there is not checked.
 
-Exits 1 on a regex hit, a changed fact (--against), a parser hit missing from
+Exits 1 on a marker hit, a changed fact (--against), a parser hit missing from
 the False hits list (--allow), or a parser rate above --rate-cap.
 """
 

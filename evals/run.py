@@ -329,8 +329,8 @@ def judge_of(name, spec):
 
 
 class Gate:
-    """The checks of the Gate on a reply: every marker family, and the parser for an English
-    reply once the parser is installed. Each reply starts one run of the parser runtime."""
+    """The checks of the Gate on a reply: every marker family, and the parser when English has
+    the top score, once the parser is installed. Each reply starts one run of the parser runtime."""
 
     def __init__(self, settings):
         self.settings = settings

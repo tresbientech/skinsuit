@@ -16,8 +16,12 @@ family.
   one in `fr/`. A setting uses the bare name and covers every language of that
   name.
 - Each line after the header is one entry. A plain line is a word or a phrase,
-  with `*` inside a word for letters. A line between slashes is a Python regex.
-- `en.json` and `fr.json` held only `lang` and `stopwords`. They were a step: Phase 5 replaces them with one text file per language in `skills/skinsuit/scripts/stopwords/`.
+  with `*` for letters and combining marks. A line between slashes is a Python
+  regex.
+- A line `@@entry` is an exception, and a `! Source:` line credits the entries
+  after it to a source and its license.
+- `en.json` and `fr.json` went: the stopwords are one text file per language
+  in `skills/skinsuit/scripts/stopwords/`.
 
 ## Considered options
 
@@ -31,7 +35,7 @@ family.
 ## Consequences
 
 - The JSON form of a family went at once, with no warning. On 2026-12-03 the
-  owner ruled that no user had a marker list.
+  owner ruled that no user had a family in JSON.
 - The Digest comes from the headers of the lists, one line per list as
   `` - `name` [lang]: phrasing ``, in the order of name, then language.
 - A phrase matches across a line break. That added one hit to

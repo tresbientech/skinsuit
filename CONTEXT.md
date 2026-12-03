@@ -141,12 +141,14 @@ _Avoid_: summary, activation rule
 - The **Gate** checks each **Chat reply** and lists its hits for the next
   **Chat reply**. Blocking the reply is a setting that is off by default.
 - A **Rewrite** applies to **Written content** that already exists.
-- The **Gate** uses the **Marker families** of the language of the reply.
+- The **Gate** runs every **Marker family** that is on. The **Detected
+  language** picks the ones that can block.
 - The **Gate** and `check.py` read the **Governed text** of a text, and both
   read the settings files. Each one looks for `.skinsuit.json` from its own
   folder upward.
 - Once the parser is installed, the **Gate** also checks the readable sentences
-  of an English **Chat reply**. These hits only remind.
+  of a **Chat reply** when English is the language with the **Top score**.
+  These hits only remind.
 - A **Marker family** that ships with skinsuit blocks only when the corpus of its
   language measures its **False hits**. Without a corpus, it reminds.
 - A **Reading test** compares two texts from one prompt: one written with

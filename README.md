@@ -355,8 +355,9 @@ by WikiProject AI Cleanup, and on
 [blader/humanizer](https://github.com/blader/humanizer) v4.0.0, under the MIT
 license. The parser checks follow Clark, Martin and Mahowald,
 [Why is AI-generated language so hard to understand?](https://arxiv.org/html/2610.29162v1)
-(arXiv 2610.29162). The corpus has Python PEPs and articles of the French
-Wikipedia, listed in the [corpus sources](https://github.com/tresbientech/skinsuit/blob/dev/evals/corpus/SOURCES.md).
+(arXiv 2610.29162). The corpus has Python PEPs, articles of the French
+Wikipedia, and posts of the European Commission, Global Voices and The
+Document Foundation, listed in the [corpus sources](https://github.com/tresbientech/skinsuit/blob/dev/evals/corpus/SOURCES.md).
 
 ## See also
 
@@ -368,6 +369,7 @@ Wikipedia, listed in the [corpus sources](https://github.com/tresbientech/skinsu
 
 ## License
 
-MIT. See `LICENSE.txt`. The French files of the
-[corpus](https://github.com/tresbientech/skinsuit/tree/dev/evals/corpus) are
-under CC BY-SA 3.0.
+MIT. See `LICENSE.txt`. Each file of the
+[corpus](https://github.com/tresbientech/skinsuit/tree/dev/evals/corpus) has
+its own license, which its `SOURCES.md` lists. Each imported marker entry has
+the license of its source, in `skills/skinsuit/scripts/markers/LICENSES/`.
