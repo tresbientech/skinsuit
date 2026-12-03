@@ -75,7 +75,8 @@ _Avoid_: allowlist, whitelist
 
 **Governed text**:
 The part of a text that the **Marker families** read: its prose, without code,
-blockquote lines, ATX headings, front matter and HTML blocks.
+quotations, blockquote lines, ATX headings, front matter and HTML blocks. A
+quotation is text between `"` and `"`, `“` and `”`, or `«` and `»` on one line.
 _Avoid_: stripped text, body
 
 **False hit**:

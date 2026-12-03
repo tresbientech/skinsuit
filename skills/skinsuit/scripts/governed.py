@@ -10,6 +10,8 @@ import unicodedata
 
 MARKER = r"(?:[-*+]|\d+[.)])"
 INLINE_CODE = re.compile(r"`[^`\n]*`")
+# A quotation on one line. Single quotes stay, since ’ is also the apostrophe.
+QUOTED = re.compile(r'"[^"\n]*"|“[^”\n]*”|«[^»\n]*»')
 # The fence of a list item can open on the line of its marker. A backtick
 # after the opening run makes the line inline code.
 FENCE = re.compile(rf"[ \t]*(?:{MARKER}[ \t]+)?(`{{3,}}(?!.*`)|~{{3,}})")
@@ -117,15 +119,15 @@ def norm(text):
 def flat(text):
     """The normalized flat text, and the source line (from 1) of each of its lines.
 
-    A prose line stays one line, with each inline code span as one space. A
-    run of exempt lines and headings is one empty line, because a Marker family
-    that starts with ^\\s* would otherwise match the blank lines of the run.
+    A prose line stays one line, with each inline code span and each quotation
+    as one space. A run of exempt lines and headings is one empty line, because a
+    Marker family that starts with ^\\s* would otherwise match the blank lines of the run.
     """
     lines = text.replace("\r\n", "\n").split("\n")
     out, source, previous = [], [], "prose"
     for number, (line, kind) in enumerate(zip(lines, classify(lines)), 1):
         if kind == "prose":
-            out.append(INLINE_CODE.sub(" ", line))
+            out.append(QUOTED.sub(" ", INLINE_CODE.sub(" ", line)))
             source.append(number)
         elif previous == "prose":
             out.append("")

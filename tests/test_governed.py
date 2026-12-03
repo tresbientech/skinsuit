@@ -136,6 +136,15 @@ class FlatTest(unittest.TestCase):
     def test_inline_code_is_one_space(self):
         self.assertEqual(governed.flat("The `serves as` phrase.")[0], "The   phrase.")
 
+    def test_a_quotation_is_one_space(self):
+        for text in ('The "serves as" phrase.', "The “serves as” phrase.", "The «serves as» phrase."):
+            with self.subTest(text=text):
+                self.assertEqual(governed.flat(text)[0], "The   phrase.")
+
+    def test_single_quotes_and_unclosed_quotes_stay(self):
+        self.assertEqual(governed.flat("It doesn’t ‘serve as’ a base.")[0], "It doesn't ‘serve as' a base.")
+        self.assertEqual(governed.flat('The "serves\nas" phrase.')[0], 'The "serves\nas" phrase.')
+
     def test_run_of_exempt_lines_is_one_empty_line(self):
         text = "The script runs, no guessing\n# Log\n> Build log\n> Exit 0"
         self.assertEqual(governed.flat(text), ("The script runs, no guessing\n", [1, 2]))

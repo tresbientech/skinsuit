@@ -281,6 +281,10 @@ class ExceptionTest(unittest.TestCase):
         found = self.hits(["/deep dive/\n@@ deep dive into the heap\n"], "xdeep dive into the heap")
         self.assertEqual(found, ["deep dive"])
 
+    def test_hit_inside_a_quotation_is_left_alone(self):
+        self.assertEqual(self.hits(["deep dive\n"], 'Avoid "deep dive" in a reply.'), [])
+        self.assertEqual(self.hits(["deep dive\n"], "Avoid a deep dive in a reply."), ["deep dive"])
+
     def test_exception_in_one_list_silences_the_entry_of_another(self):
         self.assertEqual(self.hits(["deep dive\n", "@@deep dive into the heap\n"], "a deep dive into the heap"), [])
 
@@ -449,7 +453,7 @@ class DetectTest(unittest.TestCase):
                     language = markers.detect(paragraph, stopwords)[0]
                     result["right" if language == path.name[:2] else "None" if language is None else "wrong"] += 1
         self.assertEqual(result["wrong"], 0, result)
-        self.assertEqual(sum(result.values()), 1488)
+        self.assertEqual(sum(result.values()), 1480)
         self.assertGreaterEqual(result["right"], 1450)
 
 
