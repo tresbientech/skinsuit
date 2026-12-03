@@ -5,6 +5,11 @@
 ! Match: That distinction matters.
 ! Clean: The run was short, so it works.
 ! Clean: In the short run, the cache wins.
+! Homepage: https://github.com/tresbientech/SlopMarkers
+! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
+! Issues: https://github.com/tresbientech/SlopMarkers/issues
+! Version: 2026.12.03.2
+! Last modified: 03 Dec 2026 23:09 UTC
 /(?m)(?:^|(?<=[.!?] ))(?:Ultimately|Overall|In short|In the end|All in all|Bottom line),/
 that distinction matters
 that difference matters

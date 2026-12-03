@@ -6,6 +6,11 @@
 ! Match: The figure should be treated as an estimate rather than a measurement.
 ! Clean: The benchmark shows a regression of 4%.
 ! Clean: The cache and the session store are separate tables.
+! Homepage: https://github.com/tresbientech/SlopMarkers
+! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
+! Issues: https://github.com/tresbientech/SlopMarkers/issues
+! Version: 2026.12.03.2
+! Last modified: 03 Dec 2026 23:09 UTC
 doesnt by itself establish
 doesnt by itself prove
 doesnt by itself show

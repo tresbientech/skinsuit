@@ -198,7 +198,9 @@ skinsuit reads `~/.config/skinsuit/config.json`, then the first
   language. The key is the language of the lists under it, or `any` for a list
   that applies to every language. A language key needs stopwords: a shipped
   file in `stopwords/`, or a stopword file of your own. A marker list is a text file that has one
-  family: see "Marker lists" and "Add a language". A file with a `! Script:`
+  family: see "Marker lists" and "Add a language". A list with the
+  `! Family:` name and the language of a shipped list adds its entries to that
+  family, which keeps its `! Phrasing:` and `! Block:` lines. A file with a `! Script:`
   line and no `! Family:` line is a stopword file, and it adds its words to its
   language. It goes under the key of its own `! Lang:` line, never under `any`.
 - `families`: the action of a family: `remind`, `block` or `off`. The name has
@@ -220,8 +222,10 @@ file before you open a project that you do not trust.
 
 ## Marker lists
 
-A marker list is a UTF-8 text file with one marker family. It starts with header
-lines, then has one entry per line:
+A marker list is a UTF-8 text file with one marker family. The shipped lists
+come from [SlopMarkers](https://github.com/tresbientech/SlopMarkers), and
+skinsuit has a copy of one of its releases. Send a change of a shipped list
+there. A list starts with header lines, then has one entry per line:
 
 ```
 ! Family: negative-parallelism
@@ -235,42 +239,11 @@ deep dive
 leverag*
 ```
 
-- The header keys are `Family`, `Phrasing`, `Block`, `Match` and `Clean`.
-  `Family` and `Phrasing` appear once. A list has no `! Lang:` line, and a list
-  that has one is refused. The language comes from the folder of a shipped list
-  or from the key of the `markers` setting. `Match` and `Clean`
-  appear one or more times. A `Match` line has a text that the family must
-  hit, and a `Clean` line has a text that it must pass. `Block` is `true` or
-  `false`, and `false` is the default.
-- A line that starts with `!` after the first entry is a comment, and so is a
-  `!` line with another key. Blank lines are skipped.
-- A list credits entries from another project with a line
-  `! Source: name, SPDX id, https URL of the rule file`, which covers the
-  entries after it, up to the next `! Source:` line. The id is `BSD-3-Clause`
-  or `MIT`, and the license text of the project is in
-  `skills/skinsuit/scripts/markers/LICENSES/name.txt`. The line `! Source: skinsuit`
-  opens the entries of skinsuit itself. The static check of the repository
-  verifies each of these.
-- A line between two slashes, such as `/(?i)\bfoo\b/`, is a Python regular
-  expression. It gets no flag.
-- skinsuit normalizes the text and the entries (NFKC, `’` to `'`, `ß` to
-  `ss`). Write a `/regex/` line against the normalized text, with `'`.
-- Any other line is a plain entry. Case does not matter, and a blank matches
-  any run of white space, line breaks included. The edges of an entry follow
-  its first and last characters. A letter of a script with spaces gets a word
-  edge. A character of Chinese, Japanese, Thai, Lao, Khmer or Myanmar matches
-  inside a word.
-- A `*` in a plain entry stands for letters and combining marks. A leading `*`
-  matches from the start of the word.
-- An entry hits at every start that it matches, so that two entries that
-  overlap both hit.
-- A line that starts with `@@` is an exception. The rest of the line is a
-  plain entry or a `/regex/`. A hit is dropped when one match
-  of an exception contains it. With `@@deep dive into the heap`, the entry `deep dive`
-  stays silent in that phrase and still hits in `a deep dive into the code`.
-  Exceptions apply to every loaded list, whatever its language and its action,
-  so a list of yours can silence an entry of a shipped list. A list of only
-  `@@` lines still needs the full header.
+The section [The format](https://github.com/tresbientech/SlopMarkers#the-format)
+of the SlopMarkers README has the rules for each line. A list of your own
+follows them, with two differences: its language is its key in the `markers`
+setting, and it needs neither the header lines of a release nor a file name
+equal to its `Family`.
 
 skinsuit shows a bad list as a message in the session. The message has the
 path of the file, and the line number when the error has one.
@@ -285,8 +258,8 @@ A language is one stopword file and the marker lists of its tells. To write one:
 2. Set the two header lines: `! Lang:` with the code, and `! Script:` with the
    scripts of the letters, such as `LATIN`. Replace the words with the stopwords
    of the language, one word per line.
-3. Write one `.txt` list per family in `skills/skinsuit/scripts/markers/<lang>/`,
-   with the code of the language as the folder name. Write the `! Phrasing:`
+3. Write one `.txt` list per family in the folder `markers/<lang>/` of
+   SlopMarkers, with the code of the language as the folder name. Write the `! Phrasing:`
    line in the language.
 
 For your own use, list the `.txt` files under the code of the language in the
@@ -371,5 +344,7 @@ Document Foundation, listed in the [corpus sources](https://github.com/tresbient
 
 MIT. See `LICENSE.txt`. Each file of the
 [corpus](https://github.com/tresbientech/skinsuit/tree/dev/evals/corpus) has
-its own license, which its `SOURCES.md` lists. Each imported marker entry has
-the license of its source, in `skills/skinsuit/scripts/markers/LICENSES/`.
+its own license, which its `SOURCES.md` lists. The marker lists in
+`skills/skinsuit/scripts/markers/` are a copy of a release of SlopMarkers,
+under GPL-3.0-or-later. Each imported marker entry has the license of its source, in
+`skills/skinsuit/scripts/markers/LICENSES/`.
