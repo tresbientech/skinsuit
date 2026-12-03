@@ -28,7 +28,7 @@ def plain(entry):
 
 def read_list(path):
     """The family of one ban list, with its patterns compiled."""
-    family = {"block": False, "match": [], "clean": [], "compiled": []}
+    family = {"block": False, "match": [], "clean": [], "compiled": [], "exceptions": []}
     seen = set()
     for number, line in enumerate(pathlib.Path(path).read_text(encoding="utf-8").splitlines(), 1):
         def fail(problem):
@@ -37,7 +37,7 @@ def read_list(path):
         key, _, value = line[1:].partition(":")
         key, value = key.strip(), value.strip()
         if line.startswith("!"):
-            if family["compiled"] or key not in KEYS:
+            if family["compiled"] or family["exceptions"] or key not in KEYS:
                 continue
             if not value:
                 fail(f"{key} is empty")
@@ -51,13 +51,15 @@ def read_list(path):
                 fail("Block must be true or false")
             family[KEYS[key]] = value == "true" if key == "Block" else value
         elif line:
+            exception = line.startswith("@@")
+            entry = line[2:].strip() if exception else line
             try:
-                pattern = re.compile(line[1:-1]) if len(line) > 1 and line[0] == line[-1] == "/" else plain(line)
+                pattern = re.compile(entry[1:-1]) if len(entry) > 1 and entry[0] == entry[-1] == "/" else plain(entry)
             except re.error as e:
                 fail(f"the regex does not compile: {e}")
             if pattern.fullmatch(""):
                 fail("the pattern matches the empty string")
-            family["compiled"].append(pattern)
+            family["exceptions" if exception else "compiled"].append(pattern)
     for key in ("Family", "Lang", "Phrasing"):
         if key not in seen:
             raise ValueError(f"{path}: {key} is missing")
@@ -102,16 +104,20 @@ def select(families, language):
     return [f for f in families if f["lang"] in (language, "any")]
 
 
-def find(flat, lines, families):
+def find(flat, lines, families, exceptions):
     """Every hit in the flat text of governed.flat, in the order of the families, then of the text.
 
     A family has one hit per start, from the first of its patterns that matches there.
+    A match inside the span of one match of an exception is dropped.
     """
+    spans = [m.span() for p in exceptions for m in p.finditer(flat)]
     hits = []
     for family in families:
         found = {}
         for pattern in family["compiled"]:
             for m in pattern.finditer(flat):
+                if any(s <= m.start() and m.end() <= e for s, e in spans):
+                    continue
                 raw = m.group(0)
                 # A pattern that starts with \s can begin on a blank line above the hit.
                 found.setdefault(m.start() + len(raw) - len(raw.lstrip()), " ".join(raw.split())[:80])
@@ -135,11 +141,11 @@ def gate(text, settings):
     """The language of a Chat reply, and the first hit of each family of that language."""
     flat, lines = governed.flat(text)
     language = detect(flat, settings["stopwords"])
-    return language, first(find(flat, lines, select(settings["families"], language)))
+    return language, first(find(flat, lines, select(settings["families"], language), settings["exceptions"]))
 
 
 def scan(text, settings):
     """The language of a file, and every hit."""
     flat, lines = governed.flat(text)
     language = detect(flat, settings["stopwords"])
-    return language, find(flat, lines, select(settings["families"], language))
+    return language, find(flat, lines, select(settings["families"], language), settings["exceptions"])

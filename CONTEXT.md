@@ -55,6 +55,10 @@ _Avoid_: rule, regex, pattern
 The text file of one **Ban family**: a header, then the entries.
 _Avoid_: ban file, language pack, bans.json
 
+**Exception**:
+A line of a **Ban list** that silences the hits inside its match, in every list.
+_Avoid_: allowlist, whitelist
+
 **Governed text**:
 The part of a text that the **Ban families** read: its prose, without code,
 blockquote lines, ATX headings, front matter and HTML blocks.

@@ -11,7 +11,7 @@ import bans  # noqa: E402
 import governed  # noqa: E402
 
 FAMILIES = bans.load(*bans.LISTS)
-SETTINGS = {"families": FAMILIES, "stopwords": bans.stopwords(*bans.STOPWORDS)}
+SETTINGS = {"families": FAMILIES, "exceptions": (), "stopwords": bans.stopwords(*bans.STOPWORDS)}
 
 PASSES = [
     "The script reads the file and prints the result.",
@@ -21,7 +21,7 @@ PASSES = [
 
 
 def find(text, families=FAMILIES):
-    return bans.find(*governed.flat(text), families)
+    return bans.find(*governed.flat(text), families, ())
 
 
 class BansTest(unittest.TestCase):
@@ -130,6 +130,55 @@ class ReadListTest(unittest.TestCase):
                     self.family(text)
 
 
+class ExceptionTest(unittest.TestCase):
+    HEADER = "! Family: {}\n! Lang: en\n! Phrasing: Fix it.\n! Match: a\n! Clean: b\n"
+
+    def hits(self, lists, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = []
+            for number, body in enumerate(lists):
+                path = pathlib.Path(tmp) / f"l{number}.txt"
+                path.write_text(self.HEADER.format(f"f{number}") + body, encoding="utf-8")
+                paths.append(path)
+            families = bans.load(*paths)
+        exceptions = [p for f in families for p in f["exceptions"]]
+        return [h["found"] for h in bans.find(*governed.flat(text), families, exceptions)]
+
+    def test_plain_exception_silences_a_hit_inside_its_match(self):
+        self.assertEqual(self.hits(["deep dive\n@@deep dive into the heap\n"], "a deep dive into the heap"), [])
+
+    def test_regex_exception_silences_a_hit_inside_its_match(self):
+        self.assertEqual(self.hits(["deep dive\n@@/deep dive into the \\w+/\n"], "a deep dive into the heap"), [])
+
+    def test_exception_keeps_its_left_word_edge(self):
+        found = self.hits(["deep dive\n@@ deep dive into the heap\n"], "a xdeep dive into the heap")
+        self.assertEqual(found, [])
+        found = self.hits(["/deep dive/\n@@ deep dive into the heap\n"], "xdeep dive into the heap")
+        self.assertEqual(found, ["deep dive"])
+
+    def test_exception_in_one_list_silences_the_entry_of_another(self):
+        self.assertEqual(self.hits(["deep dive\n", "@@deep dive into the heap\n"], "a deep dive into the heap"), [])
+
+    def test_hit_outside_the_span_stays(self):
+        found = self.hits(["deep dive\n@@deep dive into the heap\n"], "a deep dive into the code")
+        self.assertEqual(found, ["deep dive"])
+
+    def test_pattern_with_leading_blank_is_not_silenced_by_a_shorter_exception(self):
+        found = self.hits([r"/\s+deep dive/" + "\n@@deep dive into the heap\n"], "a deep dive into the heap")
+        self.assertEqual(found, ["deep dive"])
+
+    def test_longer_entry_still_hits_after_the_shorter_one_is_silenced(self):
+        entries = "deep dive\ndeep dive into the heap and back\n@@deep dive into the heap\n"
+        self.assertEqual(self.hits([entries], "a deep dive into the heap and back"), ["deep dive into the heap and back"])
+
+    def test_bad_exception_lines_name_the_line(self):
+        for body, message in {"@@/a*/\n": "line 6: the pattern matches the empty string",
+                              "@@/(/\n": "line 6: the regex does not compile"}.items():
+            with self.subTest(body):
+                with self.assertRaisesRegex(ValueError, message):
+                    self.hits([body], "text")
+
+
 class FindTest(unittest.TestCase):
     def test_select_returns_the_language_and_any(self):
         self.assertEqual({f["lang"] for f in bans.select(FAMILIES, "fr")}, {"fr", "any"})
@@ -149,12 +198,12 @@ class FindTest(unittest.TestCase):
 
     def test_two_patterns_at_one_start_give_one_hit(self):
         family = {"name": "x", "phrasing": "p", "compiled": [re.compile(r"\s*foo   bar\w*"), re.compile(r"foo")]}
-        (hit,) = bans.find(*governed.flat("One.\n\nfoo   bar" + "x" * 100), [family])
+        (hit,) = bans.find(*governed.flat("One.\n\nfoo   bar" + "x" * 100), [family], ())
         self.assertEqual((hit["found"], hit["line"]), (("foo bar" + "x" * 100)[:80], 3))
 
     def test_bullet_after_blank_lines_has_its_own_line(self):
         family = {"name": "x", "phrasing": "p", "compiled": [re.compile(r"(?m)^\s*- \*\*Label")]}
-        (hit,) = bans.find(*governed.flat("Intro.\n\n\n- **Label:** text"), [family])
+        (hit,) = bans.find(*governed.flat("Intro.\n\n\n- **Label:** text"), [family], ())
         self.assertEqual((hit["found"], hit["line"]), ("- **Label", 4))
 
     def test_final_contrast_before_a_run_of_quote_lines(self):

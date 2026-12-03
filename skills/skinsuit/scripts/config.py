@@ -10,7 +10,6 @@ overrides `families` and `gate`; `bans` and `digest` add up.
 import json
 import os
 import pathlib
-import re
 
 import bans
 import parser_families
@@ -69,7 +68,7 @@ def load(cwd):
                 for family in bans.load(target):
                     if family["name"] in parser_families.FAMILIES:
                         raise ValueError(f"the name {family['name']!r} belongs to a parser family")
-            except (OSError, ValueError, re.error) as e:
+            except (OSError, ValueError) as e:
                 fail(f"bans file {name}: {type(e).__name__}: {e}")
             extra.append(target)
         for name, action in data.get("families", {}).items():
@@ -102,6 +101,7 @@ def load(cwd):
         actions[name] = action
     families = [{**f, "action": actions.get(f["name"], "block" if f["block"] else "remind")} for f in loaded]
     return {
+        "exceptions": tuple(p for f in loaded for p in f["exceptions"]),
         "families": [f for f in families if f["action"] != "off"],
         "stopwords": bans.stopwords(*bans.STOPWORDS),
         "digest": digest,

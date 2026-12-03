@@ -232,6 +232,13 @@ leverag*
 - Any other line is a plain entry. Case does not matter, whole words match,
   and a blank matches any run of white space, line breaks included. A
   `*` inside a word stands for any letters.
+- A line that starts with `@@` is an exception. The rest of the line is a
+  plain entry or a `/regex/`. A hit is dropped when one match
+  of an exception contains it. With `@@deep dive into the heap`, the entry `deep dive`
+  stays silent in that phrase and still hits in `a deep dive into the code`.
+  Exceptions apply to every loaded list, whatever its `Lang` and its action,
+  so a list of yours can silence an entry of a shipped list. A list of only
+  `@@` lines still needs the full header.
 
 skinsuit shows a bad list as a message in the session. The message has the
 path of the file, and the line number when the error has one.

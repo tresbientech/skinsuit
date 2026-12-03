@@ -169,11 +169,12 @@ def corpus(families):
     texts = {}
     for path in sorted(CORPUS.glob("*.txt")):
         texts.setdefault(path.name.split("-")[0], []).append(governed.flat(path.read_text(encoding="utf-8")))
+    exceptions = tuple(p for f in families for p in f["exceptions"])
     rows = []
     for family in families:
         prose = [t for lang, of_lang in texts.items() if bans.select([family], lang) for t in of_lang]
         words = sum(len(WORD.findall(flat)) for flat, _ in prose)
-        hits = sum(len(bans.find(flat, lines, [family])) for flat, lines in prose)
+        hits = sum(len(bans.find(flat, lines, [family], exceptions)) for flat, lines in prose)
         rows.append((family, hits, words, hits * 10_000 / words if words else None))
     return rows
 

@@ -134,6 +134,26 @@ class ConfigTest(unittest.TestCase):
         self.write(self.project / ".skinsuit.json", {"bans": ["mine.txt"]})
         self.assertIn("shiny-xx", self.reminder("The shiny class is a base for the parser of the tests."))
 
+    def exception_list(self, header="! Lang: any\n", **families):
+        self.write(self.project / "mine.txt", "! Family: only-exceptions\n" + header + "! Phrasing: p\n"
+                   "! Match: a\n! Clean: b\n@@deep dive into the heap\n")
+        self.write(self.project / ".skinsuit.json", {"bans": ["mine.txt"], **families})
+
+    def test_user_exception_silences_a_shipped_entry(self):
+        self.exception_list()
+        self.assertEqual(self.reminder("A deep dive into the heap shows the leak in the cache of the parser of the tests."), "")
+        reply = "A deep dive into the code shows the leak in the cache of the parser of the tests."
+        self.assertEqual(self.reminder(reply).count("banned-vocab"), 1)
+
+    def test_exception_applies_when_its_list_is_off(self):
+        self.exception_list(families={"only-exceptions": "off"})
+        self.assertEqual(self.reminder("A deep dive into the heap shows the leak in the cache of the parser of the tests."), "")
+
+    def test_exception_applies_on_a_reply_of_another_language(self):
+        self.exception_list(header="! Lang: fr\n")
+        reply = "The class is a base for the parser, and a deep dive into the heap shows the leak in the cache of the tests."
+        self.assertEqual(self.reminder(reply), "")
+
     def test_json_file_in_bans_gives_a_message_that_names_it(self):
         self.write(self.project / "old.json", {"lang": "xx", "stopwords": [], "families": []})
         self.write(self.project / ".skinsuit.json", {"bans": ["old.json"]})
