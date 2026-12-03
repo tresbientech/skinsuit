@@ -3,6 +3,7 @@
 ! Phrasing: Nomme la chose concrete.
 ! Block: false
 ! Match: Un cache robuste.
+! Match: Le chiffre témoigne des efforts.
 ! Clean: Un cache stable.
 incontournable
 primordial
@@ -34,9 +35,7 @@ s'inscrit dans
 s'inscrivent dans
 s’inscrit dans
 s’inscrivent dans
-témoigne de
-témoigne d'
-témoigne d’
+/(?i)\btémoigne\s+(?:de|d['’])/
 met en lumière
 met en avant
 mettent en lumière

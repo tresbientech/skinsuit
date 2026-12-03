@@ -9,6 +9,7 @@ from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "skills" / "skinsuit" / "scripts"))
 import config  # noqa: E402
+from test_hosts import no_download  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 HOOK = ROOT / "skills" / "skinsuit" / "scripts" / "hook.py"
@@ -17,13 +18,6 @@ DASH = "The class is a base for the parser — and the tests of the module use i
 GERMAN = "Die Klasse ist die Basis für den Parser, und die Tests des Moduls nutzen sie für die Prüfung der Daten und der Regeln."
 
 
-
-def no_download(root):
-    """A data folder whose fresh lock stands for a running fetch, so that no hook starts one."""
-    parser = pathlib.Path(root) / "data" / "skinsuit" / "parser"
-    parser.mkdir(parents=True)
-    (parser / "fetch.lock").touch()
-    return str(parser.parents[1])
 
 class ConfigTest(unittest.TestCase):
     def setUp(self):
@@ -143,7 +137,9 @@ class ConfigTest(unittest.TestCase):
     def test_json_file_in_bans_gives_a_message_that_names_it(self):
         self.write(self.project / "old.json", {"lang": "xx", "stopwords": [], "families": []})
         self.write(self.project / ".skinsuit.json", {"bans": ["old.json"]})
-        self.assertIn("old.json", self.hook("prompt", prompt="next")["systemMessage"])
+        message = self.hook("prompt", prompt="next")["systemMessage"]
+        self.assertIn("old.json", message)
+        self.assertIn("Family is missing", message)
 
     def test_long_digest_file_is_refused(self):
         (self.project / "rules.md").write_text("x" * 9000, encoding="utf-8")

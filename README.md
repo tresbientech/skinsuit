@@ -153,10 +153,11 @@ Once the parser is installed, the Gate also parses each English reply in the
 background. Its hits for noun stacks, a dropped `that`, inanimate subjects and
 long gaps join the reminder of the next prompt, and they never block.
 
-A family can block only when its ban list has the line `! Block: true`. The shipped
-families set it when they hit text written by people once per 10,000 words
-or less. The [guide for contributors](https://github.com/tresbientech/skinsuit/blob/dev/CONTRIBUTING.md) has the command
-that measures it.
+A family can block only when its ban list has the line `! Block: true`. The
+shipped families set it when they hit text written by people once per 10,000
+words or less. The
+[guide for contributors](https://github.com/tresbientech/skinsuit/blob/dev/CONTRIBUTING.md)
+has the command that measures it.
 
 To see what the hooks did, run `doctor` with the name of the host. To run one
 payload again, use `replay`. Both run through the executable in the plugin
@@ -231,7 +232,8 @@ leverag*
   and a blank matches any run of white space, line breaks included. A
   `*` inside a word stands for any letters.
 
-A bad line shows as a message in the session that names the file and the line.
+A bad list shows as a message in the session. The message names the file, and
+the line when the error has one.
 
 ## Add a language
 
@@ -249,6 +251,9 @@ For your own use, list the `.txt` files under `bans` in your settings. Write no
 `! Block:` line, so that each family only reminds. To add the language to
 skinsuit, follow the
 [guide for contributors](https://github.com/tresbientech/skinsuit/blob/dev/CONTRIBUTING.md).
+For now, a new language needs its stopword file in the shipped `bans/` folder.
+From the settings, a list in a new language runs only on texts with no
+detected language.
 The parser checks for readable sentences run on English only.
 
 ## Check a draft
