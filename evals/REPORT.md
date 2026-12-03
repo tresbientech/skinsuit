@@ -609,7 +609,12 @@ cases after round 5 scored them.
 "the steps of a rewrite" became "the rule for a rewrite", because
 `references/writing.md` has no steps. The title "Write text that people read
 with little effort" became "Write text that is easy to read", which has one
-reading. Round 8 stopped at 1,097 of 2,484 answers. Its
+reading. A third commit added a clause to the first rule of the Digest: "Use
+a positive word in place of `not`", from Clark and Chase 1972. It also put the
+grammar terms of the list in plain words: "Use the first person" became "Write
+`I` or `we`", and "Keep the optional `that`" became "Write `that` even where
+you could leave it out". The list grew from 316 to 341 words. No round tested
+these changes. Round 8 stopped at 1,097 of 2,484 answers. Its
 predecessor of 301 words ran in full on opus alone, in round 7. On the other
 five models, the last full round ran the 251-word list of round 6.
 

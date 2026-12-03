@@ -45,5 +45,9 @@ The section "Check a draft" stays in SKILL.md as one line, and the pointer to
   six models, stopped at 1,097 of 2,484 answers.
 - The Digest is the list of ten rules. The Gate still checks every banned
   shape and every parser pattern of `references/writing.md`.
+- On 2026-12-03, the owner added one clause from the research on reading to
+  the first rule: use a positive word in place of `not` (Clark and Chase 1972).
+  The same change put the grammar terms of the list in plain words, and the
+  list grew to 341 words. No round tested these changes.
 - This record replaces ADR 0002. Rounds 5 to 8 replaced its Fisher's exact
   test with a byte copy of the base and fixed margins.
