@@ -4,4 +4,9 @@
 ! Match: The cache was added, highlighting its importance.
 ! Clean: Highlighting the line shows the error.
 ! Clean: The parser runs before marking the file.
+! Homepage: https://github.com/tresbientech/SlopMarkers
+! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
+! Issues: https://github.com/tresbientech/SlopMarkers/issues
+! Version: 2026.12.03
+! Last modified: 03 Dec 2026 20:31 UTC
 /(?i),\s+(?:highlighting|underscoring|reflecting|showcasing|emphasizing|demonstrating|contributing to|marking|signaling|cementing|ensuring|fostering|symbolizing|encompassing|cultivating)\b/

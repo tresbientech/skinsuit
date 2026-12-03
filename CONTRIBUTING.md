@@ -20,20 +20,34 @@ python3 -m unittest discover -s tests
 python3 evals/run.py static
 python3 scripts/compile_digest.py --check
 python3 evals/run.py corpus
+python3 scripts/sync_markers.py --check
 ```
 
-CI runs these four. The Behavioral tests call the codex, vibe and claude
+CI runs these five. The last one needs the network. The Behavioral tests call the codex, vibe and claude
 CLIs, and the build of the Reading test calls the claude CLI. So they spend
 tokens, and they refuse to run in CI. See `evals/README.md`.
+
+## Take a release of the marker lists
+
+The marker lists come from the repo
+[SlopMarkers](https://github.com/tresbientech/SlopMarkers). Send a change of a
+list there. To take one of its releases, run the sync with its tag:
+
+```sh
+python3 scripts/sync_markers.py 2026.12.03
+```
+
+The sync replaces `skills/skinsuit/scripts/markers/` with the release and
+writes the Digest again. Run the checks, then commit the copy. Leave the copy
+as the sync wrote it: `scripts/sync_markers.py --check` fails when the copy
+differs from its release.
 
 ## Add a language
 
 The section "Add a language" of the [README](README.md#add-a-language) has the
-steps to write the stopword file and the marker lists. To add them to skinsuit,
-put the stopword file in `skills/skinsuit/scripts/stopwords/` and the marker
-lists in `skills/skinsuit/scripts/markers/<lang>/`, which every part of
-skinsuit reads. Then run
-these checks:
+steps to write the stopword file and the marker lists. Put the stopword file in
+`skills/skinsuit/scripts/stopwords/`, and send the marker lists to SlopMarkers.
+After its release, take the release with the sync. Then run these checks:
 
 ```sh
 python3 scripts/compile_digest.py

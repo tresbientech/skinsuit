@@ -44,7 +44,6 @@ NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 # A plain YAML value that starts with one of these, or that has ": " or " #",
 # fails to parse in the installer of the skills CLI. Such a value needs quotes.
 YAML_INDICATORS = tuple("-?:,[]{}#&*!|>%@`")
-SPDX_IDS = ("BSD-3-Clause", "MIT")
 CORPUS = EVALS / "corpus"
 WORD = re.compile(r"[^\W\d_]+")
 BLOCK_LIMIT = 1.0  # hits per 10,000 words
@@ -141,46 +140,6 @@ def frontmatter_problems(text, folder):
     return problems
 
 
-def source_problems(lists, folder):
-    """The problems of the source lines of the marker lists (path, language), with the licenses in `folder`/LICENSES."""
-    problems = []
-    for path, _ in lists:
-        lines = [line.strip() for line in path.read_text(encoding="utf-8").splitlines()]
-        if not any(re.match(r"!\s*source\b", line, re.I) for line in lines):
-            continue
-        opened = None
-        entries = {}
-        for number, line in enumerate(lines, 1):
-            where = f"{path.relative_to(folder)} line {number}"
-            if re.match(r"!\s*source\b", line, re.I) and not line.startswith("! Source:"):
-                problems.append(f"{where}: write a source line as `! Source: ...`")
-            elif line.startswith("! Source:"):
-                opened = number
-                entries[opened] = 0
-                fields = [f.strip() for f in line.partition(":")[2].split(",")]
-                if fields == ["slopmarkers"]:
-                    continue
-                if len(fields) != 3:
-                    problems.append(f"{where}: a source is `slopmarkers` or `name, SPDX id, URL`")
-                    continue
-                name, spdx, url = fields
-                if not re.fullmatch(r"[a-z0-9-]+", name):
-                    problems.append(f"{where}: a source name has only a-z, 0-9 and -")
-                if spdx not in SPDX_IDS:
-                    problems.append(f"{where}: {spdx!r} is not one of {', '.join(SPDX_IDS)}")
-                if not re.fullmatch(r"https://\S+", url):
-                    problems.append(f"{where}: the URL must start with https://")
-                if not (folder / "LICENSES" / f"{name}.txt").is_file():
-                    problems.append(f"{where}: LICENSES/{name}.txt is missing")
-            elif line.strip() and not line.startswith("!"):
-                if opened is None:
-                    problems.append(f"{where}: an entry comes before the first `! Source:` line")
-                    break
-                entries[opened] += 1
-        problems += [f"{path.relative_to(folder)} line {number}: the section has no entry" for number, count in entries.items() if not count]
-    return problems
-
-
 def static(spec):
     """(id, description, problem or None) for each assertion."""
     path = ROOT / spec["skill_file"]
@@ -197,8 +156,6 @@ def static(spec):
         elif kind == "order":
             first, second = text.find(a["first"]), text.find(a["second"])
             problem = None if 0 <= first < second else f"{a['first']!r} must come before {a['second']!r}"
-        elif kind == "marker_sources":
-            problem = "; ".join(source_problems(markers.LISTS, markers.MARKERS_DIR)) or None
         elif kind == "max_lines":
             count = len(text.splitlines())
             problem = None if count <= a["limit"] else f"{count} lines, over {a['limit']}"

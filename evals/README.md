@@ -9,7 +9,7 @@ Python 3.9 or later and nothing else.
 python3 evals/run.py static
 ```
 
-Eleven checks from `static-checks.json` cover `SKILL.md`: the file, its
+Seven checks from `static-checks.json` cover `SKILL.md`: the file, its
 frontmatter in strict YAML, the main sections, the pointers to
 `references/tells.md` and to the checker, and the limit of 150 lines. CI
 runs this mode.

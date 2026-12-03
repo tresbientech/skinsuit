@@ -8,6 +8,11 @@
 ! Clean: If this is not the primary replica, it is safe to restart it.
 ! Clean: It is not ready, so the build waits.
 ! Clean: It runs not only on Linux but on Windows.
+! Homepage: https://github.com/tresbientech/SlopMarkers
+! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
+! Issues: https://github.com/tresbientech/SlopMarkers/issues
+! Version: 2026.12.03
+! Last modified: 03 Dec 2026 20:31 UTC
 isnt just
 isnt only
 isnt merely

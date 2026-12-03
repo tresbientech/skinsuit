@@ -5,6 +5,11 @@
 ! Match: The logs give valuable insights into the outage.
 ! Clean: The discussion shaped the release.
 ! Clean: The logs show the time of the outage.
+! Homepage: https://github.com/tresbientech/SlopMarkers
+! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
+! Issues: https://github.com/tresbientech/SlopMarkers/issues
+! Version: 2026.12.03
+! Last modified: 03 Dec 2026 20:31 UTC
 has shaped conversation
 has shaped conversations
 has shaped discussion

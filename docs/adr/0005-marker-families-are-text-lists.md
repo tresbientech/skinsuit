@@ -1,5 +1,8 @@
 # Each marker family is a text list, not a JSON object of regexes
 
+ADR 0006 moved the lists to the repo SlopMarkers. The paths below are those of
+the copy in skinsuit.
+
 Each marker family was a JSON object, and its patterns were regular expressions.
 Adding a word required an edit to a long alternation, such as the one of
 `banned-vocab`. A marketing reply got 8 hits, and 12 of its words were in no

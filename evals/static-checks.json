@@ -41,11 +41,6 @@
       "description": "The full writing rules exist",
       "check": "file_exists",
       "path": "skills/skinsuit/references/writing.md"
-    },
-    {
-      "id": "S14",
-      "description": "Each marker list credits its imported entries to a source with a license",
-      "check": "marker_sources"
     }
   ]
 }

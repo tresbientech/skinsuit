@@ -4,6 +4,11 @@
 ! Match: Il s'avère que le cache est vide.
 ! Match: Voici le truc : le cache est vide.
 ! Clean: Le problème vient du cache.
+! Homepage: https://github.com/tresbientech/SlopMarkers
+! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
+! Issues: https://github.com/tresbientech/SlopMarkers/issues
+! Version: 2026.12.03
+! Last modified: 03 Dec 2026 20:31 UTC
 il s'avère que
 le vrai problème
 le vrai souci

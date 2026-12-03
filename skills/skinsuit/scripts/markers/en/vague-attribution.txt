@@ -5,6 +5,11 @@
 ! Match: The tool is widely regarded as the standard.
 ! Clean: The PEP authors say the format is stable.
 ! Clean: The tool is the standard in the Debian archive.
+! Homepage: https://github.com/tresbientech/SlopMarkers
+! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
+! Issues: https://github.com/tresbientech/SlopMarkers/issues
+! Version: 2026.12.03
+! Last modified: 03 Dec 2026 20:31 UTC
 observers have cited
 observers have noted
 observers have pointed

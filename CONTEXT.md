@@ -66,6 +66,7 @@ _Avoid_: rule, regex, pattern, ban family
 **Marker list**:
 The text file of one **Marker family**: a header, then the entries. Its language
 comes from the folder of a shipped list, or from the key of the setting that adds it.
+The shipped lists are a copy of one release of the repo SlopMarkers.
 _Avoid_: ban list, ban file, language pack, bans.json
 
 **Exception**:

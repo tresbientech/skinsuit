@@ -31,7 +31,7 @@ class StaticTest(unittest.TestCase):
     def test_repo_passes(self):
         result = evals("static")
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn("8/8 checks pass", result.stdout)
+        self.assertIn("7/7 checks pass", result.stdout)
 
     def test_broken_skill_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -49,56 +49,6 @@ class StaticTest(unittest.TestCase):
     def test_unquoted_colon_fails(self):
         text = "---\nname: skinsuit\ndescription: Use it: always\n---\n"
         self.assertIn("description needs quotes in strict YAML", run.frontmatter_problems(text, "skinsuit"))
-
-    def test_source_lines_with_a_license_file_pass(self):
-        self.assertEqual(self.sources("! Source: slopmarkers\nfoo\n! Source: acme, MIT, https://example.org/a.yml\nbar\n", "acme"), [])
-
-    def test_source_line_without_a_field_fails(self):
-        problems = self.sources("! Source: slopmarkers\nfoo\n! Source: acme, MIT\nbar\n", "acme")
-        self.assertEqual(len(problems), 1)
-        self.assertIn("en/x.txt line 4", problems[0])
-
-    def test_unknown_spdx_id_fails(self):
-        problems = self.sources("! Source: acme, GPL-3.0, https://example.org/a.yml\nbar\n", "acme")
-        self.assertIn("GPL-3.0", problems[0])
-
-    def test_url_without_https_fails(self):
-        self.assertEqual(len(self.sources("! Source: acme, MIT, http://example.org/a.yml\nbar\n", "acme")), 1)
-
-    def test_missing_license_file_fails(self):
-        problems = self.sources("! Source: acme, MIT, https://example.org/a.yml\nbar\n")
-        self.assertIn("LICENSES/acme.txt", problems[0])
-
-    def test_entry_above_the_first_source_line_fails(self):
-        problems = self.sources("foo\n! Source: slopmarkers\nbar\n")
-        self.assertIn("en/x.txt line 2", problems[0])
-
-    def test_empty_section_fails(self):
-        problems = self.sources("! Source: slopmarkers\nfoo\n! Source: acme, MIT, https://example.org/a.yml\n", "acme")
-        self.assertIn("en/x.txt line 4", problems[0])
-
-    def test_misspelled_source_line_fails(self):
-        for line in ("!Source: acme", "! Source acme", "! source: acme", "! SOURCE : acme"):
-            with self.subTest(line=line):
-                problems = self.sources(f"! Source: slopmarkers\nfoo\n{line}\nbar\n")
-                self.assertIn("en/x.txt line 4", problems[0])
-
-    def test_source_name_with_a_path_fails(self):
-        self.assertEqual(len(self.sources("! Source: ../acme, MIT, https://example.org/a.yml\nbar\n", "../acme")), 1)
-
-    def test_list_without_source_lines_passes(self):
-        self.assertEqual(self.sources("foo\n"), [])
-
-    def sources(self, body, license_name=None):
-        with tempfile.TemporaryDirectory() as tmp:
-            folder = pathlib.Path(tmp)
-            (folder / "LICENSES").mkdir()
-            (folder / "en").mkdir()
-            path = folder / "en" / "x.txt"
-            path.write_text("! Family: x\n" + body, encoding="utf-8")
-            if license_name:
-                (folder / "LICENSES" / f"{license_name}.txt").write_text("license", encoding="utf-8")
-            return run.source_problems([(path, "en")], folder)
 
     def test_quoted_colon_passes(self):
         text = '---\nname: skinsuit\ndescription: "Use it: always"\n---\n'
