@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "skinsuit",
-      "source": {"source": "github", "repo": "tresbientech/skinsuit", "ref": "dist"},
+      "source": {"source": "url", "url": "https://github.com/tresbientech/skinsuit.git", "ref": "dist"},
       "description": "Rules, hooks and a checker so that a coding agent writes plain, factual text without the tells of AI writing, in chat and in docs, commits and issues.",
       "license": "MIT",
       "keywords": ["writing", "prose", "style", "documentation", "ai-writing", "linter"]

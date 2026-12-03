@@ -24,7 +24,7 @@ class ManifestTest(unittest.TestCase):
 
     def test_the_catalogs_point_at_dist(self):
         claude = load(".claude-plugin/marketplace.json")["plugins"][0]["source"]
-        self.assertEqual(claude, {"source": "github", "repo": "tresbientech/skinsuit", "ref": "dist"})
+        self.assertEqual(claude, {"source": "url", "url": "https://github.com/tresbientech/skinsuit.git", "ref": "dist"})
         self.assertEqual(load(".agents/plugins/marketplace.json")["plugins"][0]["source"]["ref"], "dist")
 
     def test_codex_plugin_paths_exist(self):
