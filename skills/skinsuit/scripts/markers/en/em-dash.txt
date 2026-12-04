@@ -1,6 +1,8 @@
 ! Family: em-dash
 ! Description: The em dash, which models write far more often than people do in plain text.
 ! Phrasing: Comma, colon, parentheses, or a period.
+! Group: surface-marks
+! Group phrasing: Use plain punctuation.
 ! Block: false
 ! Match: Fast — and cheap.
 ! Match: Fast -- and cheap.
@@ -9,8 +11,8 @@
 ! Homepage: https://github.com/tresbientech/SlopMarkers
 ! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
 ! Issues: https://github.com/tresbientech/SlopMarkers/issues
-! Version: 2026.12.04
-! Last modified: 04 Dec 2026 00:19 UTC
+! Version: 2026.12.05
+! Last modified: 04 Dec 2026 23:30 UTC
 /—/
 /(?<=[A-Za-z,)]) – (?=[A-Za-z(])/
 / -- /

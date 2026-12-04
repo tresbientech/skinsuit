@@ -1,6 +1,8 @@
 ! Family: negative-parallelism
 ! Description: A contrast frame such as "not just X but Y", which denies a claim that nobody made.
 ! Phrasing: State the claim. Drop the contrast frame.
+! Group: false-contrast
+! Group phrasing: State the claim. Drop the denial.
 ! Block: true
 ! Match: It is not just a cache but a store.
 ! Match: It is not a bug, it is the expected order.
@@ -12,8 +14,8 @@
 ! Homepage: https://github.com/tresbientech/SlopMarkers
 ! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
 ! Issues: https://github.com/tresbientech/SlopMarkers/issues
-! Version: 2026.12.04
-! Last modified: 04 Dec 2026 00:19 UTC
+! Version: 2026.12.05
+! Last modified: 04 Dec 2026 23:30 UTC
 isnt just
 isnt only
 isnt merely
