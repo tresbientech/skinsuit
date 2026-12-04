@@ -92,6 +92,9 @@ A push of `dev` runs the tests and builds the executables, and publishes
 nothing. When the hosts need a new file, add it to the list in `scripts/ship.py`.
 Otherwise no host installs it.
 
+The executables run on the Python version in `.github/workflows/test.yml`. When that version changes, run `scripts/write_marks.py` with the new
+Python, so that `marks.py` has the marks of its Unicode version.
+
 To release a version:
 
 1. Set the new version in `.claude-plugin/plugin.json`,

@@ -4,6 +4,7 @@ import pathlib
 import re
 import sys
 import tempfile
+import unicodedata
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "skills" / "skinsuit" / "scripts"))
@@ -164,6 +165,12 @@ class ReadListTest(unittest.TestCase):
 
     def test_ideograph_hits_inside_a_run_of_ideographs(self):
         self.assertEqual(self.one("〇", "一〇二"), ["〇"])
+
+    def test_marks_cover_every_mark_of_this_python(self):
+        marks = re.compile(f"[{markers.MARKS}]")
+        missing = [f"U+{code:04X}" for code in range(0x20000)
+                   if unicodedata.category(chr(code)) in ("Mn", "Mc") and not marks.match(chr(code))]
+        self.assertEqual(missing, [])
 
     def test_star_stands_for_letters_and_marks_of_devanagari(self):
         self.assertEqual(self.one("कर*", "मुझे करना है"), ["करना"])

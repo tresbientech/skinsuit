@@ -9,6 +9,7 @@ import unicodedata
 
 import governed
 import root
+from marks import MARKS
 
 MARKERS_DIR = root.SKILL / "scripts" / "markers"
 LICENSES_DIR = MARKERS_DIR / "LICENSES"
@@ -23,20 +24,6 @@ LEAD = 1.5
 KEYS = {"Family": "name", "Phrasing": "phrasing", "Block": "block", "Match": "match", "Clean": "clean"}
 
 
-def _marks():
-    """The code points of the categories Mn and Mc below U+20000, as ranges for a character class."""
-    ranges, first = [], None
-    for code in range(0x20001):
-        mark = code < 0x20000 and unicodedata.category(chr(code)) in ("Mn", "Mc")
-        if mark and first is None:
-            first = code
-        elif not mark and first is not None:
-            ranges.append(f"{chr(first)}-{chr(code - 1)}")
-            first = None
-    return "".join(ranges)
-
-
-MARKS = _marks()
 INSIDE = f"[\\w{MARKS}]"
 WORD = re.compile(f"[^\\W\\d_](?:[^\\W\\d_]|[{MARKS}])*")
 STAR = f"(?:[^\\W\\d_]|[{MARKS}])*"
