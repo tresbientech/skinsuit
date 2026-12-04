@@ -27,6 +27,35 @@ GEMINI_AFTER = {"session_id": "g1", "transcript_path": "/tmp/t.json", "cwd": "/t
 GEMINI_BEFORE = {"session_id": "g1", "transcript_path": "/tmp/t.json", "cwd": "/tmp", "hook_event_name": "BeforeAgent",
                  "timestamp": "2026-11-30T10:01:00Z", "prompt": "next"}
 
+# The PostToolUse payloads below were recorded from Claude Code 2.1.336 on 2026-12-04: a Write that creates
+# notes.md, an Edit of it, and a Write that replaces it. The paths are set per test with `at`.
+CLAUDE_BASE = {"session_id": "a1", "transcript_path": "/tmp/t.jsonl", "cwd": "/tmp", "prompt_id": "p1", "permission_mode": "auto",
+               "effort": {"level": "medium"}, "hook_event_name": "PostToolUse", "duration_ms": 11}
+CLAUDE_CREATE = {**CLAUDE_BASE, "tool_name": "Write", "tool_use_id": "toolu_1",
+                 "tool_input": {"file_path": "notes.md", "content": "alpha\nbeta\ngamma\n"},
+                 "tool_response": {"type": "create", "filePath": "notes.md", "content": "alpha\nbeta\ngamma\n", "structuredPatch": [],
+                                   "originalFile": None, "userModified": False}}
+CLAUDE_EDIT = {**CLAUDE_BASE, "tool_name": "Edit", "tool_use_id": "toolu_2",
+               "tool_input": {"file_path": "notes.md", "old_string": "beta", "new_string": "beta two", "replace_all": False},
+               "tool_response": {"filePath": "notes.md", "oldString": "beta", "newString": "beta two", "originalFile": "alpha\nbeta\ngamma\n",
+                                 "structuredPatch": [{"oldStart": 1, "oldLines": 3, "newStart": 1, "newLines": 3,
+                                                      "lines": [" alpha", "-beta", "+beta two", " gamma"]}],
+                                 "userModified": False, "replaceAll": False}}
+CLAUDE_UPDATE = {**CLAUDE_BASE, "tool_name": "Write", "tool_use_id": "toolu_3",
+                 "tool_input": {"file_path": "notes.md", "content": "one\ntwo\n"},
+                 "tool_response": {"type": "update", "filePath": "notes.md", "content": "one\ntwo\n",
+                                   "structuredPatch": [{"oldStart": 1, "oldLines": 3, "newStart": 1, "newLines": 2,
+                                                        "lines": ["-alpha", "-beta two", "-gamma", "+one", "+two"]}],
+                                   "originalFile": "alpha\nbeta two\ngamma\n", "userModified": False}}
+# Recorded the same day: a subagent adds agent_id and agent_type, and keeps the session_id of its parent.
+CLAUDE_SUBAGENT = {**CLAUDE_CREATE, "agent_id": "a66fdcf19e39f1ae3", "agent_type": "general-purpose"}
+
+
+def at(payload, path):
+    """The payload of an edit call, with its file at path."""
+    return {**payload, "tool_input": {**payload["tool_input"], "file_path": str(path)},
+            "tool_response": {**payload["tool_response"], "filePath": str(path)}}
+
 
 
 def no_download(root):
@@ -49,6 +78,13 @@ class HostTest(unittest.TestCase):
         result = subprocess.run([sys.executable, str(HOOK), host, event], input=json.dumps(payload), capture_output=True, text=True, env=self.env)
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout) if result.stdout else None
+
+    def test_claude_edit_payloads(self):
+        notes = self.root / "notes.md"
+        for payload in (CLAUDE_CREATE, CLAUDE_EDIT, CLAUDE_UPDATE, CLAUDE_SUBAGENT):
+            self.assertIsNone(self.hook("claude", "edit", at(payload, notes)))
+        log = [json.loads(line) for line in (self.root / "state" / "skinsuit" / "hook.log").read_text().splitlines()]
+        self.assertEqual([(e.get("edits"), e.get("subagent")) for e in log], [(3, None), (1, None), (2, None), (None, True)])
 
     def test_codex(self):
         self.assertIn("# skinsuit", self.hook("codex", "session-start", CODEX_START)["hookSpecificOutput"]["additionalContext"])

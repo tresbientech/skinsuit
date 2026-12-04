@@ -39,8 +39,15 @@ _Avoid_: strict mode
 
 **Gate**:
 The check that lists, after each **Chat reply**, the breaks of the **Base
-rules** that the model must fix in its next reply.
+rules** that the model must fix in its next reply. It checks the reply and the
+**Added lines** of the turn.
 _Avoid_: hook, linter, writing gate
+
+**Added lines**:
+The lines that the edit calls of the model add to Markdown files under the
+folder of the session, during one turn. The edits of a subagent, of a shell
+command and of another session are not **Added lines**.
+_Avoid_: diff, changed files
 
 **Rewrite**:
 An edit that brings existing text in line with the rules, with every fact of
@@ -142,6 +149,9 @@ _Avoid_: summary, activation rule
   to **Technical writing** only.
 - The **Gate** checks each **Chat reply** and lists its hits for the next
   **Chat reply**. Blocking the reply is a setting that is off by default.
+- The **Gate** checks the **Added lines** of a turn with the **Marker
+  families**, in the **Detected language** of each file. A hit on an earlier
+  line of the file does not count.
 - A **Rewrite** applies to **Written content** that already exists.
 - The **Gate** runs every **Marker family** that is on. The **Detected
   language** picks the ones that can block.

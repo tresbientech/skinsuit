@@ -8,6 +8,7 @@ import os
 import pathlib
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -19,10 +20,14 @@ WINDOWS = os.name == "nt"
 GIT_BASH = r"C:\Program Files\Git\bin\bash.exe"
 
 
+sys.path.insert(0, str(frozen.SCRIPTS))
+import hook  # noqa: E402
+
+
 def lines(manifest, key):
+    """The hook line of each event of a manifest, by the name of the event in the host."""
     hooks = json.loads((ROOT / manifest).read_text(encoding="utf-8"))["hooks"]
-    # The events of a manifest come in the order of a session, as in frozen.SESSIONS.
-    return [group[0]["hooks"][0][key] for group in hooks.values()]
+    return {event: groups[0]["hooks"][0][key] for event, groups in hooks.items()}
 
 
 class HookLinesTest(unittest.TestCase):
@@ -51,7 +56,11 @@ class HookLinesTest(unittest.TestCase):
             direct = frozen.Side(self, [str(frozen.EXE), "hook"], ROOT)
             line = frozen.Side(self, [], ROOT)
             line.env[variable] = str(self.full)
-            for text, (event, payload) in zip(commands, frozen.SESSIONS[host]):
+            events = hook.HOSTS[host]["events"]
+            # Each line of the manifest runs, with the payload of its event.
+            self.assertEqual(sorted(commands), sorted(events[event] for event, _ in frozen.SESSIONS[host]))
+            for event, payload in frozen.SESSIONS[host]:
+                text = commands[events[event]]
                 with self.subTest(host=host, line=text):
                     stdin = json.dumps({**payload, "cwd": str(ROOT)})
                     a = direct.run(host, event, stdin=stdin)
@@ -63,7 +72,7 @@ class HookLinesTest(unittest.TestCase):
         for host, variable, commands, command in self.runners():
             line = frozen.Side(self, [], ROOT)
             line.env[variable] = str(self.bare)
-            for text in commands:
+            for text in commands.values():
                 with self.subTest(host=host, line=text):
                     result = subprocess.run(command(text), input="{}", capture_output=True, text=True, env=line.env, cwd=ROOT)
                     # Exit code 2 blocks the prompt in Claude Code.

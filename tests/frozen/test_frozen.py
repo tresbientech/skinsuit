@@ -25,7 +25,8 @@ CLAUDE_STOP = {"session_id": "a1", "hook_event_name": "Stop", "stop_hook_active"
 CLAUDE_PROMPT = {"session_id": "a1", "hook_event_name": "UserPromptSubmit", "prompt": "next"}
 # Each host has its events in the order of a session.
 SESSIONS = {
-    "claude": [("session-start", CLAUDE_START), ("reply", CLAUDE_STOP), ("prompt", CLAUDE_PROMPT)],
+    "claude": [("session-start", CLAUDE_START), ("edit", hosts.at(hosts.CLAUDE_CREATE, TREE / "notes.md")), ("reply", CLAUDE_STOP),
+               ("prompt", CLAUDE_PROMPT)],
     "codex": [("session-start", hosts.CODEX_START), ("reply", hosts.CODEX_STOP), ("prompt", hosts.CODEX_PROMPT)],
     "gemini": [("reply", hosts.GEMINI_AFTER), ("prompt", hosts.GEMINI_BEFORE)],
 }

@@ -14,7 +14,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 HOOK = ROOT / "skills" / "skinsuit" / "scripts" / "hook.py"
 sys.path.insert(0, str(HOOK.parent))
 import hook  # noqa: E402
-from test_hosts import PARSER_DATA  # noqa: E402
+from test_hosts import CLAUDE_CREATE, CLAUDE_EDIT, CLAUDE_SUBAGENT, PARSER_DATA, at  # noqa: E402
 HIT = "The class serves as a base for the parser, and the tests of the module use it for the checks."
 DIGEST = (ROOT / "skills" / "skinsuit" / "digest.md").read_text(encoding="utf-8")
 
@@ -180,14 +180,122 @@ class HookTest(HookBase):
         self.assertEqual(result.returncode, 2)
 
 
+class FileGateTest(HookBase):
+    """The edits of a turn, from the PostToolUse payloads of Claude Code, and the Stop that checks their lines."""
+
+    def edit(self, payload, name="notes.md", session="s1", cwd=None):
+        path = pathlib.Path(self.tmp.name) / name
+        out = self.hook("claude", "edit", payload={**at(payload, path), "session_id": session, "cwd": cwd or self.tmp.name}).stdout
+        return json.loads(out) if out else None
+
+    def create(self, text, name="notes.md", session="s1", payload=CLAUDE_CREATE):
+        """Write the file, then run the edit hook of the Write that created it."""
+        (pathlib.Path(self.tmp.name) / name).write_text(text)
+        return self.edit({**payload, "tool_input": {**payload["tool_input"], "content": text}}, name, session)
+
+    def patch(self, text, added, name="notes.md"):
+        """Write the file, then run the edit hook of an Edit that added the lines of added."""
+        (pathlib.Path(self.tmp.name) / name).write_text(text)
+        hunk = {"oldStart": 1, "oldLines": 1, "newStart": 1, "newLines": len(added), "lines": ["+" + line for line in added]}
+        return self.edit({**CLAUDE_EDIT, "tool_response": {**CLAUDE_EDIT["tool_response"], "structuredPatch": [hunk]}}, name)
+
+    def context(self, session="s1"):
+        out = self.prompt(session)
+        return out["hookSpecificOutput"]["additionalContext"] if out else None
+
+    def journal(self, session="s1"):
+        return self.state / "claude" / f"{session}.edits"
+
+    def test_an_added_line_reaches_the_next_prompt_once(self):
+        self.create(f"# Notes\n\n{HIT}\n")
+        self.reply("Done.")
+        self.assertIn('notes.md:3 copula-substitute [en]: "serves as"', self.context())
+        self.assertIsNone(self.prompt())
+
+    def test_a_line_from_before_the_turn_is_not_listed(self):
+        added = "The tool serves as a guide for the parser, and the module reads it for the checks."
+        self.patch(f"{HIT}\n\n{added}\n", [added])
+        self.reply("Done.")
+        context = self.context()
+        self.assertIn("notes.md:3 copula-substitute", context)
+        self.assertNotIn("notes.md:1", context)
+
+    def test_a_line_that_a_later_edit_removed_is_not_listed(self):
+        self.create(f"{HIT}\n")
+        self.patch("The class is a base for the parser.\n", ["The class is a base for the parser."])
+        self.reply("Done.")
+        self.assertIsNone(self.prompt())
+
+    def test_a_file_outside_the_session_folder_or_not_markdown_records_nothing(self):
+        (pathlib.Path(self.tmp.name) / "sub").mkdir()
+        self.create(f"{HIT}\n", name="notes.txt")
+        self.edit({**CLAUDE_CREATE, "tool_input": {**CLAUDE_CREATE["tool_input"], "content": HIT}}, cwd=os.path.join(self.tmp.name, "sub"))
+        self.assertEqual([e["edits"] for e in self.log()], [0, 0])
+        self.assertFalse(self.journal().exists())
+
+    def test_an_off_session_records_no_edit(self):
+        self.prompt(text="stop skinsuit")
+        self.create(f"{HIT}\n")
+        self.assertTrue(self.log()[-1]["off"])
+        self.assertFalse(self.journal().exists())
+
+    def test_a_subagent_edit_is_left_out(self):
+        self.create(f"{HIT}\n", payload=CLAUDE_SUBAGENT)
+        self.assertTrue(self.log()[-1]["subagent"])
+        self.assertFalse(self.journal().exists())
+
+    def test_sessions_check_only_their_own_edits(self):
+        self.create(f"{HIT}\n", session="s1")
+        self.reply("Done.", session="s2")
+        self.assertIsNone(self.prompt("s2"))
+        self.reply("Done.", session="s1")
+        self.assertIn("notes.md:1 copula-substitute", self.context("s1"))
+
+    def test_a_broken_journal_keeps_the_hits_of_the_reply(self):
+        self.journal().mkdir(parents=True)
+        (self.journal() / "bad.json").write_text("{")
+        out = json.loads(self.reply(HIT).stdout)
+        self.assertIn("the check of the edited files failed", out["systemMessage"])
+        self.assertFalse((self.journal() / "bad.json").exists())
+        self.assertIn('copula-substitute [en]: "serves as"', self.context())
+
+    def test_file_hits_outlast_the_rewrite_after_a_block(self):
+        (pathlib.Path(self.env["XDG_CONFIG_HOME"]) / "skinsuit").mkdir(parents=True)
+        (pathlib.Path(self.env["XDG_CONFIG_HOME"]) / "skinsuit" / "config.json").write_text('{"gate": "block"}')
+        self.create(f"{HIT}\n")
+        block = json.loads(self.reply(HIT).stdout)
+        self.assertEqual(block["decision"], "block")
+        self.assertNotIn("notes.md", block["reason"])
+        rewrite = self.hook("claude", "reply", payload={"session_id": "s1", "stop_hook_active": True, "last_assistant_message": "Done."})
+        self.assertEqual(rewrite.stdout, "")
+        self.assertIn("notes.md:1 copula-substitute", self.context())
+
+    def test_an_old_journal_is_removed(self):
+        old, empty = self.state / "claude" / "old.edits", self.state / "claude" / "gone.edits"
+        old.mkdir(parents=True)
+        empty.mkdir()
+        (old / "x.json").write_text("{}")
+        week = time.time() - 8 * 24 * 3600
+        for path in (old / "x.json", empty):
+            os.utime(path, (week, week))
+        self.prompt()
+        self.assertFalse((old / "x.json").exists())
+        self.assertFalse(empty.exists())
+
+    def test_another_tool_gives_a_message(self):
+        out = self.edit({**CLAUDE_CREATE, "tool_name": "Read"})
+        self.assertIn("the edit hook of Claude Code got the tool 'Read'", out["systemMessage"])
+
+
 class WiringTest(unittest.TestCase):
     def test_plugin_hooks_run_the_hook(self):
         hooks = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["hooks"]
-        self.assertEqual(sorted(hooks), ["SessionStart", "Stop", "UserPromptSubmit"])
-        for event, arg in (("SessionStart", "session-start"), ("Stop", "reply"), ("UserPromptSubmit", "prompt")):
+        self.assertEqual(sorted(hooks), sorted(hook.HOSTS["claude"]["events"].values()))
+        for arg, event in hook.HOSTS["claude"]["events"].items():
             command = hooks[event][0]["hooks"][0]["command"]
             self.assertTrue(command.startswith('"${CLAUDE_PLUGIN_ROOT}/executables/'))
             self.assertTrue(command.endswith(f'/skinsuit" hook claude {arg}'))
+        self.assertEqual(hooks["PostToolUse"][0]["matcher"], "Edit|Write")
 
 
 

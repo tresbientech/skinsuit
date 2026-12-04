@@ -5,8 +5,9 @@ hook.py replay HOST EVENT    the same, and print the log entry to stderr;
                              the last payload of each event is in the state folder
 hook.py doctor HOST          print what the hooks of HOST did
 
-Events: `session-start` prints the Digest; `reply` checks the reply and
-stores its hits; `prompt` reads the off switch, then prints the hits.
+Events: `session-start` prints the Digest; `edit` records the lines that an
+edit call added to a Markdown file; `reply` checks the reply and those lines,
+and stores their hits; `prompt` reads the off switch, then prints the hits.
 A hook never breaks the session: an error goes to the log and to a
 systemMessage, and the hook exits 0.
 """
@@ -25,6 +26,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import markers  # noqa: E402
 import config  # noqa: E402
+import edits  # noqa: E402
 import governed  # noqa: E402
 import parser_families  # noqa: E402
 import parser_parts  # noqa: E402
@@ -53,7 +55,7 @@ CLAUDE = {
     "prompt": "prompt",
     "active": "stop_hook_active",
     "decision": "block",
-    "events": {"session-start": "SessionStart", "reply": "Stop", "prompt": "UserPromptSubmit"},
+    "events": {"session-start": "SessionStart", "edit": "PostToolUse", "reply": "Stop", "prompt": "UserPromptSubmit"},
 }
 HOSTS = {
     "claude": CLAUDE,
@@ -106,11 +108,16 @@ def write_state(path, state):
 def clean(host):
     cutoff = time.time() - MAX_AGE
     folder = state_dir() / host
-    for path in [*folder.glob("*.json"), *folder.glob("*.payload"), *(folder / "parser").glob("*")]:
-        # A parser job or a prompt can delete a file after the glob.
+    for path in [*folder.glob("*.json"), *folder.glob("*.payload"), *(folder / "parser").glob("*"), *folder.glob("*.edits/*")]:
+        # A parser job, a prompt or a Stop can delete a file after the glob.
         with contextlib.suppress(FileNotFoundError):
             if path.stat().st_mtime < cutoff:
                 path.unlink()
+    for journal in folder.glob("*.edits"):
+        # An edit hook can write into the folder after the check, and rmdir then finds it not empty.
+        with contextlib.suppress(OSError):
+            if journal.stat().st_mtime < cutoff and not any(journal.iterdir()):
+                journal.rmdir()
 
 
 def context(host, event, text):
@@ -222,15 +229,55 @@ def on_session_start(host, payload, path, entry, settings):
     return out
 
 
+def on_edit(host, payload, path, entry):
+    # Claude Code adds agent_id to the payload of a subagent, whose edits the Gate leaves out.
+    if "agent_id" in payload:
+        entry["subagent"] = True
+        return None
+    if read_state(path)["off"]:
+        entry["off"] = True
+        return None
+    entry["edits"] = edits.record(host, payload, edits.journal(path))
+    return None
+
+
+def file_hits(path, settings):
+    """The marker hits on the lines that the edits of the turn added, each labelled with its file and line.
+
+    A hit counts on the line where it starts. A line counts while its text is one of the added texts of its file.
+    """
+    hits = []
+    for file, (name, added) in edits.take(edits.journal(path)).items():
+        # A later call of the turn can move or delete the file.
+        if not file.is_file():
+            continue
+        text = file.read_text(encoding="utf-8", errors="replace")
+        source = edits.lines(text)
+        language, _, found = markers.scan(text, settings)
+        kept = [h for h in markers.distinct(found, language) if source[h["line"] - 1] in added]
+        hits += [{**h, "family": f'{name}:{h["line"]} {markers.label(h)}'} for h in markers.first(kept)]
+    return hits
+
+
 def on_reply(host, payload, path, entry, settings):
     state = read_state(path)
     if state["off"]:
         entry["off"] = True
         return None
+    message = {}
+    try:
+        files = file_hits(path, settings)
+        entry["file_hits"] = len(files)
+    except Exception as e:  # a broken journal or file leaves the check of the reply working
+        files = []
+        entry["files_error"] = f"{type(e).__name__}: {e}"
+        message = {"systemMessage": f"skinsuit: the check of the edited files failed: {e}. Log: {state_dir() / 'hook.log'}"}
     text = payload.get(HOSTS[host]["reply"])
     if text is None:
         entry["reply"] = "missing"
-        return None
+        state["pending"] += files
+        write_state(path, state)
+        return message or None
     language, top, found = markers.scan(text, settings)
     hits = labelled(markers.first(markers.distinct(found, language)))
     entry["lang"] = language
@@ -240,14 +287,15 @@ def on_reply(host, payload, path, entry, settings):
     blocking = set() if language is None else {
         i for i, f in enumerate(settings["families"]) if f["action"] == "block" and markers.speaks(f, language)}
     blocked = labelled(markers.first([h for h in found if h["source"] in blocking]))
-    # After a block, the host sets the active flag on the rewrite, which then only reminds.
+    # After a block, the host sets the active flag on the rewrite, which then only reminds. The rewrite comes
+    # before any prompt, so pending keeps the file hits of the blocked turn.
     if settings["gate"] == "block" and blocked and not payload.get(HOSTS[host]["active"]):
-        state["pending"] = []
+        state["pending"] += files
         write_state(path, state)
         entry["block"] = len(blocked)
         reason = "skinsuit: this reply broke these rules. Rewrite it without them:\n" + listing(blocked)
-        return {"decision": HOSTS[host]["decision"], "reason": reason}
-    state["pending"] = hits
+        return {"decision": HOSTS[host]["decision"], "reason": reason, **message}
+    state["pending"] += hits + files
     write_state(path, state)
     installed = parser_parts.parts() if top == "en" and settings["parser"] else None
     if installed:
@@ -255,7 +303,7 @@ def on_reply(host, payload, path, entry, settings):
             entry["parse"] = start_parse(path, text, installed)
         except OSError as e:  # the regex hits are saved above; the parse skips this reply
             entry["parse_error"] = f"{type(e).__name__}: {e}"
-    return None
+    return message or None
 
 
 def on_prompt(host, payload, path, entry, settings):
@@ -289,16 +337,23 @@ def run(host, event, raw):
         # replay reads the last payload of each host and event from this file.
         # The payload has the prompt or the reply, so only the owner may read it.
         (state_dir() / host).mkdir(parents=True, exist_ok=True, mode=0o700)
+        # Parallel edit calls run their hooks at once, so each one writes its own file and renames it.
         last = state_dir() / host / f"last-{event}.payload"
-        with os.fdopen(os.open(last, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
+        temp = last.with_name(f".{uuid.uuid4().hex}.payload")
+        with os.fdopen(os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
             f.write(raw)
+        os.replace(temp, last)
         payload = json.loads(raw.decode("utf-8"))
         entry["keys"] = sorted(payload)
         clean(host)
         path = state_file(host, payload.get("session_id"))
-        # The host runs the hook in the project folder; the payload has it too.
-        settings = config.load(payload.get("cwd") or os.getcwd())
-        out = EVENTS[event](host, payload, path, entry, settings)
+        if event == "edit":
+            # An edit needs no settings, and their load takes 0.4 s, at every edit call.
+            out = on_edit(host, payload, path, entry)
+        else:
+            # The host runs the hook in the project folder; the payload has it too.
+            settings = config.load(payload.get("cwd") or os.getcwd())
+            out = EVENTS[event](host, payload, path, entry, settings)
     except Exception as e:  # the session goes on; the log and the message carry the error
         entry["error"] = f"{type(e).__name__}: {e}"
         out = {"systemMessage": f"skinsuit hook error: {e}. Log: {state_dir() / 'hook.log'}"}

@@ -93,8 +93,9 @@ skinsuit has four parts:
 - the skill: the rules, the catalog of tells, and a rule to rewrite a text that
   exists
 - the Digest: a short form of the rules, in the context of every chat
-- the Gate: a check of each chat reply, which lists the hits with the next
-  prompt, so that the model fixes them in the next reply
+- the Gate: a check of each chat reply and of the Markdown lines that the turn
+  added, which lists the hits with the next prompt, so that the model fixes
+  them in the next reply
 - the checker: a script that checks Markdown files
 
 ## Install
@@ -160,6 +161,15 @@ the parser.
 Once the parser is installed, the Gate also parses each reply in the
 background when English has the top score. Its hits for noun stacks, a dropped `that`, inanimate subjects and
 long gaps join the reminder of the next prompt, and they never block.
+
+The Gate also checks the Markdown files that the model edits in a turn. Each
+Edit or Write call of Claude Code records the lines that it added, and the
+Gate checks only those lines. It reads the whole file, so that it parses a
+fence or front matter in context. When a later edit of the turn changes or
+removes a line, that line drops out. The Gate checks the files under the folder of the session
+only. It leaves out the edits of a subagent, of a shell command and of another
+session. Each file gets its own detected language, and its hits join the
+reminder of the next prompt as `file:line`.
 
 A family can block only when its marker list has the line `! Block: true`. The
 shipped families set it when they hit text written by people once per 10,000
