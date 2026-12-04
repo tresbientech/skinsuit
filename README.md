@@ -192,8 +192,9 @@ executables/<target>/skinsuit settings files fix
 ```
 
 A turn that the Gate stops for a file gets the hits of its reply in the same
-message, to avoid in the next reply. In a run that has no person to answer,
-such as `claude -p`, set `files` to `fix` or `remind`, so that the run ends on
+message, to avoid in the next reply. In a run of Claude Code that has no
+person to answer, such as `claude -p`, `ask` acts as `fix`. For such a run in
+Codex or Gemini CLI, set `files` to `fix` or `remind`, so that the run ends on
 its result and not on the question.
 
 A family can block only when its marker list has the line `! Block: true`. The

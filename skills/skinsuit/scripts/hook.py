@@ -350,6 +350,8 @@ def on_reply(host, payload, path, entry, settings):
         hits, blocked, top = reply_hits(text, settings, entry)
     rewrite = settings["gate"] == "block" and blocked
     ask = settings["files"] != "remind" and files
+    # Claude Code sets this variable to 0 in a run that nobody attends, such as `claude -p`, where a question ends the run.
+    mode = "fix" if settings["files"] == "ask" and os.environ.get("CLAUDE_CODE_SESSION_ATTENDED") == "0" else settings["files"]
     # After a block, the host sets the active flag on the next Stop, which then only reminds. That Stop comes before
     # any prompt, so pending keeps the hits that the reason leaves out.
     # In Gemini CLI, a tool call during the retry after a block ends on a Stop without the active flag, so the state
@@ -361,7 +363,7 @@ def on_reply(host, payload, path, entry, settings):
         entry["block"] = len(blocked) if rewrite else 0
         entry["file_block"] = len(files) if ask else 0
         # A reply that is not rewritten stays in front of the user, so its hits are advice for the next reply.
-        reason = block_reason(host, blocked if rewrite else [], [] if rewrite else hits, files if ask else [], settings["files"])
+        reason = block_reason(host, blocked if rewrite else [], [] if rewrite else hits, files if ask else [], mode)
         state["blocked"] = reason
         message = {"decision": HOSTS[host]["decision"], "reason": reason, **message}
     else:

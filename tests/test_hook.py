@@ -361,6 +361,13 @@ class FileQuestionTest(FileCase):
         self.assertIn("Fix these lines in the files", reason)
         self.assertNotIn("always fix", reason)
 
+    def test_ask_in_a_run_that_nobody_attends_asks_for_the_fix(self):
+        self.env["CLAUDE_CODE_SESSION_ATTENDED"] = "0"
+        self.create(f"{HIT}\n")
+        reason = self.block()["reason"]
+        self.assertIn("Fix these lines in the files", reason)
+        self.assertNotIn("always fix", reason)
+
     def test_every_hit_of_a_file_is_listed(self):
         self.create(f"{HIT}\n\n{HIT}\n")
         reason = self.block()["reason"]

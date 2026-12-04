@@ -155,6 +155,8 @@ _Avoid_: summary, activation rule
 - By default, a hit in the **Added lines** stops the turn once, and the model
   asks the **Operator** whether to fix the lines. The **Operator** can save the
   answer for later turns.
+- In a run of Claude Code that no **Operator** attends, such as `claude -p`,
+  the model fixes the lines without the question.
 - A **Rewrite** applies to **Written content** that already exists.
 - The **Gate** runs every **Marker family** that is on. The **Detected
   language** picks the ones that can block.
