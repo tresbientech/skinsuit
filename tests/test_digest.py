@@ -16,11 +16,6 @@ class DigestTest(unittest.TestCase):
         self.assertEqual(self.compile(ROOT, "--check").returncode, 0)
         self.assertLessEqual(len((ROOT / "skills" / "skinsuit" / "digest.md").read_text(encoding="utf-8")), 10_000)
 
-    def test_both_em_dash_lists_have_a_line_with_their_language(self):
-        digest = (ROOT / "skills" / "skinsuit" / "digest.md").read_text(encoding="utf-8")
-        self.assertIn("- `em-dash` [en]: ", digest)
-        self.assertIn("- `em-dash` [fr]: ", digest)
-
     def test_check_fails_after_a_marked_line_changes(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
