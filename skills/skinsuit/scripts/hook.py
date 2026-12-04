@@ -5,7 +5,7 @@ hook.py replay HOST EVENT    the same, and print the log entry to stderr;
                              the last payload of each event is in the state folder
 hook.py doctor HOST          print what the hooks of HOST did
 
-Events: `session-start` prints the Digest; `edit` records the lines that an
+Events: `session-start` and `subagent-start` print the Digest; `edit` records the lines that an
 edit call added to a Markdown file; `reply` checks the reply and those lines,
 and stores their hits; `prompt` reads the off switch, then prints the hits.
 A hook never breaks the session: an error goes to the log and to a
@@ -61,12 +61,14 @@ CLAUDE = {
     "prompt": "prompt",
     "active": "stop_hook_active",
     "decision": "block",
-    "events": {"session-start": "SessionStart", "edit": "PostToolUse", "reply": "Stop", "prompt": "UserPromptSubmit"},
+    "events": {"session-start": "SessionStart", "subagent-start": "SubagentStart", "edit": "PostToolUse", "reply": "Stop",
+               "prompt": "UserPromptSubmit"},
 }
 HOSTS = {
     "claude": CLAUDE,
     "codex": CLAUDE,
-    # Gemini CLI reads the Digest from GEMINI.md, so it has no session-start.
+    # Gemini CLI reads the Digest from GEMINI.md, so it has no session-start, and it has no event at the start of a
+    # subagent.
     "gemini": {
         "reply": "prompt_response",
         "prompt": "prompt",
@@ -280,6 +282,11 @@ def on_session_start(host, payload, path, entry, settings):
     return out
 
 
+def on_subagent_start(host, payload, path, entry, settings):
+    # The payload has the session of the parent, so its off switch applies to the subagent too.
+    return None if read_state(path)["off"] else context(host, "subagent-start", digest(settings))
+
+
 def on_edit(host, payload, path, entry):
     # Claude Code and Codex add agent_id to the payload of a subagent, whose edits the Gate leaves out.
     if "agent_id" in payload:
@@ -416,7 +423,7 @@ def on_prompt(host, payload, path, entry, settings):
     return context(host, "prompt", "\n\n".join(parts))
 
 
-EVENTS = {"session-start": on_session_start, "reply": on_reply, "prompt": on_prompt}
+EVENTS = {"session-start": on_session_start, "subagent-start": on_subagent_start, "reply": on_reply, "prompt": on_prompt}
 
 
 def run(host, event, raw):

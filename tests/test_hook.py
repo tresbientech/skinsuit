@@ -62,6 +62,11 @@ class HookBase(unittest.TestCase):
         out = self.hook("claude", "session-start", payload={"session_id": session, "source": "startup"}).stdout
         return json.loads(out) if out else None
 
+    def subagent(self, session="s1"):
+        payload = {"session_id": session, "hook_event_name": "SubagentStart", "agent_id": "a1", "agent_type": "Explore"}
+        out = self.hook("claude", "subagent-start", payload=payload).stdout
+        return json.loads(out) if out else None
+
     def log(self):
         return [json.loads(l) for l in (self.state / "hook.log").read_text().splitlines()]
 
@@ -79,11 +84,17 @@ class HookTest(HookBase):
         self.assertEqual(out["hookEventName"], "SessionStart")
         self.assertEqual(out["additionalContext"], DIGEST)
 
+    def test_a_subagent_gets_the_digest(self):
+        out = self.subagent()["hookSpecificOutput"]
+        self.assertEqual(out["hookEventName"], "SubagentStart")
+        self.assertEqual(out["additionalContext"], DIGEST)
+
     def test_off_switch(self):
         self.assertIsNone(self.prompt(text="Stop skinsuit\n"))
         self.reply(HIT)
         self.assertIsNone(self.prompt())
         self.assertIsNone(self.start())
+        self.assertIsNone(self.subagent())
         on = self.prompt(text="skinsuit")
         self.assertEqual(on["hookSpecificOutput"]["additionalContext"], DIGEST)
         self.reply(HIT)

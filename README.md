@@ -92,7 +92,8 @@ skinsuit has four parts:
 
 - the skill: the rules, the catalog of tells, and a rule to rewrite a text that
   exists
-- the Digest: a short form of the rules, in the context of every chat
+- the Digest: a short form of the rules, in the context of every chat, and of
+  each subagent in Claude Code and Codex CLI
 - the Gate: a check of each chat reply and of the Markdown lines that the turn
   added, which lists the hits with the next prompt, so that the model fixes
   them in the next reply, or stops the turn once for a hit in a file

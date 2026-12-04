@@ -12,6 +12,18 @@
         ]
       }
     ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'exec \"$PLUGIN_ROOT/executables/${OS:-$(uname -s)}-$(uname -m)/skinsuit\" hook codex subagent-start'",
+            "commandWindows": "powershell.exe -NoProfile -EncodedCommand JgAgACIAJABlAG4AdgA6AFAATABVAEcASQBOAF8AUgBPAE8AVABcAGUAeABlAGMAdQB0AGEAYgBsAGUAcwBcAFcAaQBuAGQAbwB3AHMAXwBOAFQALQB4ADgANgBfADYANABcAHMAawBpAG4AcwB1AGkAdAAuAGUAeABlACIAIABoAG8AbwBrACAAYwBvAGQAZQB4ACAAcwB1AGIAYQBnAGUAbgB0AC0AcwB0AGEAcgB0AA==",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "apply_patch",
