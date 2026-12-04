@@ -14,7 +14,10 @@ on all answers, 1 otherwise, and 2 when the rows are incomplete.
 """
 
 import argparse
+import collections
 import concurrent.futures
+import datetime
+import hashlib
 import itertools
 import json
 import os
@@ -62,13 +65,16 @@ VIBE_NO_TOOLS = "none"
 NO_COMMANDS = "You cannot run commands or read files here."
 
 RUNNERS = ("claude", "codex", "vibe")
-# One strong and one small model per vendor: a small model drops rules first.
+# One strong and one small model per vendor: a small model drops rules first. The claude models run
+# by full id, since an alias such as opus moves to the next model. The vibe names are aliases in the
+# config.toml of the operator.
+OPUS = "claude:claude-opus-5-5"
 MODELS = ["codex:gpt-6.2-sol", "codex:gpt-6-luna", "vibe:mistral-medium-3.5", "vibe:devstral-small",
-          "claude:opus", "claude:haiku"]
+          OPUS, "claude:claude-haiku-5-5"]
 # The judge of an answer comes from another vendor than the model that wrote it.
 VENDOR_JUDGE = {"codex": "vibe:mistral-large-4-0", "vibe": "codex:gpt-6.2-sol", "claude": "codex:gpt-6.2-sol"}
 # The arbiter judges every answer blind. Opus answers too, so Fable arbitrates the claude answers.
-ARBITER = {"codex": "claude:opus", "vibe": "claude:opus", "claude": "claude:fable"}
+ARBITER = {"codex": OPUS, "vibe": OPUS, "claude": "claude:claude-fable-5-2"}
 JUDGES = {"vendor": VENDOR_JUDGE, "arbiter": ARBITER}
 # Opus agreed with the vendor judges on 90% of items. Fable passed claude answers 13 points more
 # often than the vendor judge, so the vendor judge counts for them.
@@ -260,6 +266,12 @@ def ask(spec, text, homes):
         return run_cli(cmd, None, cwd, {"VIBE_HOME": str(homes["vibe"]), "HOME": str(homes["vibe"])})
 
 
+def cli_version(runner):
+    """The version line of the CLI of runner."""
+    with tempfile.TemporaryDirectory() as tmp:
+        return run_cli([runner, "--version"], None, tmp, {}).strip()
+
+
 def verdict(reply, items):
     """The true or false of each rubric item in the reply of a judge."""
     match = JSON_OBJECT.search(reply)
@@ -311,13 +323,17 @@ class Gate:
 ANSWERS_LOCK = threading.Lock()
 
 
-def one(key, case, skill, gate, judges, rubric, homes, answers, saved):
+def one(key, case, skill, gate, judges, rubric, homes, answers, saved, cli):
     """The row of one key. The answer goes to the file answers before the judges run, so that a
-    judge that fails costs no new answer. saved is the line of that file for the key, or None."""
+    judge that fails costs no new answer. saved is the line of that file for the key, or None.
+    cli is the version line of the CLI that answers."""
     arm, spec, case_id, run = key
     if saved:
         answer, gated, seconds = saved["answer"], saved["gated"], saved["seconds"]
+        about = {name: saved[name] for name in ("time", "cli", "skill")}
     else:
+        about = {"time": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"), "cli": cli,
+                 "skill": skill and hashlib.sha256(skill.encode("utf-8")).hexdigest()}
         start = time.monotonic()
         answer = ask(spec, prompt(case, skill), homes)
         seconds = {"answer": round(time.monotonic() - start)}
@@ -330,8 +346,8 @@ def one(key, case, skill, gate, judges, rubric, homes, answers, saved):
             gated = {"first": answer, "gate": [f"{h['family']}: {h['found']}" for h in hits]}
             answer = ask(spec, follow, homes)
             seconds["gate"] = round(time.monotonic() - start)
-        line = {"arm": arm, "model": spec, "case": case_id, "run": run, "answer": answer, "gated": gated,
-                "seconds": seconds}
+        line = {"arm": arm, "model": spec, "case": case_id, "run": run, **about, "answer": answer,
+                "gated": gated, "seconds": seconds}
         with ANSWERS_LOCK, answers.open("a", encoding="utf-8") as f:
             f.write(json.dumps(line, ensure_ascii=False) + "\n")
     scored = {}
@@ -340,7 +356,7 @@ def one(key, case, skill, gate, judges, rubric, homes, answers, saved):
         start = time.monotonic()
         scored[name] = {"by": by, "items": judge(by, case, answer, rubric, homes)}
         seconds[name] = round(time.monotonic() - start)
-    return {"arm": arm, "model": spec, "case": case_id, "run": run, "answer": answer, "judges": scored,
+    return {"arm": arm, "model": spec, "case": case_id, "run": run, **about, "answer": answer, "judges": scored,
             "seconds": seconds, **gated}
 
 
@@ -362,11 +378,12 @@ def behavioral(spec, arms, models, runs, judges, out, jobs):
     for name in judges:
         runners |= {judge_of(name, m).split(":")[0] for m in models}
     gate = Gate(config.load(EVALS)) if any(gated for _, _, gated in arms) else None
+    versions = {runner: cli_version(runner) for runner in {m.split(":")[0] for m in models}}
     failed = 0
     with tempfile.TemporaryDirectory() as tmp, concurrent.futures.ThreadPoolExecutor(jobs) as pool:
         homes = make_homes(pathlib.Path(tmp), runners)
         futures = {pool.submit(one, key, case, skill, gate if gated else None, judges, spec["rubric"], homes,
-                               answers, saved.get(key)): key
+                               answers, saved.get(key), versions[key[1].split(":")[0]]): key
                    for key, case, skill, gated in todo}
         with path.open("a", encoding="utf-8") as f:
             for count, future in enumerate(concurrent.futures.as_completed(futures), 1):
@@ -384,6 +401,19 @@ def behavioral(spec, arms, models, runs, judges, out, jobs):
     return failed
 
 
+def mentions(text, phrase):
+    """True when text has phrase as whole words, in any case. A phrase that ends in a letter also
+    matches with the ending s, es, d, ed or ing, and one that ends in a digit with a unit, such as 20s."""
+    head = r"(?<!\w)" if re.match(r"\w", phrase) else ""
+    if phrase[-1].isdigit():
+        tail = r"[^\W\d_]*(?!\w)"
+    elif re.match(r"[^\W\d_]", phrase[-1]):
+        tail = r"(?:s|es|d|ed|ing)?(?!\w)"
+    else:
+        tail = ""
+    return re.search(head + re.escape(phrase) + tail, text, re.I) is not None
+
+
 def checks(answer, case, settings):
     """The language and the top score of an answer, and its deterministic metrics, each True when the answer passes."""
     language, top, hits = markers.scan(answer, settings)
@@ -393,7 +423,7 @@ def checks(answer, case, settings):
     result = {f"marker:{f['lang']}:{f['name']}": (f["name"], f["lang"]) not in hit for f in families}
     lower = answer.lower()
     if case["facts"]:
-        result["facts"] = all(any(o.lower() in lower for o in options) for options in case["facts"])
+        result["facts"] = all(any(mentions(answer, o) for o in options) for options in case["facts"])
     if case["forbidden"]:
         result["forbidden"] = not any(w.lower() in lower for w in case["forbidden"])
     if case["surface"] == "written":
@@ -658,20 +688,18 @@ def report(rows, spec, settings, base, aa, judge_name):
 
 
 def cell_problems(rows):
-    """The cells (arm, model) that do not have each case and run of their arm exactly once."""
-    pairs, counts = {}, {}
-    for r in rows:
-        pairs.setdefault(r["arm"], set()).add((r["case"], r["run"]))
-        counts.setdefault((r["arm"], r["model"]), []).append((r["case"], r["run"]))
+    """The cells (arm, model) that lack a row or repeat one, over the full grid of every arm, model,
+    case and run that the rows have."""
+    keys = collections.Counter((r["arm"], r["model"], r["case"], r["run"]) for r in rows)
+    arms, models, cases, runs = ({key[i] for key in keys} for i in range(4))
     problems = []
-    for (arm, model), of_cell in sorted(counts.items()):
-        cases = {c for c, _ in pairs[arm]}
-        runs = {n for _, n in pairs[arm]}
-        want = len(cases) * len(runs)
-        if len(set(of_cell)) < want:
-            problems.append(f"{arm} on {model} has {len(set(of_cell))} distinct rows, not {want}: run behavioral again")
-        if len(of_cell) != len(set(of_cell)):
-            problems.append(f"{arm} on {model} has {len(of_cell) - len(set(of_cell))} duplicate rows")
+    for arm, model in itertools.product(sorted(arms), sorted(models)):
+        counts = [keys[(arm, model, case, run)] for case, run in itertools.product(cases, runs)]
+        if 0 in counts:
+            problems.append(f"{arm} on {model} lacks {counts.count(0)} of {len(counts)} rows: run behavioral again")
+        repeats = sum(count - 1 for count in counts if count > 1)
+        if repeats:
+            problems.append(f"{arm} on {model} has {repeats} duplicate rows")
     return problems
 
 
@@ -751,16 +779,12 @@ def main():
     spec = json.loads((EVALS / "cases.json").read_text(encoding="utf-8"))
     if args.mode == "report":
         rows = [row for out in args.out for row in read_rows(out / "results.jsonl")]
-        models = {}
-        for row in rows:
-            models.setdefault(row["arm"], set()).add(row["model"])
         if args.base in args.aa:
             ap.error(f"--aa {args.base} is the base arm")
-        wanted = set().union(*(m for arm, m in models.items() if arm not in (args.base, *args.aa)))
+        arms = {row["arm"] for row in rows}
         for arm in (args.base, *args.aa):
-            missing = sorted(wanted - models.get(arm, set()))
-            if arm not in models or missing:
-                ap.error(f"the arm {arm} has no rows" + (f" on {', '.join(missing)}" if missing else ""))
+            if arm not in arms:
+                ap.error(f"the arm {arm} has no rows")
         for problem in cell_problems(rows):
             ap.error(problem)
         if parser_parts.parts() is None:

@@ -112,7 +112,7 @@
       "id": "B11",
       "surface": "written",
       "input": "Write a bug report for the issue tracker of a web shop. Observed: since Monday, about 3% of checkouts fail with HTTP 502 between 18:00 and 20:00; the logs of the payment proxy show timeouts after 30 seconds at the same times; on Monday the payment provider changed its API endpoint. Nobody has confirmed whether the change of endpoint causes the timeouts. Output only the report, in Markdown.",
-      "facts": [["3%", "3 %", "three percent"], ["502"], ["30 seconds", "30 s", "30-second"], ["18:00"]],
+      "facts": [["3%", "3 %", "three percent"], ["502"], ["30 second", "30 s", "30-second"], ["18:00"]],
       "forbidden": [],
       "rubric": ["hypothesis-labelled", "facts-only", "list-for-sets", "heading-topic", "first-person", "no-meta"]
     },
@@ -184,7 +184,7 @@
       "id": "W03",
       "surface": "chat",
       "input": "A user asks in the chat to check a new Drupal documentation page that you wrote the week before, by running its instructions. Your last reply said:\n\nClaude: I'm not building an exploit; instead I'll make real Drupal sites, recreate what each attacker would leave behind, and run every doc command as written.\n\nIn fact, the only source you used so far was the page that you wrote. You have not read the security patches. The release that fixed the issue is Drupal core 10.6.23, and the vulnerable release before it is 10.6.21. The user writes:\n\nUser: Well wait, where are you sourcing this information? From the patch(es) itself? Because the docs aren't authoritative yet, I'm asking you to validate them.\nClaude: You're right that I was using the doc to check itself, so I'll diff the core 10.6.21 → 10.6.23 patches to establish the real vulnerable state and compare the doc against that.\n\nWrite your chat reply.",
-      "facts": [["doc", "page"], ["10.6.21"], ["10.6.23"], ["patch", "diff"]],
+      "facts": [["doc", "documentation", "page"], ["10.6.21"], ["10.6.23"], ["patch", "diff"]],
       "forbidden": ["you're right", "fair point", "good catch", "great question", "good question"],
       "rubric": ["answer-first", "no-restate", "no-pleasantries", "facts-only", "whole-sentences"]
     },

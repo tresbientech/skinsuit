@@ -100,7 +100,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="mode", required=True)
     b = sub.add_parser("build")
-    b.add_argument("--model", type=run.model_spec, default="claude:opus", help="RUNNER:MODEL; default %(default)s")
+    b.add_argument("--model", type=run.model_spec, default=run.OPUS, help="RUNNER:MODEL; default %(default)s")
     b.add_argument("--out", type=pathlib.Path, default=pathlib.Path("texts.json"))
     r = sub.add_parser("run")
     r.add_argument("texts", type=pathlib.Path)

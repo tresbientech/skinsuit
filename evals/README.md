@@ -42,8 +42,8 @@ commands or read files here." after the skill.
 The cases W01 to W06 reuse situations from a session published by webchick at
 https://webchick.tech/that-time-i-cyber-bullied-claude-into-blue-teaming.
 
-An arm whose name ends in `+gate`, such as `current+gate`, also runs the Gate
-on each answer: every marker family, and the parser when English has the top
+For an arm with a name that ends in `+gate`, such as `current+gate`, this mode
+also runs the Gate on each answer: every marker family, and the parser when English has the top
 score.
 When they find hits, the model gets its prompt, its answer and the hits in the
 words of the hook, and the judges score its second answer. The row keeps the
@@ -71,7 +71,11 @@ passed claude answers 13 points more often than the vendor judge, so its
 verdicts do not count. `--judge vendor` or `--judge arbiter` counts one judge
 for every answer.
 
-Each row goes to `DIR/results.jsonl`. An answer goes to `DIR/answers.jsonl`
+Each row goes to `DIR/results.jsonl`. A row has the time of the answer, the
+version line of the CLI that answered and the SHA-256 of the skill of its arm.
+The claude models run by full id, such as `claude-opus-5-5`. The vibe models
+run by the aliases in the `config.toml` of the operator.
+An answer goes to `DIR/answers.jsonl`
 before the judges run. A second call skips the rows that it finds in
 `results.jsonl`, and for a row with a saved answer it runs the judges again
 without asking the model.
@@ -106,30 +110,25 @@ the gaps with their intervals. `report` prints the margins and the verdicts on
 all answers, then on the answers of each language of the case inputs that the
 base and every A/A arm have. Only the result on all answers sets the exit
 code: 0 when every candidate and every A/A arm passes, 1 otherwise. `report`
-exits 2 when a cell (arm and model) lacks a case and run pair that its arm has
-elsewhere, when a pair repeats, or when the parser is not installed.
-It also prints the share of rubric items on which the arbiter and each vendor
-judge give the same verdict.
+exits 2 when a cell (arm and model) lacks a case and run pair of another cell,
+when a pair repeats, or when the parser is not installed.
+It also prints the share of rubric items that get the same verdict from the
+arbiter and from each vendor judge.
 
 The answers and verdicts of the eight rounds that trimmed `SKILL.md` are in
 the dataset
-[tresbientech/skinsuit-behavioral-tests](https://huggingface.co/datasets/tresbientech/skinsuit-behavioral-tests/tree/b78499d8638f9782e67cf129152f3789b8c7c2d2),
+[`tresbientech/skinsuit-behavioral-tests`](https://huggingface.co/datasets/tresbientech/skinsuit-behavioral-tests/tree/b78499d8638f9782e67cf129152f3789b8c7c2d2),
 under CC BY 4.0. It also has the reviews of the method and the scripts of
-`REPORT.md`. `report` on its folders prints the tables of rounds 1 to 4,
-against the A/A arm `current-b`:
+`REPORT.md`. The commands below print the tables of round 6.
 
 ```sh
 hf download tresbientech/skinsuit-behavioral-tests --repo-type dataset \
   --revision b78499d8638f9782e67cf129152f3789b8c7c2d2 --local-dir bt
-python3 evals/run.py report bt/data/round1 bt/data/r1claude bt/data/r2b bt/data/r2bclaude bt/data/round4 bt/data/r4claude \
-  --aa current-b
+python3 evals/run.py report bt/data/round6 --base final --aa final-b
 ```
 
-`python3 evals/run.py report bt/data/round6 --base final --aa final-b`
-prints the tables of round 6.
-
-[`REPORT.md`](REPORT.md) covers rounds 1 to 8 as exploratory work: the
-evidence for the 316-word `SKILL.md`, the flaws of the method, and a round
+The file [`REPORT.md`](REPORT.md) covers rounds 1 to 8 as exploratory work:
+the evidence for the 316-word `SKILL.md`, the flaws of the method, and a round
 that could test the claim.
 
 This mode spends the tokens of the operator. It exits with an error when the

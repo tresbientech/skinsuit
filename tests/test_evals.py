@@ -66,6 +66,16 @@ class ChecksTest(unittest.TestCase):
         self.assertFalse(result["forbidden"])
         self.assertFalse(result["marker:en:copula-substitute"])
 
+    def test_a_fact_matches_whole_words_with_endings_and_units(self):
+        for answer, fact, found in (("Two content types share it.", "content type", True),
+                                    ("It times out after 20s.", "20", True),
+                                    ("It blocks the installer.", "block", True),
+                                    ("It broke in 2020.", "20", False),
+                                    ("The files are different.", "diff", False)):
+            with self.subTest(answer=answer, fact=fact):
+                _, result = run.checks(answer, {**CASE, "facts": [[fact]]}, SETTINGS)
+                self.assertEqual(result["facts"], found)
+
     def test_long_sentence_breaks_the_cap(self):
         long = "The cache key of the block varies by role " + "and by page " * 10 + "now."
         _, result = run.checks(long, CASE, SETTINGS)
@@ -243,7 +253,15 @@ class ReportTest(unittest.TestCase):
     def test_cell_with_a_missing_row_is_refused(self):
         rows = self.full() + [{**r, "model": "codex:n"} for r in self.full()]
         rows = [r for r in rows if not (r["arm"] == "short" and r["model"] == "codex:n" and r["run"] == 1)]
-        self.assertIn("short on codex:n has 1 distinct rows, not 2", self.refusal(rows, "--aa", "current-b"))
+        self.assertIn("short on codex:n lacks 1 of 2 rows", self.refusal(rows, "--aa", "current-b"))
+
+    def test_arm_without_a_whole_model_is_refused(self):
+        rows = self.full() + [{**r, "model": "codex:n"} for r in self.full() if r["arm"] != "short"]
+        self.assertIn("short on codex:n lacks 2 of 2 rows", self.refusal(rows, "--aa", "current-b"))
+
+    def test_arm_without_a_whole_case_is_refused(self):
+        rows = self.full() + [{**r, "case": "B02"} for r in self.full() if r["arm"] != "short"]
+        self.assertIn("short on codex:m lacks 2 of 4 rows", self.refusal(rows, "--aa", "current-b"))
 
     def test_cell_with_a_duplicate_row_is_refused(self):
         rows = self.full() + [self.rows()[0]]
@@ -291,7 +309,7 @@ class GateTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(run, "ask", ask), \
                 mock.patch.object(run, "judge", return_value={"facts-only": True}):
             row = run.one(("current+gate", "codex:m", "B01", 1), SPEC["cases"][0], "SKILL", gate,
-                          ["vendor"], SPEC["rubric"], {}, pathlib.Path(tmp) / "answers.jsonl", None)
+                          ["vendor"], SPEC["rubric"], {}, pathlib.Path(tmp) / "answers.jsonl", None, "codex 1.0")
         self.assertEqual((row["first"], row["answer"]), (TELL, "The cache is a guard."))
         self.assertIn("copula-substitute [en]", prompts[1])
         self.assertIn(f"<reply>\n{TELL}\n</reply>", prompts[1])
@@ -302,7 +320,7 @@ class BehavioralTest(unittest.TestCase):
         arms = [(name, "SKILL", False) for name in ("a", "b", "c", "d")]
         order = []
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(run, "make_homes"), \
-                mock.patch.object(run, "one", side_effect=lambda key, *rest: order.append(key[0]) or {"seconds": 0}), \
+                mock.patch.object(run, "cli_version", return_value="codex 1.0"), mock.patch.object(run, "one", side_effect=lambda key, *rest: order.append(key[0]) or {"seconds": 0}), \
                 mock.patch("sys.stdout", new=io.StringIO()):
             run.behavioral(SPEC, arms, ["codex:m"], 8, [], pathlib.Path(tmp), 1)
         self.assertEqual(sorted(order), sorted("abcd" * 8))
@@ -323,6 +341,7 @@ class BehavioralTest(unittest.TestCase):
             return judge
 
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(run, "make_homes"), \
+                mock.patch.object(run, "cli_version", return_value="codex 1.0"), \
                 mock.patch.object(run, "ask", ask), mock.patch("sys.stdout", new=io.StringIO()), \
                 mock.patch("sys.stderr", new=io.StringIO()):
             out = pathlib.Path(tmp)
@@ -334,7 +353,11 @@ class BehavioralTest(unittest.TestCase):
                              ("a", "codex:m", "B01", 1, "The cache is a guard."))
             with mock.patch.object(run, "judge", judges(False)):
                 self.assertEqual(run.behavioral(SPEC, arms, ["codex:m"], 1, ["vendor"], out, 1), 0)
-            self.assertEqual(json.loads((out / "results.jsonl").read_text())["answer"], "The cache is a guard.")
+            row = json.loads((out / "results.jsonl").read_text())
+            self.assertEqual(row["answer"], "The cache is a guard.")
+            self.assertEqual({name: row[name] for name in ("time", "cli", "skill")},
+                             {name: saved[name] for name in ("time", "cli", "skill")})
+            self.assertEqual((row["cli"], row["skill"]), ("codex 1.0", run.hashlib.sha256(b"SKILL").hexdigest()))
         self.assertEqual(len(calls), 1)
 
     def test_every_arm_is_told_that_it_has_no_tools(self):
