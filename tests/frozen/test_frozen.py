@@ -21,13 +21,15 @@ EXE = pathlib.Path(os.environ["SKINSUIT_EXE"])
 TREE = pathlib.Path(os.environ["SKINSUIT_TREE"])
 SCRIPTS = TREE / "skills" / "skinsuit" / "scripts"
 CLAUDE_START = {"session_id": "a1", "source": "startup"}
+CLAUDE_SUBAGENT = {"session_id": "a1", "hook_event_name": "SubagentStart", "agent_id": "s1", "agent_type": "Explore"}
+CODEX_SUBAGENT = {**hosts.CODEX_START, "hook_event_name": "SubagentStart", "agent_id": "s1", "agent_type": "default"}
 CLAUDE_STOP = {"session_id": "a1", "hook_event_name": "Stop", "stop_hook_active": False, "last_assistant_message": hosts.HIT}
 CLAUDE_PROMPT = {"session_id": "a1", "hook_event_name": "UserPromptSubmit", "prompt": "next"}
 # Each host has its events in the order of a session.
 SESSIONS = {
-    "claude": [("session-start", CLAUDE_START), ("edit", hosts.at(hosts.CLAUDE_CREATE, TREE / "notes.md")), ("reply", CLAUDE_STOP),
+    "claude": [("session-start", CLAUDE_START), ("subagent-start", CLAUDE_SUBAGENT), ("edit", hosts.at(hosts.CLAUDE_CREATE, TREE / "notes.md")), ("reply", CLAUDE_STOP),
                ("prompt", CLAUDE_PROMPT)],
-    "codex": [("session-start", hosts.CODEX_START), ("edit", hosts.CODEX_ADD), ("reply", hosts.CODEX_STOP), ("prompt", hosts.CODEX_PROMPT)],
+    "codex": [("session-start", hosts.CODEX_START), ("subagent-start", CODEX_SUBAGENT), ("edit", hosts.CODEX_ADD), ("reply", hosts.CODEX_STOP), ("prompt", hosts.CODEX_PROMPT)],
     "gemini": [("edit", hosts.gemini_at(hosts.GEMINI_WRITE, TREE / "notes.md")), ("reply", hosts.GEMINI_AFTER), ("prompt", hosts.GEMINI_BEFORE)],
 }
 DRAFT = "# Title\n\nThe class serves as a base for the parser, and the tests of the module use it for the checks.\n"

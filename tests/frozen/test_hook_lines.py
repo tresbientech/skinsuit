@@ -1,6 +1,7 @@
 """Runs the hook lines of the manifests as their hosts do, with the plugin root at a path that has a space.
 
-Needs the same environment as test_frozen.py. The Windows runner needs Git for Windows.
+Needs the same environment as test_frozen.py. The Windows runner needs Git for Windows, and runs each line of
+Claude Code under Git Bash and under PowerShell.
 """
 
 import json
@@ -45,6 +46,9 @@ class HookLinesTest(unittest.TestCase):
         codex = lines("hooks/codex.json", "commandWindows" if WINDOWS else "command")
         if WINDOWS:
             yield "claude", "CLAUDE_PLUGIN_ROOT", claude, lambda line: [GIT_BASH, "-c", line]
+            # Claude Code puts the path into the line; the variable of the environment stands in for it here.
+            yield "claude", "CLAUDE_PLUGIN_ROOT", claude, lambda line: [
+                "powershell.exe", "-NoProfile", "-Command", line.replace("${CLAUDE_PLUGIN_ROOT}", "${env:CLAUDE_PLUGIN_ROOT}")]
             yield "codex", "PLUGIN_ROOT", codex, lambda line: f'cmd.exe /C "{line}"'
             yield "codex", "PLUGIN_ROOT", codex, lambda line: f"powershell.exe -NoProfile -Command {line}"
         else:
