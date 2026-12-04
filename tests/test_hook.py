@@ -16,6 +16,7 @@ sys.path.insert(0, str(HOOK.parent))
 import hook  # noqa: E402
 from test_hosts import CLAUDE_CREATE, CLAUDE_EDIT, CLAUDE_SUBAGENT, PARSER_DATA, at  # noqa: E402
 HIT = "The class serves as a base for the parser, and the tests of the module use it for the checks."
+DASH = "The class is a base for the parser — and the tests of the module use it for the checks."
 DIGEST = (ROOT / "skills" / "skinsuit" / "digest.md").read_text(encoding="utf-8")
 
 
@@ -226,8 +227,19 @@ class FileGateTest(FileCase):
     def test_an_added_line_reaches_the_next_prompt_once(self):
         self.create(f"# Notes\n\n{HIT}\n")
         self.reply("Done.")
-        self.assertIn('  copula-substitute [en] -> Use is or has.\n    notes.md:3: "serves as"', self.context())
+        context = self.context()
+        self.assertIn("skinsuit: the lines that your last turn added to files broke these rules:\n"
+                      '  copula-substitute [en] -> Use is or has.\n    notes.md:3: "serves as"', context)
+        self.assertNotIn("your last reply", context)
         self.assertIsNone(self.prompt())
+
+    def test_a_reply_only_family_hits_the_reply_and_not_the_files(self):
+        self.settings({"files": "remind", "families": {"em-dash": "reply-only"}})
+        self.create(f"{DASH}\n")
+        self.reply(DASH)
+        context = self.context()
+        self.assertIn("em-dash [en]: ", context)
+        self.assertNotIn("notes.md", context)
 
     def test_a_line_from_before_the_turn_is_not_listed(self):
         added = "The tool serves as a guide for the parser, and the module reads it for the checks."
@@ -399,7 +411,7 @@ FOUND = {"noun-stack": ["file path list"], "dropped-that": [], "inanimate-subjec
 
 
 @unittest.skipIf(os.name == "nt", "the fake runtime is a shell script")
-class ParserGateTest(HookBase):
+class ParserGateTest(FileCase):
     def ready(self, body="exit 0"):
         """Installed parser parts whose runtime is a shell script that runs body."""
         root = pathlib.Path(self.env["XDG_DATA_HOME"]) / "skinsuit" / "parser"
@@ -413,9 +425,16 @@ class ParserGateTest(HookBase):
     def results(self, suffix):
         return sorted((self.state / "claude" / "parser").glob(f"s1.*.{suffix}"))
 
-    def put_result(self, found):
-        (self.state / "claude" / "parser").mkdir(parents=True, exist_ok=True)
-        (self.state / "claude" / "parser" / "s1.abc.found.json").write_text(json.dumps([found]))
+    def contents(self, suffix):
+        return [json.loads(p.read_text(encoding="utf-8")) for p in self.results(suffix)]
+
+    def put_result(self, *found, labels=None):
+        """The findings of a finished job, with its labels; a job without labels comes from an older version."""
+        folder = self.state / "claude" / "parser"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "s1.abc.found.json").write_text(json.dumps(found))
+        if labels is not None:
+            (folder / "s1.abc.at.json").write_text(json.dumps(labels))
 
     def test_english_reply_starts_a_parse(self):
         self.ready()
@@ -427,12 +446,33 @@ class ParserGateTest(HookBase):
 
     def test_a_block_for_files_still_parses_the_reply(self):
         self.ready()
-        notes = pathlib.Path(self.tmp.name) / "notes.md"
-        notes.write_text(f"{HIT}\n")
-        self.hook("claude", "edit", payload={**at({**CLAUDE_CREATE, "tool_input": {**CLAUDE_CREATE["tool_input"], "content": HIT}}, notes),
-                                             "session_id": "s1", "cwd": self.tmp.name})
+        self.create(f"{HIT}\n")
         self.assertEqual(json.loads(self.reply(EN_STACK).stdout)["decision"], "block")
-        self.assertEqual([json.loads(r.read_text(encoding="utf-8")) for r in self.results("reply")], [[EN_STACK]])
+        self.assertEqual(self.contents("reply"), [[EN_STACK, HIT]])
+        self.assertEqual(self.contents("at.json"), [[None, "notes.md"]])
+        self.assertEqual(self.log()[-1]["parse"], 2)
+
+    def test_an_edit_of_an_english_file_parses_only_its_added_lines(self):
+        self.ready()
+        self.patch(f"# Notes\n\n{HIT}\n{EN_STACK}\n", [EN_STACK])
+        self.reply("OK.")
+        self.assertEqual(self.contents("reply"), [[EN_STACK]])
+        self.assertEqual(self.contents("at.json"), [["notes.md"]])
+
+    def test_a_french_file_is_not_parsed(self):
+        self.ready()
+        self.create(f"{FR}\n")
+        self.reply("OK.")
+        self.assertEqual(self.results("reply"), [])
+
+    def test_a_reply_only_parser_family_leaves_the_files_out(self):
+        self.ready()
+        self.settings({"files": "remind", "families": {
+            "noun-stack": "reply-only", "dropped-that": "off", "inanimate-subject": "off", "long-gaps": "off"}})
+        self.create(f"{EN_STACK}\n")
+        self.reply(EN_STACK)
+        self.assertEqual(self.contents("reply"), [[EN_STACK]])
+        self.assertEqual(self.contents("at.json"), [[None]])
 
     def test_a_reply_with_the_top_score_in_english_starts_a_parse(self):
         self.ready()
@@ -461,9 +501,10 @@ class ParserGateTest(HookBase):
 
     def test_a_reply_without_prose_starts_no_runtime(self):
         self.ready()
-        path = self.state / "claude" / "s1.json"
-        path.parent.mkdir(parents=True)
-        self.assertFalse(hook.start_parse(path, "```\ncode\n```\n", (None, None)))
+        # The marker families read a table row, and the parser leaves it out.
+        self.reply(f"| {EN_STACK} |\n")
+        self.assertEqual(self.log()[-1]["top"], "en")
+        self.assertNotIn("parse", self.log()[-1])
         self.assertEqual(self.results("reply"), [])
 
     def test_parser_only_hits_reach_the_next_prompt_once(self):
@@ -471,6 +512,19 @@ class ParserGateTest(HookBase):
         out = self.prompt()
         self.assertIn('noun-stack: "file path list" -> Break the stack', out["hookSpecificOutput"]["additionalContext"])
         self.assertEqual(self.results("found.json"), [])
+        self.assertIsNone(self.prompt())
+
+    def test_a_file_hit_of_the_parser_lists_its_path(self):
+        self.put_result(FOUND, FOUND, labels=[None, "notes.md"])
+        context = self.prompt()["hookSpecificOutput"]["additionalContext"]
+        self.assertIn('your last reply broke these rules. Fix them in this reply:\n  noun-stack: "file path list" -> Break', context)
+        self.assertIn("the lines that your last turn added to files broke these rules:\n  noun-stack -> Break the stack", context)
+        self.assertIn('\n    notes.md: "file path list"', context)
+        self.assertEqual(self.results("at.json"), [])
+
+    def test_a_reply_only_parser_family_drops_the_hits_of_files(self):
+        self.settings({"families": {"noun-stack": "reply-only"}})
+        self.put_result(FOUND, labels=["notes.md"])
         self.assertIsNone(self.prompt())
 
     def test_a_finding_list_is_cut_to_three_and_200_characters(self):
@@ -504,11 +558,12 @@ class ParserGateTest(HookBase):
     def test_unread_reply_is_deleted_and_counted(self):
         folder = self.state / "claude" / "parser"
         folder.mkdir(parents=True)
-        for name, age in (("s1.abc.reply", hook.STALE + 60), ("s1.def.reply", 0)):
+        for name, age in (("s1.abc.reply", hook.STALE + 60), ("s1.abc.at.json", hook.STALE + 60), ("s1.def.reply", 0)):
             (folder / name).write_text("text")
             os.utime(folder / name, (time.time() - age,) * 2)
         self.prompt()
         self.assertEqual([p.name for p in folder.glob("*.reply")], ["s1.def.reply"])
+        self.assertEqual(list(folder.glob("*.at.json")), [])
         self.assertEqual(self.log()[-1]["stale"], 1)
 
     def test_failed_parse_start_keeps_the_regex_hits(self):
@@ -531,6 +586,19 @@ class ParserGateTest(HookBase):
         out = self.prompt()
         self.assertIn("noun-stack", out["hookSpecificOutput"]["additionalContext"])
         self.assertIsNone(self.prompt())
+
+    def test_parse_round_trip_of_a_file(self):
+        if not PARSER_DATA:
+            self.skipTest("needs the parser parts: SKINSUIT_TEST_PARSER_DATA")
+        self.env["XDG_DATA_HOME"] = PARSER_DATA
+        self.settings({"files": "remind"})
+        self.create(f"# Notes\n\n{EN_STACK}\n")
+        self.reply("OK.")
+        deadline = time.time() + 120
+        while not self.results("found.json") and time.time() < deadline:
+            time.sleep(0.2)
+        context = self.context()
+        self.assertRegex(context, r'added to files broke these rules:\n(.*\n)*  noun-stack -> .*\n    notes\.md: "')
 
 
 class ParserFetchTest(unittest.TestCase):

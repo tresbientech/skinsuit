@@ -361,6 +361,36 @@ class ParserFamiliesTest(LoadCase):
             self.load({"markers": {"en": ["mine.txt"]}}, marker_list=family)
 
 
+class ReplyOnlyTest(LoadCase):
+    """reply-only: a family is off for the lines that a turn adds to files, and keeps its default action for replies."""
+
+    def names(self, settings, key):
+        return {(f["name"], f["lang"], f["action"]) for f in settings[key]}
+
+    def test_a_marker_family_keeps_its_default_action_for_replies(self):
+        settings = self.load({"families": {"em-dash": "reply-only"}})
+        self.assertIn(("em-dash", "en", "remind"), self.names(settings, "families"))
+        self.assertNotIn("em-dash", {name for name, _, _ in self.names(settings, "file_families")})
+        self.assertIn(("x-means-y", "fr", "block"), self.names(settings, "file_families"))
+
+    def test_a_parser_family_stays_on_for_replies(self):
+        settings = self.load({"families": {"noun-stack": "reply-only"}})
+        self.assertIn("noun-stack", settings["parser"])
+        self.assertNotIn("noun-stack", settings["file_parser"])
+
+    def test_a_project_file_overrides_the_user_file(self):
+        user = self.dir / "config" / "skinsuit" / "config.json"
+        user.parent.mkdir(parents=True)
+        user.write_text(json.dumps({"families": {"em-dash": "reply-only", "noun-stack": "reply-only"}}))
+        settings = self.load({"families": {"em-dash": "remind", "noun-stack": "remind"}})
+        self.assertIn("em-dash", {name for name, _, _ in self.names(settings, "file_families")})
+        self.assertIn("noun-stack", settings["file_parser"])
+
+    def test_an_unknown_family_names_its_file(self):
+        with self.assertRaisesRegex(ValueError, r"\.skinsuit\.json: unknown family 'nope'"):
+            self.load({"families": {"nope": "reply-only"}})
+
+
 class FamilyNamesTest(LoadCase):
     """A family setting names a family without its language and covers every language of that name."""
 

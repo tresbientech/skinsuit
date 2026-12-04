@@ -5,7 +5,7 @@ then the first .skinsuit.json from the working folder upward. A later file
 overrides `families`, `gate` and `files`; the lists of `markers` and `digest` add up.
 `markers` has one list of files per language, or per `any`.
 
-{"markers": {"en": ["my-markers.txt"]}, "families": {"em-dash": "off"}, "digest": "my-rules.md", "gate": "block", "files": "ask"}
+{"markers": {"en": ["my-markers.txt"]}, "families": {"em-dash": "reply-only"}, "digest": "my-rules.md", "gate": "block", "files": "ask"}
 
 settings files ask|fix|remind    save the answer for the hits in files, in the user file
 """
@@ -20,7 +20,8 @@ import markers
 import parser_families
 
 TYPES = {"markers": dict, "families": dict, "digest": str, "gate": str, "files": str}
-ACTIONS = ("remind", "block", "off")
+# reply-only turns a family off for the lines that a turn adds to files, and keeps its default action for replies.
+ACTIONS = ("remind", "block", "off", "reply-only")
 GATES = ("remind", "block")
 # What the Gate does on a hit in the lines that a turn added to a file.
 FILES = ("ask", "fix", "remind")
@@ -130,12 +131,12 @@ def load(cwd):
     by_name = {}
     for f in loaded:
         by_name.setdefault(f["name"], []).append(f)
-    actions, parser_off = {}, set()
+    actions, parser_actions = {}, {}
     for path, name, action in choices:
         if name in parser_families.FAMILIES:
             if action == "block":
                 raise ValueError(f"{path}: family {name!r} cannot block: the hits of the parser only remind.")
-            (parser_off.add if action == "off" else parser_off.discard)(name)
+            parser_actions[name] = action
             continue
         if name not in by_name:
             hint = f": a family has no language suffix, use {name[:-3]!r}" if name.endswith("-fr") else ""
@@ -145,15 +146,24 @@ def load(cwd):
                 if not f["block"]:
                     raise ValueError(f"{path}: family {name!r} cannot block: its marker list in {f['lang']!r} does not set Block to true.")
         actions[name] = action
-    families = [{**f, "action": actions.get(f["name"], "block" if f["block"] else "remind")} for f in loaded]
+    families, file_families = [], []
+    for f in loaded:
+        chosen = actions.get(f["name"])
+        if chosen == "off":
+            continue
+        families.append({**f, "action": chosen if chosen in ("block", "remind") else "block" if f["block"] else "remind"})
+        if chosen != "reply-only":
+            file_families.append(families[-1])
     return {
         "exceptions": tuple(p for f in loaded for p in f["exceptions"]),
-        "families": [f for f in families if f["action"] != "off"],
+        "families": families,
+        "file_families": file_families,
         "stopwords": (*markers.STOPWORDS, *words),
         "digest": digest,
         "gate": gate,
         "files": file_mode,
-        "parser": [name for name in parser_families.FAMILIES if name not in parser_off],
+        "parser": [name for name in parser_families.FAMILIES if parser_actions.get(name) != "off"],
+        "file_parser": [name for name in parser_families.FAMILIES if parser_actions.get(name) not in ("off", "reply-only")],
     }
 
 

@@ -157,9 +157,10 @@ def labelled(hits):
     return [{**h, "family": markers.label(h)} for h in hits]
 
 
-def reply_prose(text):
-    """The reply as one text for one parse: the limits of long-gaps were measured on whole replies."""
-    return "\n\n".join(p for p in (governed.prose(section) for _, section in governed.sections(text)) if p)
+def prose(text, keep=None):
+    """A reply, or the kept lines of a file, as one text for one parse: the limits of long-gaps were measured on whole
+    replies."""
+    return "\n\n".join(p for p in (governed.prose(section) for _, section in governed.sections(text, keep)) if p)
 
 
 def findings(found, families):
@@ -170,23 +171,23 @@ def findings(found, families):
     ]
 
 
-def start_parse(path, text, installed):
-    """Write the prose of the reply next to the state of its session and start the parser runtime on it, without a wait.
+def private(path, data):
+    """Write data as JSON that only the owner may read: it has the reply or the lines of a file. A host can send a
+    lone surrogate."""
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8", errors="replace") as f:
+        json.dump(data, f, ensure_ascii=False)
 
-    False when the reply has no prose, so that no runtime starts.
-    """
-    prose = reply_prose(text)
-    if not prose:
-        return False
+
+def start_parse(path, texts, installed):
+    """Start the parser runtime, without a wait, on the texts: (at, prose) pairs, with at None for the reply and the
+    file name for a file. The labels go next to the texts, since the runtime writes the findings of each text in order."""
     folder = path.parent / "parser"
     folder.mkdir(mode=0o700, exist_ok=True)
     name = f"{path.stem}.{uuid.uuid4().hex}"
     reply, out = folder / f"{name}.reply", folder / f"{name}.found.json"
-    # The file has the reply, so only the owner may read it. A host can send a lone surrogate.
-    with os.fdopen(os.open(reply, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8", errors="replace") as f:
-        json.dump([prose], f, ensure_ascii=False)
+    private(folder / f"{name}.at.json", [at for at, _ in texts])
+    private(reply, [text for _, text in texts])
     parser_parts.spawn(parser_parts.command(installed, reply, out), state_dir() / "parser.log")
-    return True
 
 
 def parsed_hits(path, settings, entry):
@@ -197,12 +198,20 @@ def parsed_hits(path, settings, entry):
         # A reply that no job took within STALE: the runtime did not start, or died.
         if reply_age is not None and reply_age > STALE:
             reply.unlink(missing_ok=True)
+            reply.with_suffix(".at.json").unlink(missing_ok=True)
             entry["stale"] = entry.get("stale", 0) + 1
     hits = []
     for result in sorted(folder.glob(f"{path.stem}.*.found.json")):
-        [found] = json.loads(result.read_text(encoding="utf-8"))
-        hits += findings(found, settings["parser"])
+        labels = result.with_name(result.name.replace(".found.json", ".at.json"))
+        # A job that the version before the parse of files started has no labels, and its one text is a reply.
+        ats = json.loads(labels.read_text(encoding="utf-8")) if labels.is_file() else [None]
+        for at, found in zip(ats, json.loads(result.read_text(encoding="utf-8")), strict=True):
+            if at is None:
+                hits += findings(found, settings["parser"])
+            else:
+                hits += [{**h, "at": at} for h in findings(found, settings["file_parser"])]
         result.unlink()
+        labels.unlink(missing_ok=True)
     return hits
 
 
@@ -284,22 +293,27 @@ def on_edit(host, payload, path, entry):
 
 
 def file_hits(path, settings):
-    """Every marker hit on the lines that the edits of the turn added, each with its file and line in `at`.
+    """Every marker hit on the lines that the edits of the turn added, each with its file and line in `at`, and the
+    (name, prose) of those lines in each English file, for the parser.
 
     A hit counts on the line where it starts. A line counts while its text is one of the added texts of its file.
     Unlike a reply, which the model rewrites whole, a file gets each of its hits listed, so that a fix reaches each line.
     """
-    hits = []
+    hits, texts = [], []
+    scan = {**settings, "families": settings["file_families"]}
     for file, (name, added) in edits.take(edits.journal(path)).items():
         # A later call of the turn can move or delete the file.
         if not file.is_file():
             continue
         text = file.read_text(encoding="utf-8", errors="replace")
-        source = edits.lines(text)
-        language, _, found = markers.scan(text, settings)
-        kept = [h for h in markers.distinct(found, language) if source[h["line"] - 1] in added]
-        hits += [{**h, "family": markers.label(h), "at": f'{name}:{h["line"]}'} for h in kept]
-    return hits
+        keep = {number for number, line in enumerate(edits.lines(text), 1) if line in added}
+        language, top, found = markers.scan(text, scan)
+        hits += [{**h, "family": markers.label(h), "at": f'{name}:{h["line"]}'}
+                 for h in markers.distinct(found, language) if h["line"] in keep]
+        lines = prose(text, keep) if top == "en" and settings["file_parser"] else ""
+        if lines:
+            texts.append((name, lines))
+    return hits, texts
 
 
 def reply_hits(text, settings, entry):
@@ -322,10 +336,10 @@ def on_reply(host, payload, path, entry, settings):
         return None
     message = {}
     try:
-        files = file_hits(path, settings)
+        files, texts = file_hits(path, settings)
         entry["file_hits"] = len(files)
     except Exception as e:  # a broken journal or file leaves the check of the reply working
-        files = []
+        files, texts = [], []
         entry["files_error"] = f"{type(e).__name__}: {e}"
         message = {"systemMessage": f"skinsuit: the check of the edited files failed: {e}. Log: {state_dir() / 'hook.log'}"}
     text = payload.get(HOSTS[host]["reply"])
@@ -352,12 +366,16 @@ def on_reply(host, payload, path, entry, settings):
     else:
         state["pending"] += hits + files
     write_state(path, state)
-    # The parse of a reply that stays in front of the user adds its hits to the next prompt.
-    installed = parser_parts.parts() if top == "en" and settings["parser"] and not (block and rewrite) else None
+    # The parse of a reply that stays in front of the user, and of the added lines of files, adds its hits to the
+    # next prompt.
+    reply = prose(text) if top == "en" and settings["parser"] and not (block and rewrite) else ""
+    texts = ([(None, reply)] if reply else []) + texts
+    installed = parser_parts.parts() if texts else None
     if installed:
         try:
-            entry["parse"] = start_parse(path, text, installed)
-        except OSError as e:  # the regex hits are saved above; the parse skips this reply
+            start_parse(path, texts, installed)
+            entry["parse"] = len(texts)
+        except OSError as e:  # the regex hits are saved above; the parse skips this turn
             entry["parse_error"] = f"{type(e).__name__}: {e}"
     return message or None
 
@@ -384,8 +402,13 @@ def on_prompt(host, payload, path, entry, settings):
     write_state(path, state)
     if not hits:
         return None
-    text = "skinsuit: your last reply broke these rules. Fix them in this reply:\n" + listing(hits)
-    return context(host, "prompt", text)
+    replies, files = [h for h in hits if "at" not in h], [h for h in hits if "at" in h]
+    parts = []
+    if replies:
+        parts.append("skinsuit: your last reply broke these rules. Fix them in this reply:\n" + listing(replies))
+    if files:
+        parts.append("skinsuit: the lines that your last turn added to files broke these rules:\n" + listing(files))
+    return context(host, "prompt", "\n\n".join(parts))
 
 
 EVENTS = {"session-start": on_session_start, "reply": on_reply, "prompt": on_prompt}

@@ -136,16 +136,19 @@ def flat(text):
     return norm("\n".join(out)), source
 
 
-def sections(text):
+def sections(text, keep=None):
     """(first line, text) of each section under a heading, for the parser.
 
     Inline code is the word CODE, since a code span can be the subject of a
     sentence. A run of exempt lines is one empty line, so that the paragraphs
-    around it stay apart. A section without text is left out.
+    around it stay apart. A section without text is left out. With keep, a set
+    of line numbers, a prose line outside it counts as an exempt line.
     """
     lines = text.replace("\r\n", "\n").split("\n")
     found, previous = [(1, [])], "prose"
     for number, (line, kind) in enumerate(zip(lines, classify(lines)), 1):
+        if keep is not None and kind == "prose" and number not in keep:
+            kind = "exempt"
         if kind == "heading":
             found.append((number, []))
         elif kind == "prose":

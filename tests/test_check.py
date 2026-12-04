@@ -49,6 +49,11 @@ class CheckTest(unittest.TestCase):
         out = self.run_check(self.write("a.md", HIT))
         self.assertEqual(out.returncode, 0, out.stdout)
 
+    def test_a_reply_only_family_still_hits_a_draft(self):
+        self.write(".skinsuit.json", '{"families": {"copula-substitute": "reply-only"}}')
+        out = self.run_check(self.write("a.md", HIT))
+        self.assertIn("a.md:3 copula-substitute [en]: serves as", out.stdout)
+
     def test_unknown_family_in_settings_exits_2(self):
         self.write(".skinsuit.json", '{"families": {"no-such-family": "off"}}')
         out = self.run_check(self.write("a.md", CLEAN))

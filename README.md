@@ -172,7 +172,9 @@ files under the folder of the session only. It leaves out the edits of a shell
 command and of another session. It also leaves out the edits of a subagent in
 Claude Code and Codex CLI. Gemini CLI does not mark the edits of a subagent, so
 the Gate checks them. Each file gets its own detected language, and the Gate
-lists each of its hits as `file:line`.
+lists each of its hits as `file:line`. In an English file, the parser also
+checks the added lines in the background. Each of its hits has the file and no
+line number. These hits join the reminder of the next prompt, and never block.
 
 With the setting `files`, you choose what the Gate does on a hit in a file:
 
@@ -238,13 +240,16 @@ skinsuit reads `~/.config/skinsuit/config.json`, then the first
   family, which keeps its `! Phrasing:` and `! Block:` lines. A file with a `! Script:`
   line and no `! Family:` line is a stopword file, and it adds its words to its
   language. It goes under the key of its own `! Lang:` line, never under `any`.
-- `families`: the action of a family: `remind`, `block` or `off`. The name has
+- `families`: the action of a family: `remind`, `block`, `off` or `reply-only`. The name has
   no language suffix and covers every language of that name: `"em-dash": "off"`
   turns off both the English and the French list. `block` needs `! Block: true`
   in every list of that name. With no setting, the flag of each list applies. The four
   families of the parser (`noun-stack`, `dropped-that`, `inanimate-subject` and
-  `long-gaps`) take `remind` or `off`. With all four off, the plugin neither
-  installs nor runs the parser.
+  `long-gaps`) take `remind`, `off` or `reply-only`. With all four off, the plugin neither
+  installs nor runs the parser. `reply-only` turns a family off for the lines
+  that a turn adds to files, and keeps its default action for replies. The
+  Gate applies it, and `skinsuit check` does not, since a draft can be a text
+  to post.
 - `digest`: a Markdown file to add before the Digest, in Claude Code, Codex CLI,
   and the installs for Cursor and Copilot CLI. Gemini CLI reads the Digest from
   the extension, without this file.
