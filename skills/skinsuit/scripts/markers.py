@@ -61,21 +61,22 @@ def plain(entry):
 
 
 def alternation(entries):
-    """One pattern for the plain entries (length, left, rest): the longest first, and one lookbehind
-    for adjacent entries that share it.
+    """The source of one pattern for the plain entries (length, left, rest): the longest first, and one
+    lookbehind for adjacent entries that share it.
 
-    The lookahead gives a match at every start, so overlapping entries both hit.
+    The lookahead gives a match at every start, so overlapping entries both hit. `scan` compiles the
+    source, because the hooks that scan no text load every list too, and the compile takes most of the load.
     """
     branches = []
     ordered = sorted(entries, key=lambda entry: -entry[0])
     for left, group in itertools.groupby(ordered, key=lambda entry: entry[1]):
         rests = [rest for _, _, rest in group]
         branches.append(f"{left}(?:{'|'.join(rests)})" if left else "|".join(rests))
-    return re.compile(f"(?=({'|'.join(branches)}))", re.IGNORECASE)
+    return f"(?i)(?=({'|'.join(branches)}))"
 
 
 def read_list(path, lang):
-    """The family of one marker list in that language, with its patterns compiled.
+    """The family of one marker list in that language, with its patterns.
 
     A person writes a user list (setting `markers`), so each line is checked,
     and an error names its line."""
@@ -270,7 +271,7 @@ def find(flat, lines, families, exceptions):
     for source, family in enumerate(families):
         found = {}
         for pattern, group in family["compiled"]:
-            for m in pattern.finditer(flat):
+            for m in re.compile(pattern).finditer(flat):
                 raw = m.group(group)
                 # A pattern that starts with \s can begin on a blank line above the hit.
                 start = m.start(group) + len(raw) - len(raw.lstrip())
