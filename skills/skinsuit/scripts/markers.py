@@ -50,28 +50,28 @@ def closed(char):
 
 
 def plain(entry):
-    """The lookbehind and the rest of the pattern of a normalized plain line.
+    """The lookbehind, the words and the lookahead of the pattern of a normalized plain line.
 
     An edge character of a script with spaces gets a word edge. A `*` stands for letters and marks, and a leading `*` starts at the start of a word.
     """
     words = r"\s+".join(re.escape(word).replace(r"\*", STAR) for word in entry.split())
     left = f"(?<!{INSIDE})" if entry[0] == "*" or closed(entry[0]) else ""
     right = f"(?!{INSIDE})" if closed(entry[-1]) else ""
-    return left, words + right
+    return left, words, right
 
 
 def alternation(entries):
-    """The source of one pattern for the plain entries (length, left, rest): the longest first, and one
-    lookbehind for adjacent entries that share it.
+    """The source of one pattern for the plain entries (length, left, words, right): one lookbehind and
+    one lookahead per group of entries that share both, and the longest entry first in each group.
 
+    Each edge is a class of about 900 characters, so a group shares it in place of a copy per entry.
     The lookahead gives a match at every start, so overlapping entries both hit. `find` compiles the
-    source, because the hooks that scan no text load every list too, and the compile takes most of the load.
+    source, because the hooks that scan no text load every list too.
     """
     branches = []
-    ordered = sorted(entries, key=lambda entry: -entry[0])
-    for left, group in itertools.groupby(ordered, key=lambda entry: entry[1]):
-        rests = [rest for _, _, rest in group]
-        branches.append(f"{left}(?:{'|'.join(rests)})" if left else "|".join(rests))
+    ordered = sorted(entries, key=lambda entry: (entry[1], entry[3], -entry[0]))
+    for (left, right), group in itertools.groupby(ordered, key=lambda entry: (entry[1], entry[3])):
+        branches.append(f"{left}(?:{'|'.join(words for _, _, words, _ in group)}){right}")
     return f"(?i)(?=({'|'.join(branches)}))"
 
 
@@ -120,11 +120,11 @@ def read_list(path, lang):
             entry = governed.norm(entry).strip()
             if not entry.strip("*"):
                 fail("the pattern matches the empty string")
-            left, rest = plain(entry)
+            left, words, right = plain(entry)
             if exception:
-                family["exceptions"].append(re.compile(left + rest, re.IGNORECASE))
+                family["exceptions"].append(re.compile(left + words + right, re.IGNORECASE))
             else:
-                entries.append((len(entry), left, rest))
+                entries.append((len(entry), left, words, right))
     if entries:
         family["patterns"].insert(0, (alternation(entries), 1))
     for key in ("Family", "Phrasing"):
