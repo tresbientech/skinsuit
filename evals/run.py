@@ -56,7 +56,7 @@ MEAN_MARGIN = 1.0  # points of mean gap against the base, fixed before a run
 MODEL_MARGIN = 3.0  # points of gap on one model
 DRAWS = 1000  # draws of the bootstrap of the gaps
 FIELD = 16  # bits of one count in the packed counts of the bootstrap
-LABELS_PER_SIDE = 10  # answers to label per rubric item where the judges disagree, and as many where they agree
+LABELS_PER_ITEM = 5  # answers to label per rubric item, each with a disagreement of the two judges
 # The names of the environment variables that a CLI of a run gets: the shell, and the keys of the
 # providers. Nothing else of the environment of the operator reaches a model, such as the CLAUDE_*
 # variables of an agent shell. It covers the process environment only. The files of the real HOME,
@@ -709,14 +709,11 @@ def cell_problems(rows):
 
 
 def label_sample(rows, item, cases):
-    """The rows to label on item: LABELS_PER_SIDE where the two judges disagree and as many where
-    they agree, drawn with random.Random(0) from the rows whose case has the item."""
-    sides = ([], [])
-    for r in rows:
-        if item in cases[r["case"]]["rubric"] and set(JUDGES) <= set(r["judges"]):
-            sides[r["judges"]["vendor"]["items"][item] == r["judges"]["arbiter"]["items"][item]].append(r)
-    rng = random.Random(0)
-    return [r for side in sides for r in rng.sample(side, min(LABELS_PER_SIDE, len(side)))]
+    """The rows to label on item: LABELS_PER_ITEM rows where the two judges disagree, drawn with
+    random.Random(0) from the rows whose case has the item. A label there shows which judge is right."""
+    split = [r for r in rows if item in cases[r["case"]]["rubric"] and set(JUDGES) <= set(r["judges"])
+             and r["judges"]["vendor"]["items"][item] != r["judges"]["arbiter"]["items"][item]]
+    return random.Random(0).sample(split, min(LABELS_PER_ITEM, len(split)))
 
 
 def label(outs, items, spec, path, read=input):

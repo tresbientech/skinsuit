@@ -114,9 +114,8 @@ when a pair repeats, or when the parser is not installed.
 It also prints the share of rubric items that get the same verdict from the
 arbiter and from each vendor judge.
 
-`label` picks 20 answers per rubric item from the folders, with
-`random.Random(0)`: 10 answers with a disagreement of the two judges, and 10
-answers with the same verdict from both.
+`label` picks 5 answers per rubric item from the folders, with
+`random.Random(0)`, among the answers with a disagreement of the two judges.
 For each answer, it prints the task, the answer and the rubric item, and reads
 `y`, `n` or `q`. It never prints the model, the arm or the verdicts. It
 appends each label to FILE with the verdicts of both judges, and skips the

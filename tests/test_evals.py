@@ -286,11 +286,10 @@ class LabelTest(unittest.TestCase):
                                "arbiter": {"by": "claude:k", "items": {"facts-only": arbiter}}}}
         return [row(n, True, n % 2 == 0) for n in range(30)]
 
-    def test_sample_takes_as_many_disagreements_as_agreements(self):
+    def test_sample_takes_only_disagreements(self):
         picked = run.label_sample(self.rows(), "facts-only", {"B01": SPEC["cases"][0]})
-        self.assertEqual(len(picked), 2 * run.LABELS_PER_SIDE)
-        same = [r["judges"]["vendor"]["items"]["facts-only"] == r["judges"]["arbiter"]["items"]["facts-only"] for r in picked]
-        self.assertEqual(same.count(True), run.LABELS_PER_SIDE)
+        self.assertEqual(len(picked), run.LABELS_PER_ITEM)
+        self.assertTrue(all(not r["judges"]["arbiter"]["items"]["facts-only"] for r in picked))
         self.assertEqual(picked, run.label_sample(self.rows(), "facts-only", {"B01": SPEC["cases"][0]}))
 
     def test_labels_resume_and_count_the_matches_of_each_judge(self):
@@ -305,9 +304,9 @@ class LabelTest(unittest.TestCase):
             self.assertEqual(len(run.read_rows(path)), 2)
             with mock.patch("sys.stdout", new=io.StringIO()):
                 lines = run.label([out], ["facts-only"], SPEC, path, read=lambda _: "n")
-        # Two y on disagreements, where only the vendor says True, then n on the other 18.
-        self.assertEqual(lines, ["facts-only                 claude:k                     matches 8 of 20 labels",
-                                 "facts-only                 vibe:j                       matches 2 of 20 labels"])
+        # The vendor says True and the arbiter False on each sampled row: two y, then three n.
+        self.assertEqual(lines, ["facts-only                 claude:k                     matches 3 of 5 labels",
+                                 "facts-only                 vibe:j                       matches 2 of 5 labels"])
 
 
 class ArgumentsTest(unittest.TestCase):
