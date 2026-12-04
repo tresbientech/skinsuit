@@ -114,6 +114,21 @@ class FrozenTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertEqual(Side(self, [str(EXE)], TREE).run("unknown").returncode, 2)
 
+    def test_the_command_in_the_question_saves_the_answer(self):
+        side, folder = Side(self, [str(EXE), "hook", "claude"], TREE), pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        (folder / "notes.md").write_text(DRAFT, encoding="utf-8")
+        create = hosts.at(hosts.CLAUDE_CREATE, folder / "notes.md")
+        create = {**create, "tool_input": {**create["tool_input"], "content": DRAFT}, "cwd": str(folder)}
+        self.assertEqual(side.run("edit", stdin=json.dumps(create)).returncode, 0)
+        reason = json.loads(side.run("reply", stdin=json.dumps({**CLAUDE_STOP, "last_assistant_message": "Done.", "cwd": str(folder)})).stdout)["reason"]
+        command = reason.split("For never ask, run `")[1].split("`")[0]
+        # The model of Claude Code runs it in Bash, Git Bash on Windows; shutil.which finds that one first on the PATH of CI.
+        result = subprocess.run([shutil.which("bash"), "-c", command], capture_output=True, text=True, env=side.env, cwd=folder)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        user = pathlib.Path(side.env["XDG_CONFIG_HOME"]) / "skinsuit" / "config.json"
+        self.assertEqual(json.loads(user.read_text(encoding="utf-8")), {"files": "remind"})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -119,8 +119,8 @@ def load(cwd):
                 fail(f"gate {data['gate']!r} is not one of {', '.join(GATES)}")
             gate = data["gate"]
         if "files" in data:
-            if data["files"] not in FILES:
-                fail(f"files {data['files']!r} is not one of {', '.join(FILES)}")
+            if files_problem(data["files"]):
+                fail(files_problem(data["files"]))
             file_mode = data["files"]
 
     for path, lang in keys:
@@ -157,11 +157,17 @@ def load(cwd):
     }
 
 
+def files_problem(value):
+    """The error for a value of `files`, or None when it is valid."""
+    return None if value in FILES else f"files {value!r} is not one of {', '.join(FILES)}"
+
+
 def save_files(value):
     """Set `files` in the user settings file, keep its other keys, and return its path."""
-    if value not in FILES:
-        raise ValueError(f"files {value!r} is not one of {', '.join(FILES)}")
-    path = user_path()
+    if files_problem(value):
+        raise ValueError(files_problem(value))
+    # The user file can be a link into a folder of dotfiles: the rename goes next to its target.
+    path = user_path().resolve()
     data = {}
     if path.is_file():
         try:
@@ -172,11 +178,11 @@ def save_files(value):
             raise ValueError(f"{path}: the settings must be a JSON object, so the file stays as it is")
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_name(f".{uuid.uuid4().hex}.json")
-    temp.write_text(json.dumps({**data, "files": value}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     try:
+        temp.write_text(json.dumps({**data, "files": value}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         os.replace(temp, path)
-    except OSError:  # on Windows, a hook that reads the file at that moment holds it open
-        temp.unlink()
+    except OSError:  # a full disk, or on Windows a hook that has the file open at that moment
+        temp.unlink(missing_ok=True)
         raise
     return path
 

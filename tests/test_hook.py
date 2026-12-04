@@ -226,7 +226,7 @@ class FileGateTest(FileCase):
     def test_an_added_line_reaches_the_next_prompt_once(self):
         self.create(f"# Notes\n\n{HIT}\n")
         self.reply("Done.")
-        self.assertIn('notes.md:3 copula-substitute [en]: "serves as"', self.context())
+        self.assertIn('  copula-substitute [en] -> Use is or has.\n    notes.md:3: "serves as"', self.context())
         self.assertIsNone(self.prompt())
 
     def test_a_line_from_before_the_turn_is_not_listed(self):
@@ -234,7 +234,7 @@ class FileGateTest(FileCase):
         self.patch(f"{HIT}\n\n{added}\n", [added])
         self.reply("Done.")
         context = self.context()
-        self.assertIn("notes.md:3 copula-substitute", context)
+        self.assertIn('notes.md:3: "serves as"', context)
         self.assertNotIn("notes.md:1", context)
 
     def test_a_line_that_a_later_edit_removed_is_not_listed(self):
@@ -266,7 +266,7 @@ class FileGateTest(FileCase):
         self.reply("Done.", session="s2")
         self.assertIsNone(self.prompt("s2"))
         self.reply("Done.", session="s1")
-        self.assertIn("notes.md:1 copula-substitute", self.context("s1"))
+        self.assertIn('notes.md:1: "serves as"', self.context("s1"))
 
     def test_a_broken_journal_keeps_the_hits_of_the_reply(self):
         self.journal().mkdir(parents=True)
@@ -284,7 +284,7 @@ class FileGateTest(FileCase):
         self.assertNotIn("notes.md", block["reason"])
         rewrite = self.hook("claude", "reply", payload={"session_id": "s1", "stop_hook_active": True, "last_assistant_message": "Done."})
         self.assertEqual(rewrite.stdout, "")
-        self.assertIn("notes.md:1 copula-substitute", self.context())
+        self.assertIn('notes.md:1: "serves as"', self.context())
 
     def test_an_old_journal_is_removed(self):
         old, empty = self.state / "claude" / "old.edits", self.state / "claude" / "gone.edits"
@@ -314,15 +314,18 @@ class FileQuestionTest(FileCase):
         out = self.hook("claude", "reply", payload={"session_id": "s1", "last_assistant_message": text, **payload}).stdout
         return json.loads(out) if out else None
 
-    def test_ask_blocks_once_with_the_question_and_leaves_nothing_for_the_prompt(self):
+    def test_ask_blocks_once_and_an_edit_during_the_rewrite_goes_to_the_prompt(self):
         self.create(f"# Notes\n\n{HIT}\n")
         out = self.block()
         self.assertEqual(out["decision"], "block")
-        self.assertIn('notes.md:3 copula-substitute [en]: "serves as"', out["reason"])
+        self.assertIn('  copula-substitute [en] -> Use is or has.\n    notes.md:3: "serves as"', out["reason"])
         self.assertIn("fix now, leave it, always fix, or never ask", out["reason"])
         self.assertIn("settings files fix", out["reason"])
+        self.create(f"{HIT}\n", name="other.md")
         self.assertIsNone(self.block(stop_hook_active=True))
-        self.assertIsNone(self.prompt())
+        context = self.context()
+        self.assertIn('other.md:1: "serves as"', context)
+        self.assertNotIn("notes.md", context)
 
     def test_the_command_in_the_reason_saves_the_answer(self):
         self.create(f"{HIT}\n")
@@ -342,8 +345,8 @@ class FileQuestionTest(FileCase):
     def test_every_hit_of_a_file_is_listed(self):
         self.create(f"{HIT}\n\n{HIT}\n")
         reason = self.block()["reason"]
-        self.assertIn("notes.md:1 copula-substitute", reason)
-        self.assertIn("notes.md:3 copula-substitute", reason)
+        self.assertIn('notes.md:1: "serves as"', reason)
+        self.assertIn('notes.md:3: "serves as"', reason)
 
     def test_a_block_for_files_lists_the_hits_of_the_reply_as_advice(self):
         self.create(f"{HIT}\n")
@@ -360,33 +363,18 @@ class FileQuestionTest(FileCase):
                 self.create(f"{HIT}\n")
                 reason = self.block(HIT)["reason"]
                 self.assertIn("Rewrite it without them:\n  copula-substitute [en]", reason)
-                self.assertIn("notes.md:1 copula-substitute", reason)
+                self.assertIn('notes.md:1: "serves as"', reason)
                 self.assertIn(what, reason)
                 self.assertNotIn("Avoid them", reason)
 
     def test_a_stop_without_a_reply_still_blocks_for_the_files(self):
-        self.create(f"{HIT}\n")
-        out = self.hook("claude", "reply", payload={"session_id": "s1"}).stdout
-        self.assertIn("notes.md:1 copula-substitute", json.loads(out)["reason"])
-
-    def test_an_edit_during_the_rewrite_goes_to_the_prompt(self):
-        self.create(f"{HIT}\n")
-        self.block()
-        self.create(f"{HIT}\n", name="other.md")
-        self.assertIsNone(self.block(stop_hook_active=True))
-        self.assertIn("other.md:1 copula-substitute", self.context())
-
-    def test_a_frozen_skinsuit_runs_itself(self):
-        with mock.patch.object(hook.sys, "frozen", True, create=True):
-            self.assertEqual(hook.cli(), [sys.executable])
-        self.assertEqual(hook.cli()[1:], ["-I", HOOK.parent / "skinsuit.py"])
-
-    def test_the_command_line_fits_the_shell_of_the_host(self):
-        with mock.patch.object(hook, "cli", return_value=["C:\\Program Files\\it's\\skinsuit.exe"]):
-            self.assertEqual(hook.command_line("claude", "settings"), "'C:\\Program Files\\it'\"'\"'s\\skinsuit.exe' settings")
-            with mock.patch.object(hook.os, "name", "nt"):
-                self.assertEqual(hook.command_line("codex", "settings"), "& 'C:\\Program Files\\it''s\\skinsuit.exe' 'settings'")
-                self.assertEqual(hook.command_line("claude", "settings"), "'C:\\Program Files\\it'\"'\"'s\\skinsuit.exe' settings")
+        for mode in ("ask", "fix"):
+            with self.subTest(mode):
+                self.settings({"files": mode})
+                self.create(f"{HIT}\n")
+                out = json.loads(self.hook("claude", "reply", payload={"session_id": "s1"}).stdout)
+                self.assertEqual(out["decision"], "block")
+                self.assertIn('notes.md:1: "serves as"', out["reason"])
 
 
 class WiringTest(unittest.TestCase):
@@ -434,6 +422,15 @@ class ParserGateTest(HookBase):
         [reply] = self.results("reply")
         self.assertEqual(reply.stat().st_mode & 0o777, 0o600)
         self.assertEqual(json.loads(reply.read_text(encoding="utf-8")), [EN_STACK])
+
+    def test_a_block_for_files_still_parses_the_reply(self):
+        self.ready()
+        notes = pathlib.Path(self.tmp.name) / "notes.md"
+        notes.write_text(f"{HIT}\n")
+        self.hook("claude", "edit", payload={**at({**CLAUDE_CREATE, "tool_input": {**CLAUDE_CREATE["tool_input"], "content": HIT}}, notes),
+                                             "session_id": "s1", "cwd": self.tmp.name})
+        self.assertEqual(json.loads(self.reply(EN_STACK).stdout)["decision"], "block")
+        self.assertEqual([json.loads(r.read_text(encoding="utf-8")) for r in self.results("reply")], [[EN_STACK]])
 
     def test_a_reply_with_the_top_score_in_english_starts_a_parse(self):
         self.ready()

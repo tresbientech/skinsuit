@@ -70,7 +70,7 @@ class ConfigTest(unittest.TestCase):
         self.assertIn("unknown key 'gates'", json.loads(log[-1])["error"])
 
     def test_bad_values_are_reported(self):
-        for data, message in (({"gate": "stop"}, "gate 'stop'"), ({"files": "maybe"}, "files 'maybe'"),
+        for data, message in (({"gate": "stop"}, "gate 'stop'"), ({"files": "maybe"}, ".skinsuit.json: files 'maybe'"),
                               ({"families": {"em-dash": "never"}}, "action 'never'"),
                               ({"families": {"nope": "off"}}, "unknown family 'nope'"), ({"markers": ["x.json"]}, "markers must be a JSON dict"),
                               ({"markers": {"en": ["missing.json"]}}, "markers 'en' file missing.json"), ("[1]", "JSON object"),
@@ -324,7 +324,20 @@ class FilesSettingTest(LoadCase):
     def test_other_arguments_print_the_usage(self):
         for args in ((), ("files",), ("gate", "block"), ("files", "fix", "now")):
             with self.subTest(args):
-                self.assertEqual(self.settings(*args).returncode, 2)
+                result = self.settings(*args)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("settings files ask|fix|remind", result.stderr)
+
+    @unittest.skipIf(os.name == "nt", "a symlink needs a privilege on Windows")
+    def test_the_command_writes_through_a_symlink(self):
+        dotfiles = self.dir / "dotfiles" / "config.json"
+        dotfiles.parent.mkdir()
+        dotfiles.write_text('{"gate": "block"}')
+        self.user().parent.mkdir(parents=True)
+        self.user().symlink_to(dotfiles)
+        self.assertEqual(self.settings("files", "fix").returncode, 0)
+        self.assertTrue(self.user().is_symlink())
+        self.assertEqual(json.loads(dotfiles.read_text()), {"gate": "block", "files": "fix"})
 
 
 class ParserFamiliesTest(LoadCase):

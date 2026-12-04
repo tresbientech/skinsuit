@@ -139,8 +139,17 @@ def digest(settings):
 
 
 def listing(hits):
+    """One line per hit of a reply. The hits of files, which have `at`, come under their family, whose phrasing
+    is printed once, since a long file can have many."""
     # A marker list of the project can set the phrasing, so its length is capped.
-    return "\n".join(f'  {h["family"]}: "{h["found"]}" -> {h["phrasing"][:200]}' for h in hits)
+    lines = [f'  {h["family"]}: "{h["found"]}" -> {h["phrasing"][:200]}' for h in hits if "at" not in h]
+    families = {}
+    for h in hits:
+        if "at" in h:
+            families.setdefault((h["family"], h["phrasing"][:200]), []).append(f'    {h["at"]}: "{h["found"]}"')
+    for (family, phrasing), places in families.items():
+        lines += [f"  {family} -> {phrasing}", *places]
+    return "\n".join(lines)
 
 
 def labelled(hits):
@@ -207,7 +216,8 @@ def command_line(host, *args):
     argv = [str(a) for a in (*cli(), *args)]
     # Claude Code runs Git Bash on Windows; Codex and Gemini CLI run PowerShell there.
     if os.name == "nt" and host != "claude":
-        return "& " + " ".join("'" + a.replace("'", "''") + "'" for a in argv)
+        # PowerShell ends a quoted string on any of these four quotes too, and reads a doubled one as one.
+        return "& " + " ".join("'" + re.sub("(['‘’‚‛])", r"\1\1", a) + "'" for a in argv)
     return shlex.join(argv)
 
 
@@ -274,7 +284,7 @@ def on_edit(host, payload, path, entry):
 
 
 def file_hits(path, settings):
-    """Every marker hit on the lines that the edits of the turn added, each labelled with its file and line.
+    """Every marker hit on the lines that the edits of the turn added, each with its file and line in `at`.
 
     A hit counts on the line where it starts. A line counts while its text is one of the added texts of its file.
     Unlike a reply, which the model rewrites whole, a file gets each of its hits listed, so that a fix reaches each line.
@@ -288,7 +298,7 @@ def file_hits(path, settings):
         source = edits.lines(text)
         language, _, found = markers.scan(text, settings)
         kept = [h for h in markers.distinct(found, language) if source[h["line"] - 1] in added]
-        hits += [{**h, "family": f'{name}:{h["line"]} {markers.label(h)}'} for h in kept]
+        hits += [{**h, "family": markers.label(h), "at": f'{name}:{h["line"]}'} for h in kept]
     return hits
 
 
@@ -328,17 +338,19 @@ def on_reply(host, payload, path, entry, settings):
     ask = settings["files"] != "remind" and files
     # After a block, the host sets the active flag on the next Stop, which then only reminds. That Stop comes before
     # any prompt, so pending keeps the hits that the reason leaves out.
-    if (rewrite or ask) and not payload.get(HOSTS[host]["active"]):
+    block = (rewrite or ask) and not payload.get(HOSTS[host]["active"])
+    if block:
         state["pending"] += [] if ask else files
-        write_state(path, state)
         entry["block"] = len(blocked) if rewrite else 0
         entry["file_block"] = len(files) if ask else 0
         # A reply that is not rewritten stays in front of the user, so its hits are advice for the next reply.
         reason = block_reason(host, blocked if rewrite else [], [] if rewrite else hits, files if ask else [], settings["files"])
-        return {"decision": HOSTS[host]["decision"], "reason": reason, **message}
-    state["pending"] += hits + files
+        message = {"decision": HOSTS[host]["decision"], "reason": reason, **message}
+    else:
+        state["pending"] += hits + files
     write_state(path, state)
-    installed = parser_parts.parts() if top == "en" and settings["parser"] else None
+    # The parse of a reply that stays in front of the user adds its hits to the next prompt.
+    installed = parser_parts.parts() if top == "en" and settings["parser"] and not (block and rewrite) else None
     if installed:
         try:
             entry["parse"] = start_parse(path, text, installed)
