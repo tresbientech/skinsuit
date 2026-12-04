@@ -168,8 +168,26 @@ Gate checks only those lines. It reads the whole file, so that it parses a
 fence or front matter in context. When a later edit of the turn changes or
 removes a line, that line drops out. The Gate checks the files under the folder of the session
 only. It leaves out the edits of a subagent, of a shell command and of another
-session. Each file gets its own detected language, and its hits join the
-reminder of the next prompt as `file:line`.
+session. Each file gets its own detected language, and the Gate lists each of
+its hits as `file:line`.
+
+With the setting `files`, you choose what the Gate does on a hit in a file:
+
+- `ask`, the default: the Gate stops the turn once. The model shows the hits
+  and asks you to pick one of four answers: fix now, leave it, always fix, or
+  never ask.
+- `fix`: the Gate stops the turn once, and the model fixes the lines.
+- `remind`: the hits join the reminder of the next prompt.
+
+For "always fix" and "never ask", the model runs this command, which saves
+`fix` or `remind` in the settings file of your user:
+
+```sh
+executables/<target>/skinsuit settings files fix
+```
+
+A turn that the Gate stops for a file gets the hits of its reply in the same
+message, to avoid in the next reply.
 
 A family can block only when its marker list has the line `! Block: true`. The
 shipped families set it when they hit text written by people once per 10,000
@@ -193,14 +211,16 @@ The hooks write their state, their log and the last payload of each event in
 
 skinsuit reads `~/.config/skinsuit/config.json`, then the first
 `.skinsuit.json` from the working folder upward. A later file overrides
-`families` and `gate`. The lists of `markers` and the values of `digest` add up.
+`families`, `gate` and `files`. The lists of `markers` and the values of
+`digest` add up.
 
 ```json
 {
   "markers": {"en": ["my-markers.txt"], "any": ["my-any.txt"]},
   "families": {"em-dash": "off", "copula-substitute": "remind"},
   "digest": "my-rules.md",
-  "gate": "block"
+  "gate": "block",
+  "files": "ask"
 }
 ```
 
@@ -224,6 +244,10 @@ skinsuit reads `~/.config/skinsuit/config.json`, then the first
   and the installs for Cursor and Copilot CLI. Gemini CLI reads the Digest from
   the extension, without this file.
 - `gate`: `remind` or `block`.
+- `files`: `ask`, `fix` or `remind`, for the hits in the lines that a turn adds
+  to files. `skinsuit settings files VALUE` writes it in the user file only. When
+  a `.skinsuit.json` sets another value, the command prints the value that
+  applies in the folder.
 
 An error in a settings file shows as a message in the session. A
 `.skinsuit.json` in a project can add text to the context of the model, like

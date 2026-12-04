@@ -180,8 +180,14 @@ class HookTest(HookBase):
         self.assertEqual(result.returncode, 2)
 
 
-class FileGateTest(HookBase):
-    """The edits of a turn, from the PostToolUse payloads of Claude Code, and the Stop that checks their lines."""
+class FileCase(HookBase):
+    """Helpers that write a file and run the edit hook of the Claude Code call that wrote it."""
+
+    def settings(self, data):
+        user = pathlib.Path(self.env["XDG_CONFIG_HOME"]) / "skinsuit" / "config.json"
+        user.parent.mkdir(parents=True, exist_ok=True)
+        user.write_text(json.dumps(data))
+        return user
 
     def edit(self, payload, name="notes.md", session="s1", cwd=None):
         path = pathlib.Path(self.tmp.name) / name
@@ -205,6 +211,17 @@ class FileGateTest(HookBase):
 
     def journal(self, session="s1"):
         return self.state / "claude" / f"{session}.edits"
+
+
+class FileGateTest(FileCase):
+    """The edits of a turn, from the PostToolUse payloads of Claude Code, and the Stop that checks their lines.
+
+    These tests set files to remind, so that the hits of the files go to the next prompt.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.settings({"files": "remind"})
 
     def test_an_added_line_reaches_the_next_prompt_once(self):
         self.create(f"# Notes\n\n{HIT}\n")
@@ -260,8 +277,7 @@ class FileGateTest(HookBase):
         self.assertIn('copula-substitute [en]: "serves as"', self.context())
 
     def test_file_hits_outlast_the_rewrite_after_a_block(self):
-        (pathlib.Path(self.env["XDG_CONFIG_HOME"]) / "skinsuit").mkdir(parents=True)
-        (pathlib.Path(self.env["XDG_CONFIG_HOME"]) / "skinsuit" / "config.json").write_text('{"gate": "block"}')
+        self.settings({"gate": "block", "files": "remind"})
         self.create(f"{HIT}\n")
         block = json.loads(self.reply(HIT).stdout)
         self.assertEqual(block["decision"], "block")
@@ -285,6 +301,92 @@ class FileGateTest(HookBase):
     def test_another_tool_gives_a_message(self):
         out = self.edit({**CLAUDE_CREATE, "tool_name": "Read"})
         self.assertIn("the edit hook of Claude Code got the tool 'Read'", out["systemMessage"])
+
+
+class FileQuestionTest(FileCase):
+    """files at ask or fix: a hit in an added line blocks the Stop once, and the reason says what to do."""
+
+    def setUp(self):
+        super().setUp()
+        self.user = self.settings({"files": "ask"})
+
+    def block(self, text="Done.", **payload):
+        out = self.hook("claude", "reply", payload={"session_id": "s1", "last_assistant_message": text, **payload}).stdout
+        return json.loads(out) if out else None
+
+    def test_ask_blocks_once_with_the_question_and_leaves_nothing_for_the_prompt(self):
+        self.create(f"# Notes\n\n{HIT}\n")
+        out = self.block()
+        self.assertEqual(out["decision"], "block")
+        self.assertIn('notes.md:3 copula-substitute [en]: "serves as"', out["reason"])
+        self.assertIn("fix now, leave it, always fix, or never ask", out["reason"])
+        self.assertIn("settings files fix", out["reason"])
+        self.assertIsNone(self.block(stop_hook_active=True))
+        self.assertIsNone(self.prompt())
+
+    def test_the_command_in_the_reason_saves_the_answer(self):
+        self.create(f"{HIT}\n")
+        reason = self.block()["reason"]
+        command = reason.split("For never ask, run `")[1].split("`")[0]
+        result = subprocess.run(["bash", "-c", command], capture_output=True, text=True, env=self.env, cwd=self.tmp.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(self.user.read_text()), {"files": "remind"})
+
+    def test_fix_asks_for_the_fix_without_the_question(self):
+        self.settings({"files": "fix"})
+        self.create(f"{HIT}\n")
+        reason = self.block()["reason"]
+        self.assertIn("Fix these lines in the files", reason)
+        self.assertNotIn("always fix", reason)
+
+    def test_every_hit_of_a_file_is_listed(self):
+        self.create(f"{HIT}\n\n{HIT}\n")
+        reason = self.block()["reason"]
+        self.assertIn("notes.md:1 copula-substitute", reason)
+        self.assertIn("notes.md:3 copula-substitute", reason)
+
+    def test_a_block_for_files_lists_the_hits_of_the_reply_as_advice(self):
+        self.create(f"{HIT}\n")
+        reason = self.block(HIT)["reason"]
+        self.assertIn('Avoid them in your next reply:\n  copula-substitute [en]: "serves as"', reason)
+        self.assertNotIn("Rewrite it", reason)
+        self.assertIsNone(self.block("Done.", stop_hook_active=True))
+        self.assertIsNone(self.prompt())
+
+    def test_a_blocked_reply_and_the_files_share_one_reason(self):
+        for mode, what in (("ask", "always fix"), ("fix", "Fix these lines")):
+            with self.subTest(mode):
+                self.settings({"gate": "block", "files": mode})
+                self.create(f"{HIT}\n")
+                reason = self.block(HIT)["reason"]
+                self.assertIn("Rewrite it without them:\n  copula-substitute [en]", reason)
+                self.assertIn("notes.md:1 copula-substitute", reason)
+                self.assertIn(what, reason)
+                self.assertNotIn("Avoid them", reason)
+
+    def test_a_stop_without_a_reply_still_blocks_for_the_files(self):
+        self.create(f"{HIT}\n")
+        out = self.hook("claude", "reply", payload={"session_id": "s1"}).stdout
+        self.assertIn("notes.md:1 copula-substitute", json.loads(out)["reason"])
+
+    def test_an_edit_during_the_rewrite_goes_to_the_prompt(self):
+        self.create(f"{HIT}\n")
+        self.block()
+        self.create(f"{HIT}\n", name="other.md")
+        self.assertIsNone(self.block(stop_hook_active=True))
+        self.assertIn("other.md:1 copula-substitute", self.context())
+
+    def test_a_frozen_skinsuit_runs_itself(self):
+        with mock.patch.object(hook.sys, "frozen", True, create=True):
+            self.assertEqual(hook.cli(), [sys.executable])
+        self.assertEqual(hook.cli()[1:], ["-I", HOOK.parent / "skinsuit.py"])
+
+    def test_the_command_line_fits_the_shell_of_the_host(self):
+        with mock.patch.object(hook, "cli", return_value=["C:\\Program Files\\it's\\skinsuit.exe"]):
+            self.assertEqual(hook.command_line("claude", "settings"), "'C:\\Program Files\\it'\"'\"'s\\skinsuit.exe' settings")
+            with mock.patch.object(hook.os, "name", "nt"):
+                self.assertEqual(hook.command_line("codex", "settings"), "& 'C:\\Program Files\\it''s\\skinsuit.exe' 'settings'")
+                self.assertEqual(hook.command_line("claude", "settings"), "'C:\\Program Files\\it'\"'\"'s\\skinsuit.exe' settings")
 
 
 class WiringTest(unittest.TestCase):

@@ -152,6 +152,9 @@ _Avoid_: summary, activation rule
 - The **Gate** checks the **Added lines** of a turn with the **Marker
   families**, in the **Detected language** of each file. A hit on an earlier
   line of the file does not count.
+- By default, a hit in the **Added lines** stops the turn once, and the model
+  asks the **Operator** whether to fix the lines. The **Operator** can save the
+  answer for later turns.
 - A **Rewrite** applies to **Written content** that already exists.
 - The **Gate** runs every **Marker family** that is on. The **Detected
   language** picks the ones that can block.

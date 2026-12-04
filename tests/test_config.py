@@ -70,7 +70,8 @@ class ConfigTest(unittest.TestCase):
         self.assertIn("unknown key 'gates'", json.loads(log[-1])["error"])
 
     def test_bad_values_are_reported(self):
-        for data, message in (({"gate": "stop"}, "gate 'stop'"), ({"families": {"em-dash": "never"}}, "action 'never'"),
+        for data, message in (({"gate": "stop"}, "gate 'stop'"), ({"files": "maybe"}, "files 'maybe'"),
+                              ({"families": {"em-dash": "never"}}, "action 'never'"),
                               ({"families": {"nope": "off"}}, "unknown family 'nope'"), ({"markers": ["x.json"]}, "markers must be a JSON dict"),
                               ({"markers": {"en": ["missing.json"]}}, "markers 'en' file missing.json"), ("[1]", "JSON object"),
                               ({"markers": {"en": [1]}}, "markers 'en' must be a list of file names"),
@@ -267,6 +268,63 @@ class LoadCase(unittest.TestCase):
             (self.dir / "mine.txt").write_text(marker_list)
         (self.dir / ".skinsuit.json").write_text(json.dumps(data))
         return config.load(str(self.dir))
+
+
+class FilesSettingTest(LoadCase):
+    """The `files` key, and the command that saves it in the user file."""
+
+    SKINSUIT = ROOT / "skills" / "skinsuit" / "scripts" / "skinsuit.py"
+
+    def settings(self, *args, cwd=None):
+        return subprocess.run([sys.executable, str(self.SKINSUIT), "settings", *args], capture_output=True, text=True,
+                              env={**os.environ, "XDG_CONFIG_HOME": str(self.dir / "config")}, cwd=cwd or self.dir)
+
+    def user(self):
+        return self.dir / "config" / "skinsuit" / "config.json"
+
+    def test_files_is_ask_by_default_and_a_project_file_overrides_the_user_file(self):
+        self.assertEqual(config.load(str(self.dir))["files"], "ask")
+        self.user().parent.mkdir(parents=True)
+        self.user().write_text('{"files": "fix"}')
+        self.assertEqual(config.load(str(self.dir))["files"], "fix")
+        self.assertEqual(self.load({"files": "remind"})["files"], "remind")
+
+    def test_the_command_saves_the_value_and_keeps_the_other_keys(self):
+        self.user().parent.mkdir(parents=True)
+        self.user().write_text('{"gate": "block", "families": {"em-dash": "off"}}')
+        result = self.settings("files", "fix")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(str(self.user()), result.stdout)
+        self.assertEqual(json.loads(self.user().read_text()), {"gate": "block", "families": {"em-dash": "off"}, "files": "fix"})
+        self.assertEqual(sorted(p.name for p in self.user().parent.iterdir()), ["config.json"])
+        self.assertFalse((self.dir / ".skinsuit.json").exists())
+
+    def test_the_command_creates_the_user_file(self):
+        self.assertEqual(self.settings("files", "remind").returncode, 0)
+        self.assertEqual(json.loads(self.user().read_text()), {"files": "remind"})
+
+    def test_a_bad_value_or_a_broken_user_file_is_left_alone(self):
+        result = self.settings("files", "maybe")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("files 'maybe'", result.stderr)
+        self.assertFalse(self.user().exists())
+        self.user().parent.mkdir(parents=True)
+        self.user().write_text('{"gate": ')
+        result = self.settings("files", "fix")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("not valid JSON, so it stays as it is", result.stderr)
+        self.assertEqual(self.user().read_text(), '{"gate": ')
+
+    def test_the_command_names_a_project_file_that_overrides_it(self):
+        (self.dir / ".skinsuit.json").write_text('{"files": "ask"}')
+        result = self.settings("files", "remind")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("a .skinsuit.json of this project sets files to 'ask'", result.stdout)
+
+    def test_other_arguments_print_the_usage(self):
+        for args in ((), ("files",), ("gate", "block"), ("files", "fix", "now")):
+            with self.subTest(args):
+                self.assertEqual(self.settings(*args).returncode, 2)
 
 
 class ParserFamiliesTest(LoadCase):

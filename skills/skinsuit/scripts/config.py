@@ -2,28 +2,39 @@
 
 The files are read in this order: ${XDG_CONFIG_HOME:-~/.config}/skinsuit/config.json,
 then the first .skinsuit.json from the working folder upward. A later file
-overrides `families` and `gate`; the lists of `markers` and `digest` add up.
+overrides `families`, `gate` and `files`; the lists of `markers` and `digest` add up.
 `markers` has one list of files per language, or per `any`.
 
-{"markers": {"en": ["my-markers.txt"]}, "families": {"em-dash": "off"}, "digest": "my-rules.md", "gate": "block"}
+{"markers": {"en": ["my-markers.txt"]}, "families": {"em-dash": "off"}, "digest": "my-rules.md", "gate": "block", "files": "ask"}
+
+settings files ask|fix|remind    save the answer for the hits in files, in the user file
 """
 
 import json
 import os
 import pathlib
+import sys
+import uuid
 
 import markers
 import parser_families
 
-TYPES = {"markers": dict, "families": dict, "digest": str, "gate": str}
+TYPES = {"markers": dict, "families": dict, "digest": str, "gate": str, "files": str}
 ACTIONS = ("remind", "block", "off")
 GATES = ("remind", "block")
+# What the Gate does on a hit in the lines that a turn added to a file.
+FILES = ("ask", "fix", "remind")
+
+
+def user_path():
+    """The path of the user settings file, whether or not it exists."""
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
+    return pathlib.Path(base) / "skinsuit" / "config.json"
 
 
 def files(cwd):
-    """The settings files; with cwd None, the user file only."""
-    base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
-    user = pathlib.Path(base) / "skinsuit" / "config.json"
+    """The settings files that exist; with cwd None, the user file only."""
+    user = user_path()
     found = [user] if user.is_file() else []
     if cwd is None:
         return found
@@ -56,7 +67,7 @@ def load(cwd):
     A person writes these files, so each value is checked, and an error names
     its file.
     """
-    extra, words, digest, gate, choices = [], [], [], "remind", []
+    extra, words, digest, gate, choices, file_mode = [], [], [], "remind", [], "ask"
     keys, languages = [], {"any", *(p.stem for p in markers.STOPWORDS)}
     for path in files(None if cwd is None else pathlib.Path(cwd)):
         def fail(problem):
@@ -107,6 +118,10 @@ def load(cwd):
             if data["gate"] not in GATES:
                 fail(f"gate {data['gate']!r} is not one of {', '.join(GATES)}")
             gate = data["gate"]
+        if "files" in data:
+            if data["files"] not in FILES:
+                fail(f"files {data['files']!r} is not one of {', '.join(FILES)}")
+            file_mode = data["files"]
 
     for path, lang in keys:
         if lang not in languages:
@@ -137,5 +152,51 @@ def load(cwd):
         "stopwords": (*markers.STOPWORDS, *words),
         "digest": digest,
         "gate": gate,
+        "files": file_mode,
         "parser": [name for name in parser_families.FAMILIES if name not in parser_off],
     }
+
+
+def save_files(value):
+    """Set `files` in the user settings file, keep its other keys, and return its path."""
+    if value not in FILES:
+        raise ValueError(f"files {value!r} is not one of {', '.join(FILES)}")
+    path = user_path()
+    data = {}
+    if path.is_file():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError as e:
+            raise ValueError(f"{path}: not valid JSON, so it stays as it is: {e}") from None
+        if not isinstance(data, dict):
+            raise ValueError(f"{path}: the settings must be a JSON object, so the file stays as it is")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(f".{uuid.uuid4().hex}.json")
+    temp.write_text(json.dumps({**data, "files": value}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    try:
+        os.replace(temp, path)
+    except OSError:  # on Windows, a hook that reads the file at that moment holds it open
+        temp.unlink()
+        raise
+    return path
+
+
+def main(args):
+    """`settings files VALUE`: save the answer, and say when a project file overrides it here."""
+    if len(args) != 2 or args[0] != "files":
+        print(__doc__, file=sys.stderr)
+        return 2
+    try:
+        path = save_files(args[1])
+    except (OSError, ValueError) as e:
+        print(f"skinsuit: {e}", file=sys.stderr)
+        return 1
+    print(f"files: {args[1]}, saved in {path}")
+    try:
+        here = load(os.getcwd())["files"]
+    except (OSError, ValueError) as e:  # a person writes the project file
+        print(f"skinsuit: the settings of this folder do not load: {e}", file=sys.stderr)
+        return 1
+    if here != args[1]:
+        print(f"a .skinsuit.json of this project sets files to {here!r}, which applies in this folder")
+    return 0
