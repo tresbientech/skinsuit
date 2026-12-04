@@ -11,6 +11,8 @@ report: prints the pass rate of each metric per arm and model from
 results.jsonl, and a verdict per arm from the bootstrap intervals of its gaps
 against the margins. It exits 0 when every candidate and every A/A arm passes
 on all answers, 1 otherwise, and 2 when the rows are incomplete.
+label: asks the operator for a verdict on a sample of answers per rubric item,
+appends them to a labels file, and prints how many labels each judge matches.
 """
 
 import argparse
@@ -54,6 +56,7 @@ MEAN_MARGIN = 1.0  # points of mean gap against the base, fixed before a run
 MODEL_MARGIN = 3.0  # points of gap on one model
 DRAWS = 1000  # draws of the bootstrap of the gaps
 FIELD = 16  # bits of one count in the packed counts of the bootstrap
+LABELS_PER_SIDE = 10  # answers to label per rubric item where the judges disagree, and as many where they agree
 # The names of the environment variables that a CLI of a run gets: the shell, and the keys of the
 # providers. Nothing else of the environment of the operator reaches a model, such as the CLAUDE_*
 # variables of an agent shell. It covers the process environment only. The files of the real HOME,
@@ -73,12 +76,9 @@ MODELS = ["codex:gpt-6.2-sol", "codex:gpt-6-luna", "vibe:mistral-medium-3.5", "v
           OPUS, "claude:claude-haiku-5-5"]
 # The judge of an answer comes from another vendor than the model that wrote it.
 VENDOR_JUDGE = {"codex": "vibe:mistral-large-4-0", "vibe": "codex:gpt-6.2-sol", "claude": "codex:gpt-6.2-sol"}
-# The arbiter judges every answer blind. Opus answers too, so Fable arbitrates the claude answers.
-ARBITER = {"codex": OPUS, "vibe": OPUS, "claude": "claude:claude-fable-5-2"}
+# The arbiter comes from the third vendor, so that no answer has a judge of its own vendor.
+ARBITER = {"codex": OPUS, "vibe": OPUS, "claude": "vibe:mistral-large-4-0"}
 JUDGES = {"vendor": VENDOR_JUDGE, "arbiter": ARBITER}
-# Opus agreed with the vendor judges on 90% of items. Fable passed claude answers 13 points more
-# often than the vendor judge, so the vendor judge counts for them.
-COUNTED = {"codex": "arbiter", "vibe": "arbiter", "claude": "vendor"}
 SENTENCE_CAP, BLOCK_CAP = 25, 180
 SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
 JSON_OBJECT = re.compile(r"\{.*\}", re.S)
@@ -463,20 +463,25 @@ def case_languages(spec, settings):
 
 
 def score_rows(rows, spec, settings, judge_name):
-    """One {metric: passed} per row, in the order of rows."""
+    """One {metric: (passes, total)} per row, in the order of rows. A check counts once. A rubric
+    item counts once per judge of judge_name that scored the row: both counts each verdict of the
+    two judges as half of the item."""
     cases = {c["id"]: c for c in spec["cases"]}
+    names = tuple(JUDGES) if judge_name == "both" else (judge_name,)
     english, scored = {}, []
     for i, row in enumerate(rows):
-        top, result = checks(row["answer"], cases[row["case"]], settings)
+        case = cases[row["case"]]
+        top, passed = checks(row["answer"], case, settings)
         if top == "en":
             english[i] = row["answer"]
-        name = COUNTED[row["model"].split(":")[0]] if judge_name == "counted" else judge_name
-        if name in row["judges"]:
-            result.update({f"judge:{k}": v for k, v in row["judges"][name]["items"].items()})
+        result = {metric: (int(value), 1) for metric, value in passed.items()}
+        verdicts = [row["judges"][name]["items"] for name in names if name in row["judges"]]
+        if verdicts:
+            result.update({f"judge:{item}": (sum(v[item] for v in verdicts), len(verdicts)) for item in case["rubric"]})
         scored.append(result)
     hits = parser_hits(english)
     for i in english:
-        scored[i].update({f"parser:{f}": f not in hits.get(i, set()) for f in settings["parser"]})
+        scored[i].update({f"parser:{f}": (int(f not in hits.get(i, set())), 1) for f in settings["parser"]})
     return scored
 
 
@@ -484,10 +489,10 @@ def tabulate(rows, scored, language_of):
     """{(arm, model, language of the case, metric): [passes, total]} over the rows."""
     table = {}
     for row, result in zip(rows, scored):
-        for metric, passed in result.items():
+        for metric, (passes, total) in result.items():
             cell = table.setdefault((row["arm"], row["model"], language_of[row["case"]], metric), [0, 0])
-            cell[0] += passed
-            cell[1] += 1
+            cell[0] += passes
+            cell[1] += total
     return table
 
 
@@ -539,8 +544,8 @@ def bootstrap(rows, scored, language_of, of_block, base):
     for row, result in zip(rows, scored):
         if language_of[row["case"]] not in of_block:
             continue
-        passes = sum(int(v) << (FIELD * index[m]) for m, v in result.items())
-        totals = sum(1 << (FIELD * index[m]) for m in result)
+        passes = sum(p << (FIELD * index[m]) for m, (p, _) in result.items())
+        totals = sum(t << (FIELD * index[m]) for m, (_, t) in result.items())
         runs = cells.setdefault(row["model"], {}).setdefault(row["arm"], {}).setdefault(row["case"], [])
         runs.append((passes, totals))
     mask = (1 << FIELD) - 1
@@ -703,6 +708,54 @@ def cell_problems(rows):
     return problems
 
 
+def label_sample(rows, item, cases):
+    """The rows to label on item: LABELS_PER_SIDE where the two judges disagree and as many where
+    they agree, drawn with random.Random(0) from the rows whose case has the item."""
+    sides = ([], [])
+    for r in rows:
+        if item in cases[r["case"]]["rubric"] and set(JUDGES) <= set(r["judges"]):
+            sides[r["judges"]["vendor"]["items"][item] == r["judges"]["arbiter"]["items"][item]].append(r)
+    rng = random.Random(0)
+    return [r for side in sides for r in rng.sample(side, min(LABELS_PER_SIDE, len(side)))]
+
+
+def label(outs, items, spec, path, read=input):
+    """Ask the operator for a verdict on each sampled answer that path lacks, and append it to path.
+    The operator sees the task, the answer and the rubric item, never the model, the arm or the
+    judges. q stops the asking. Returns the lines of label_matches over all labels of path."""
+    cases = {c["id"]: c for c in spec["cases"]}
+    rows = [{**r, "source": out.name} for out in outs for r in read_rows(out / "results.jsonl")]
+    done = {(l["source"], l["arm"], l["model"], l["case"], l["run"], l["item"])
+            for l in (read_rows(path) if path.exists() else [])}
+    todo = [(item, r) for item in items for r in label_sample(rows, item, cases)
+            if (r["source"], r["arm"], r["model"], r["case"], r["run"], item) not in done]
+    for count, (item, r) in enumerate(todo, 1):
+        print(f"\n[{count}/{len(todo)}] {item}\n\n<task>\n{cases[r['case']]['input']}\n</task>\n\n"
+              f"<text>\n{r['answer']}\n</text>\n\n{spec['rubric'][item]}")
+        reply = ""
+        while reply not in ("y", "n", "q"):
+            reply = read("y, n or q: ").strip().lower()
+        if reply == "q":
+            break
+        line = {**{k: r[k] for k in ("source", "arm", "model", "case", "run")}, "item": item, "label": reply == "y",
+                "judges": {name: {"by": r["judges"][name]["by"], "verdict": r["judges"][name]["items"][item]}
+                           for name in JUDGES}}
+        with path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(line, ensure_ascii=False) + "\n")
+    return label_matches(read_rows(path) if path.exists() else [])
+
+
+def label_matches(labels):
+    """One line per rubric item and judge model: how many labels its verdicts match."""
+    tally = {}
+    for l in labels:
+        for judge in l["judges"].values():
+            cell = tally.setdefault((l["item"], judge["by"]), [0, 0])
+            cell[0] += judge["verdict"] == l["label"]
+            cell[1] += 1
+    return [f"{item:26} {by:28} matches {m} of {n} labels" for (item, by), (m, n) in sorted(tally.items())]
+
+
 def model_spec(value):
     """A --model value of the operator, as RUNNER:MODEL."""
     runner, sep, model = value.partition(":")
@@ -748,13 +801,17 @@ def main():
     b.add_argument("--runs", type=int, default=3)
     b.add_argument("--jobs", type=int, default=4, help="answers in flight at once")
     b.add_argument("--out", type=pathlib.Path, required=True, help="folder of results.jsonl")
+    lb = sub.add_parser("label")
+    lb.add_argument("out", nargs="+", type=pathlib.Path, help="folders of results.jsonl")
+    lb.add_argument("--item", action="append", required=True, help="rubric item to label; repeat it")
+    lb.add_argument("--labels", type=pathlib.Path, required=True, help="file of the labels, outside the repo")
     r = sub.add_parser("report")
     r.add_argument("out", nargs="+", type=pathlib.Path, help="folders of results.jsonl")
     r.add_argument("--base", default="current", help="arm that the others are compared with")
     r.add_argument("--aa", action="append", required=True,
                    help="A/A arm: the skill of the base run again under another name; repeat it")
-    r.add_argument("--judge", choices=("counted", *JUDGES), default="counted",
-                   help="judge whose verdicts count; counted picks the judge of COUNTED per runner")
+    r.add_argument("--judge", choices=("both", *JUDGES), default="both",
+                   help="judge whose verdicts count; both counts each verdict of the two judges as half")
     args = ap.parse_args()
 
     if args.mode == "static":
@@ -777,6 +834,13 @@ def main():
         return 1 if over else 0
 
     spec = json.loads((EVALS / "cases.json").read_text(encoding="utf-8"))
+    if args.mode == "label":
+        unknown = set(args.item) - set(spec["rubric"])
+        if unknown:
+            ap.error(f"unknown rubric items: {' '.join(sorted(unknown))}")
+        for line in label(args.out, args.item, spec, args.labels):
+            print(line)
+        return 0
     if args.mode == "report":
         rows = [row for out in args.out for row in read_rows(out / "results.jsonl")]
         if args.base in args.aa:

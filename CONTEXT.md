@@ -111,10 +111,14 @@ answer of a **Behavioral test** against the rubric of its case.
 _Avoid_: grader, evaluator
 
 **Arbiter**:
-A second judge that scores each answer of a **Behavioral test** without
-seeing the model or the **Arm**. Its verdicts count for a vendor when they
-match those of the **Vendor judges** and favour no vendor.
+A second judge from the third vendor, which scores each answer of a
+**Behavioral test** without seeing the model or the **Arm**.
 _Avoid_: referee, meta-judge
+
+**Label**:
+The verdict of a person on one rubric item of one answer. Where the
+**Vendor judge** and the **Arbiter** disagree, the **Label** is the right verdict.
+_Avoid_: ground truth, annotation
 
 **A/A arm**:
 An **Arm** that runs the skill of the base **Arm** again under another name,
@@ -174,8 +178,8 @@ _Avoid_: summary, activation rule
   models.
 - An **Arm** passes when its gaps against the base **Arm** stay within the
   **Margins**.
-- The verdicts of one judge count per vendor: those of the **Arbiter** if
-  the check finds it fair, and those of the **Vendor judge** if not.
+- Each verdict of the **Vendor judge** and of the **Arbiter** counts as half
+  of a rubric item.
 - The **Digest** covers both **Surfaces**. The caps and the **Technical
   rules** of **Written content** are in the full rules only.
 

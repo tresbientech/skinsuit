@@ -31,7 +31,8 @@ families, give it your marker lists with their language, such as
 
 ```sh
 python3 evals/run.py behavioral --out DIR [--arm ARM ...] [--model RUNNER:MODEL ...]
-python3 evals/run.py report DIR [DIR ...] --aa ARM [--aa ARM ...] [--base current] [--judge counted|vendor|arbiter]
+python3 evals/run.py report DIR [DIR ...] --aa ARM [--aa ARM ...] [--base current] [--judge both|vendor|arbiter]
+python3 evals/run.py label DIR [DIR ...] --item ITEM [--item ITEM ...] --labels FILE
 ```
 
 An arm is one version of the skill: `none`, `current` or the path of a
@@ -60,16 +61,14 @@ Two judges score each answer against the rubric items of its case:
 
 - the vendor judge, a model from the other vendor: `mistral-large-4-0` for
   codex answers, and `gpt-6.2-sol` for vibe and claude answers
-- the arbiter, through `claude -p`: Opus for codex and vibe answers, and Fable
-  for claude answers, because Opus answers too
+- the arbiter, a model from the third vendor: Opus through `claude -p` for
+  codex and vibe answers, and `mistral-large-4-0` for claude answers
 
 The judges see the task and the answer, but neither the model nor the arm.
-`report` counts the verdicts of one judge per runner, as `COUNTED` in `run.py`
-lists them: the arbiter for codex and vibe answers, and the vendor judge for
-claude answers. Opus agreed with the vendor judges on 90% of items. Fable
-passed claude answers 13 points more often than the vendor judge, so its
-verdicts do not count. `--judge vendor` or `--judge arbiter` counts one judge
-for every answer.
+`report` counts each verdict of the two judges as half of the item, so that
+no single judge decides it. In rounds 1 to 8, Fable was the arbiter of claude
+answers, so a report on those rounds counts Fable. `--judge vendor` or
+`--judge arbiter` counts one judge for every answer.
 
 Each row goes to `DIR/results.jsonl`. A row has the time of the answer, the
 version line of the CLI that answered and the SHA-256 of the skill of its arm.
@@ -92,8 +91,8 @@ against the base arm, and for each arm the rule and the model with the largest
 fall. An A/A arm, given with `--aa`, runs the skill of the base arm again under
 another name, such as `current-b`. The score of an arm on a model is its mean
 pass rate over the metrics that every arm has on that model. A gap is the
-score of the base minus the score of the arm. It is signed: gains offset
-losses in the mean gap.
+score of the base minus the score of the arm. The gap has a sign, so that a
+gain offsets a loss in the mean gap.
 
 The margins are fixed before a run, as constants of `run.py`: 1.0 point on
 the mean gap over the models and 3.0 on the gap of one model. Each gap
@@ -114,6 +113,15 @@ exits 2 when a cell (arm and model) lacks a case and run pair of another cell,
 when a pair repeats, or when the parser is not installed.
 It also prints the share of rubric items that get the same verdict from the
 arbiter and from each vendor judge.
+
+`label` picks 20 answers per rubric item from the folders, with
+`random.Random(0)`: 10 answers with a disagreement of the two judges, and 10
+answers with the same verdict from both.
+For each answer, it prints the task, the answer and the rubric item, and reads
+`y`, `n` or `q`. It never prints the model, the arm or the verdicts. It
+appends each label to FILE with the verdicts of both judges, and skips the
+labels that FILE already has, so that a second call resumes. Then it prints
+the number of labels that each judge matches, per item. Keep FILE outside the repo.
 
 The answers and verdicts of the eight rounds that trimmed `SKILL.md` are in
 the dataset

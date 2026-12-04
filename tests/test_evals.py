@@ -159,7 +159,7 @@ class ReportTest(unittest.TestCase):
             for case in ("c1", "c2", "c3", "c4"):
                 for n in (1, 2):
                     rows.append({"arm": arm, "model": "codex:m", "case": case, "run": n})
-                    scored.append({"m": not (arm == "short" and case in fails_on)})
+                    scored.append({"m": (int(not (arm == "short" and case in fails_on)), 1)})
         return run.bootstrap(rows, scored, dict.fromkeys(("c1", "c2", "c3", "c4"), None), {None}, "current")
 
     def test_intervals_repeat_and_follow_the_cases(self):
@@ -198,11 +198,14 @@ class ReportTest(unittest.TestCase):
         table = self.table(rows, "vendor", {"cases": [french], "rubric": SPEC["rubric"]})
         self.assertEqual({language for _, _, language, _ in table}, {"fr"})
 
-    def test_counted_judge_is_the_arbiter_for_codex_and_the_vendor_for_claude(self):
-        rows = self.rows(2) + [{**r, "model": "claude:m"} for r in self.rows(2)]
-        pooled = run.pool(self.table(rows, "counted"), {None})
-        self.assertEqual(pooled[("short", "codex:m", "judge:facts-only")], [2, 2])
-        self.assertEqual(pooled[("short", "claude:m", "judge:facts-only")], [0, 2])
+    def test_both_judges_count_each_verdict_as_half(self):
+        pooled = run.pool(self.table(self.rows(2), "both"), {None})
+        self.assertEqual(pooled[("short", "codex:m", "judge:facts-only")], [2, 4])
+        self.assertEqual(pooled[("current", "codex:m", "judge:facts-only")], [4, 4])
+
+    def test_one_judge_counts_alone(self):
+        pooled = run.pool(self.table(self.rows(2), "vendor"), {None})
+        self.assertEqual(pooled[("short", "codex:m", "judge:facts-only")], [0, 2])
 
     def test_failed_candidate_exits_1(self):
         rows = self.rows() + [{**r, "arm": "current-b"} for r in self.rows() if r["arm"] == "current"]
@@ -272,6 +275,39 @@ class ReportTest(unittest.TestCase):
 
     def test_agreement_counts_items(self):
         self.assertIn("claude:opus agrees with vibe:j on 50% of 2 items", run.agreement(self.rows()))
+
+
+class LabelTest(unittest.TestCase):
+    @staticmethod
+    def rows():
+        def row(n, vendor, arbiter):
+            return {"arm": "a", "model": "codex:m", "case": "B01", "run": n, "answer": f"Answer {n}.",
+                    "judges": {"vendor": {"by": "vibe:j", "items": {"facts-only": vendor}},
+                               "arbiter": {"by": "claude:k", "items": {"facts-only": arbiter}}}}
+        return [row(n, True, n % 2 == 0) for n in range(30)]
+
+    def test_sample_takes_as_many_disagreements_as_agreements(self):
+        picked = run.label_sample(self.rows(), "facts-only", {"B01": SPEC["cases"][0]})
+        self.assertEqual(len(picked), 2 * run.LABELS_PER_SIDE)
+        same = [r["judges"]["vendor"]["items"]["facts-only"] == r["judges"]["arbiter"]["items"]["facts-only"] for r in picked]
+        self.assertEqual(same.count(True), run.LABELS_PER_SIDE)
+        self.assertEqual(picked, run.label_sample(self.rows(), "facts-only", {"B01": SPEC["cases"][0]}))
+
+    def test_labels_resume_and_count_the_matches_of_each_judge(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out, path = pathlib.Path(tmp) / "round", pathlib.Path(tmp) / "labels.jsonl"
+            out.mkdir()
+            (out / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in self.rows()))
+            replies = iter(["maybe", "y", "y", "q"])
+            with mock.patch("sys.stdout", new=io.StringIO()) as shown:
+                run.label([out], ["facts-only"], SPEC, path, read=lambda _: next(replies))
+            self.assertNotIn("codex:m", shown.getvalue())
+            self.assertEqual(len(run.read_rows(path)), 2)
+            with mock.patch("sys.stdout", new=io.StringIO()):
+                lines = run.label([out], ["facts-only"], SPEC, path, read=lambda _: "n")
+        # Two y on disagreements, where only the vendor says True, then n on the other 18.
+        self.assertEqual(lines, ["facts-only                 claude:k                     matches 8 of 20 labels",
+                                 "facts-only                 vibe:j                       matches 2 of 20 labels"])
 
 
 class ArgumentsTest(unittest.TestCase):
