@@ -1,6 +1,6 @@
 {
   "name": "skinsuit",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Rules, hooks and a checker so that a coding agent writes plain, factual text without the tells of AI writing, in chat and in docs, commits and issues.",
   "author": {
     "name": "tresbientech",
@@ -31,6 +31,18 @@
           {
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/executables/${OS:-$(uname -s)}-$(uname -m)/skinsuit\" hook claude session-start",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/executables/${OS:-$(uname -s)}-$(uname -m)/skinsuit\" hook claude edit",
             "timeout": 10
           }
         ]

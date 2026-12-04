@@ -12,6 +12,19 @@
         ]
       }
     ],
+    "PostToolUse": [
+      {
+        "matcher": "apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'exec \"$PLUGIN_ROOT/executables/${OS:-$(uname -s)}-$(uname -m)/skinsuit\" hook codex edit'",
+            "commandWindows": "powershell.exe -NoProfile -EncodedCommand JgAgACIAJABlAG4AdgA6AFAATABVAEcASQBOAF8AUgBPAE8AVABcAGUAeABlAGMAdQB0AGEAYgBsAGUAcwBcAFcAaQBuAGQAbwB3AHMAXwBOAFQALQB4ADgANgBfADYANABcAHMAawBpAG4AcwB1AGkAdAAuAGUAeABlACIAIABoAG8AbwBrACAAYwBvAGQAZQB4ACAAZQBkAGkAdAA=",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [

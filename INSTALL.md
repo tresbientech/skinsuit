@@ -19,7 +19,8 @@ which gives back the file as it was before the install.
 ## Gemini CLI
 
 The extension has the Digest and the hooks of the Gate, which run the
-executable of your platform. The latest release has one asset for each
+executable of your platform. The Gate checks the replies and the Markdown
+lines that `write_file` and `replace` add. The latest release has one asset for each
 platform, and `gemini extensions update` updates the Gate too. According to
 the site of Gemini CLI, Antigravity CLI replaced it on 18 June 2026. The hooks
 start no install of the parser, so fetch it by hand with the executable in the

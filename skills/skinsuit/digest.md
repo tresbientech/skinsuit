@@ -58,6 +58,8 @@ Follow George Orwell's six rules for writers. Apply them in the language of the 
 By default, the Gate of skinsuit lists the hits of a reply with the next prompt.
 With `"gate": "block"` in the settings of skinsuit (see its README),
 it blocks a reply with a hit of a blocking family, and the model rewrites it.
+It also checks the Markdown lines that a turn adds to files. By default, on a hit
+it stops the turn once, and its message has what to do: ask the user, or fix the lines.
 
 When the user sends "stop skinsuit" or "normal mode", stop applying these
 rules and the reminders of skinsuit, until the user sends "skinsuit".

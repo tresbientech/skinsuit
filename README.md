@@ -93,8 +93,9 @@ skinsuit has four parts:
 - the skill: the rules, the catalog of tells, and a rule to rewrite a text that
   exists
 - the Digest: a short form of the rules, in the context of every chat
-- the Gate: a check of each chat reply, which lists the hits with the next
-  prompt, so that the model fixes them in the next reply
+- the Gate: a check of each chat reply and of the Markdown lines that the turn
+  added, which lists the hits with the next prompt, so that the model fixes
+  them in the next reply, or stops the turn once for a hit in a file
 - the checker: a script that checks Markdown files
 
 ## Install
@@ -161,6 +162,41 @@ Once the parser is installed, the Gate also parses each reply in the
 background when English has the top score. Its hits for noun stacks, a dropped `that`, inanimate subjects and
 long gaps join the reminder of the next prompt, and they never block.
 
+The Gate also checks the Markdown files that the model edits in a turn. Each
+edit call records the lines that it added, and the Gate checks only those
+lines. The edit calls are Edit and Write in Claude Code, `apply_patch` in Codex
+CLI, and `write_file` and `replace` in Gemini CLI. The Gate reads the whole
+file, so that it parses a fence or front matter in context. When a later edit
+of the turn changes or removes a line, that line drops out. The Gate checks the
+files under the folder of the session only. It leaves out the edits of a shell
+command and of another session. It also leaves out the edits of a subagent in
+Claude Code and Codex CLI. Gemini CLI does not mark the edits of a subagent, so
+the Gate checks them. Each file gets its own detected language, and the Gate
+lists each of its hits as `file:line`. In an English file, the parser also
+checks the added lines in the background. Each of its hits has the file and no
+line number. These hits join the reminder of the next prompt, and never block.
+
+With the setting `files`, you choose what the Gate does on a hit in a file:
+
+- `ask`, the default: the Gate stops the turn once. The model shows the hits
+  and asks you to pick one of four answers: fix now, leave it, always fix, or
+  never ask.
+- `fix`: the Gate stops the turn once, and the model fixes the lines.
+- `remind`: the hits join the reminder of the next prompt.
+
+For "always fix" and "never ask", the model runs this command, which saves
+`fix` or `remind` in the settings file of your user:
+
+```sh
+executables/<target>/skinsuit settings files fix
+```
+
+A turn that the Gate stops for a file gets the hits of its reply in the same
+message, to avoid in the next reply. In a run of Claude Code that has no
+person to answer, such as `claude -p`, `ask` acts as `fix`. For such a run in
+Codex or Gemini CLI, set `files` to `fix` or `remind`, so that the run ends on
+its result and not on the question.
+
 A family can block only when its marker list has the line `! Block: true`. The
 shipped families set it when they hit text written by people once per 10,000
 words or less. The
@@ -183,14 +219,16 @@ The hooks write their state, their log and the last payload of each event in
 
 skinsuit reads `~/.config/skinsuit/config.json`, then the first
 `.skinsuit.json` from the working folder upward. A later file overrides
-`families` and `gate`. The lists of `markers` and the values of `digest` add up.
+`families`, `gate` and `files`. The lists of `markers` and the values of
+`digest` add up.
 
 ```json
 {
   "markers": {"en": ["my-markers.txt"], "any": ["my-any.txt"]},
   "families": {"em-dash": "off", "copula-substitute": "remind"},
   "digest": "my-rules.md",
-  "gate": "block"
+  "gate": "block",
+  "files": "ask"
 }
 ```
 
@@ -203,17 +241,24 @@ skinsuit reads `~/.config/skinsuit/config.json`, then the first
   family, which keeps its `! Phrasing:` and `! Block:` lines. A file with a `! Script:`
   line and no `! Family:` line is a stopword file, and it adds its words to its
   language. It goes under the key of its own `! Lang:` line, never under `any`.
-- `families`: the action of a family: `remind`, `block` or `off`. The name has
+- `families`: the action of a family: `remind`, `block`, `off` or `reply-only`. The name has
   no language suffix and covers every language of that name: `"em-dash": "off"`
   turns off both the English and the French list. `block` needs `! Block: true`
   in every list of that name. With no setting, the flag of each list applies. The four
   families of the parser (`noun-stack`, `dropped-that`, `inanimate-subject` and
-  `long-gaps`) take `remind` or `off`. With all four off, the plugin neither
-  installs nor runs the parser.
+  `long-gaps`) take `remind`, `off` or `reply-only`. With all four off, the plugin neither
+  installs nor runs the parser. `reply-only` turns a family off for the lines
+  that a turn adds to files, and keeps its default action for replies. The
+  Gate applies it, and `skinsuit check` does not, since a draft can be a text
+  to post.
 - `digest`: a Markdown file to add before the Digest, in Claude Code, Codex CLI,
   and the installs for Cursor and Copilot CLI. Gemini CLI reads the Digest from
   the extension, without this file.
 - `gate`: `remind` or `block`.
+- `files`: `ask`, `fix` or `remind`, for the hits in the lines that a turn adds
+  to files. `skinsuit settings files VALUE` writes it in the user file only. When
+  a `.skinsuit.json` sets another value, the command prints the value that
+  applies in the folder.
 
 An error in a settings file shows as a message in the session. A
 `.skinsuit.json` in a project can add text to the context of the model, like
@@ -229,6 +274,7 @@ there. A list starts with header lines, then has one entry per line:
 
 ```
 ! Family: negative-parallelism
+! Description: A contrast frame such as "not just X but Y", which denies a claim that nobody made.
 ! Phrasing: State the claim. Drop the contrast frame.
 ! Block: true
 ! Match: It is not just a cache but a store.
@@ -239,11 +285,11 @@ deep dive
 leverag*
 ```
 
-The section [The format](https://github.com/tresbientech/SlopMarkers#the-format)
-of the SlopMarkers README has the rules for each line. A list of your own
-follows them, with two differences: its language is its key in the `markers`
-setting, and it needs neither the header lines of a release nor a file name
-equal to its `Family`.
+[FORMAT.md](https://github.com/tresbientech/SlopMarkers/blob/main/FORMAT.md)
+in SlopMarkers has the rules for each line. A list of your own follows them,
+with three differences: its language is its key in the `markers` setting, it
+needs no `! Description:` line, and it needs neither the header lines of a
+release nor a file name equal to its `Family`.
 
 skinsuit shows a bad list as a message in the session. The message has the
 path of the file, and the line number when the error has one.
@@ -259,8 +305,8 @@ A language is one stopword file and the marker lists of its tells. To write one:
    scripts of the letters, such as `LATIN`. Replace the words with the stopwords
    of the language, one word per line.
 3. Write one `.txt` list per family in the folder `markers/<lang>/` of
-   SlopMarkers, with the code of the language as the folder name. Write the `! Phrasing:`
-   line in the language.
+   SlopMarkers, with the code of the language as the folder name. Write the
+   `! Description:` and `! Phrasing:` lines in the language.
 
 For your own use, list the `.txt` files under the code of the language in the
 `markers` setting, such as `"markers": {"es": ["my-es.txt"]}`. Write no

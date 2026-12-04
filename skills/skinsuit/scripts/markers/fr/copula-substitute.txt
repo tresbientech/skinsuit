@@ -1,4 +1,5 @@
 ! Family: copula-substitute
+! Description: Un verbe long comme « fait office de » ou « s'impose comme » à la place de est ou a.
 ! Phrasing: Utilise est ou a.
 ! Block: true
 ! Match: La classe fait office de base.
@@ -6,8 +7,8 @@
 ! Homepage: https://github.com/tresbientech/SlopMarkers
 ! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
 ! Issues: https://github.com/tresbientech/SlopMarkers/issues
-! Version: 2026.12.03.2
-! Last modified: 03 Dec 2026 23:09 UTC
+! Version: 2026.12.04
+! Last modified: 04 Dec 2026 00:19 UTC
 fait office de
 font office de
 s'impose comme

@@ -1,4 +1,5 @@
 ! Family: marketing
+! Description: Des mots promotionnels comme « de classe mondiale » ou « clé en main ».
 ! Phrasing: Dis ce que fait le produit, avec un chiffre.
 ! Block: false
 ! Match: Une plateforme de classe mondiale, clé en main.
@@ -6,8 +7,8 @@
 ! Homepage: https://github.com/tresbientech/SlopMarkers
 ! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
 ! Issues: https://github.com/tresbientech/SlopMarkers/issues
-! Version: 2026.12.03.2
-! Last modified: 03 Dec 2026 23:09 UTC
+! Version: 2026.12.04
+! Last modified: 04 Dec 2026 00:19 UTC
 incontournable*
 révolutionnaire*
 de classe mondiale
