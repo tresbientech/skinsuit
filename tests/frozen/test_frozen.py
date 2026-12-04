@@ -27,8 +27,8 @@ CLAUDE_PROMPT = {"session_id": "a1", "hook_event_name": "UserPromptSubmit", "pro
 SESSIONS = {
     "claude": [("session-start", CLAUDE_START), ("edit", hosts.at(hosts.CLAUDE_CREATE, TREE / "notes.md")), ("reply", CLAUDE_STOP),
                ("prompt", CLAUDE_PROMPT)],
-    "codex": [("session-start", hosts.CODEX_START), ("reply", hosts.CODEX_STOP), ("prompt", hosts.CODEX_PROMPT)],
-    "gemini": [("reply", hosts.GEMINI_AFTER), ("prompt", hosts.GEMINI_BEFORE)],
+    "codex": [("session-start", hosts.CODEX_START), ("edit", hosts.CODEX_ADD), ("reply", hosts.CODEX_STOP), ("prompt", hosts.CODEX_PROMPT)],
+    "gemini": [("edit", hosts.gemini_at(hosts.GEMINI_WRITE, TREE / "notes.md")), ("reply", hosts.GEMINI_AFTER), ("prompt", hosts.GEMINI_BEFORE)],
 }
 DRAFT = "# Title\n\nThe class serves as a base for the parser, and the tests of the module use it for the checks.\n"
 
@@ -115,19 +115,24 @@ class FrozenTest(unittest.TestCase):
         self.assertEqual(Side(self, [str(EXE)], TREE).run("unknown").returncode, 2)
 
     def test_the_command_in_the_question_saves_the_answer(self):
-        side, folder = Side(self, [str(EXE), "hook", "claude"], TREE), pathlib.Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
-        (folder / "notes.md").write_text(DRAFT, encoding="utf-8")
-        create = hosts.at(hosts.CLAUDE_CREATE, folder / "notes.md")
-        create = {**create, "tool_input": {**create["tool_input"], "content": DRAFT}, "cwd": str(folder)}
-        self.assertEqual(side.run("edit", stdin=json.dumps(create)).returncode, 0)
-        reason = json.loads(side.run("reply", stdin=json.dumps({**CLAUDE_STOP, "last_assistant_message": "Done.", "cwd": str(folder)})).stdout)["reason"]
-        command = reason.split("For never ask, run `")[1].split("`")[0]
-        # The model of Claude Code runs it in Bash, Git Bash on Windows; shutil.which finds that one first on the PATH of CI.
-        result = subprocess.run([shutil.which("bash"), "-c", command], capture_output=True, text=True, env=side.env, cwd=folder)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        user = pathlib.Path(side.env["XDG_CONFIG_HOME"]) / "skinsuit" / "config.json"
-        self.assertEqual(json.loads(user.read_text(encoding="utf-8")), {"files": "remind"})
+        create = hosts.at(hosts.CLAUDE_CREATE, "notes.md")
+        turns = {"claude": ({**create, "tool_input": {**create["tool_input"], "content": DRAFT}}, CLAUDE_STOP),
+                 "codex": (hosts.codex_patch(DRAFT), hosts.CODEX_STOP)}
+        # The model of Claude Code runs the command in Bash, Git Bash on Windows, where shutil.which finds it first
+        # on the PATH of CI. The model of Codex runs it in PowerShell on Windows.
+        shells = {"claude": [shutil.which("bash"), "-c"], "codex": ["powershell.exe", "-NoProfile", "-Command"] if os.name == "nt" else ["bash", "-c"]}
+        for host, (edit, stop) in turns.items():
+            with self.subTest(host):
+                side, folder = Side(self, [str(EXE), "hook", host], TREE), pathlib.Path(tempfile.mkdtemp())
+                self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+                (folder / "notes.md").write_text(DRAFT, encoding="utf-8")
+                self.assertEqual(side.run("edit", stdin=json.dumps({**edit, "cwd": str(folder)})).returncode, 0)
+                out = side.run("reply", stdin=json.dumps({**stop, "last_assistant_message": "Done.", "cwd": str(folder)})).stdout
+                command = json.loads(out)["reason"].split("For never ask, run `")[1].split("`")[0]
+                result = subprocess.run([*shells[host], command], capture_output=True, text=True, env=side.env, cwd=folder)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                user = pathlib.Path(side.env["XDG_CONFIG_HOME"]) / "skinsuit" / "config.json"
+                self.assertEqual(json.loads(user.read_text(encoding="utf-8")), {"files": "remind"})
 
 
 if __name__ == "__main__":

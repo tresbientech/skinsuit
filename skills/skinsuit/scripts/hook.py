@@ -72,7 +72,7 @@ HOSTS = {
         "prompt": "prompt",
         "active": "stop_hook_active",
         "decision": "deny",
-        "events": {"reply": "AfterAgent", "prompt": "BeforeAgent"},
+        "events": {"edit": "AfterTool", "reply": "AfterAgent", "prompt": "BeforeAgent"},
     },
 }
 
@@ -338,13 +338,16 @@ def on_reply(host, payload, path, entry, settings):
     ask = settings["files"] != "remind" and files
     # After a block, the host sets the active flag on the next Stop, which then only reminds. That Stop comes before
     # any prompt, so pending keeps the hits that the reason leaves out.
-    block = (rewrite or ask) and not payload.get(HOSTS[host]["active"])
+    # In Gemini CLI, a tool call during the retry after a block ends on a Stop without the active flag, so the state
+    # has the reason of a block until the next prompt of the user. A state from an older version has no such key.
+    block = (rewrite or ask) and not payload.get(HOSTS[host]["active"]) and state.get("blocked") is None
     if block:
         state["pending"] += [] if ask else files
         entry["block"] = len(blocked) if rewrite else 0
         entry["file_block"] = len(files) if ask else 0
         # A reply that is not rewritten stays in front of the user, so its hits are advice for the next reply.
         reason = block_reason(host, blocked if rewrite else [], [] if rewrite else hits, files if ask else [], settings["files"])
+        state["blocked"] = reason
         message = {"decision": HOSTS[host]["decision"], "reason": reason, **message}
     else:
         state["pending"] += hits + files
@@ -361,7 +364,11 @@ def on_reply(host, payload, path, entry, settings):
 
 def on_prompt(host, payload, path, entry, settings):
     state = read_state(path)
-    command = payload.get(HOSTS[host]["prompt"], "").strip().casefold()
+    prompt = payload.get(HOSTS[host]["prompt"], "")
+    # Gemini CLI sends the reason of a block as the prompt of its retry, which stays in the turn of the block.
+    if prompt != state.get("blocked"):
+        state["blocked"] = None
+    command = prompt.strip().casefold()
     if command in OFF_PHRASES or command == ON_PHRASE:
         state["off"] = command != ON_PHRASE
         state["pending"] = []
@@ -373,10 +380,10 @@ def on_prompt(host, payload, path, entry, settings):
         return None
     hits = state["pending"] + parsed_hits(path, settings, entry)
     entry["hits"] = len(hits)
-    if not hits:
-        return None
     state["pending"] = []
     write_state(path, state)
+    if not hits:
+        return None
     text = "skinsuit: your last reply broke these rules. Fix them in this reply:\n" + listing(hits)
     return context(host, "prompt", text)
 

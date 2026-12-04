@@ -1,5 +1,6 @@
-"""The payloads below are copied from the docs of each host on 2026-11-30, not
-recorded from a live host."""
+"""The payloads of the session, reply and prompt events below are copied from the
+docs of each host on 2026-11-30, not recorded from a live host. Each group of edit
+payloads names its source."""
 
 import json
 import os
@@ -50,6 +51,47 @@ CLAUDE_UPDATE = {**CLAUDE_BASE, "tool_name": "Write", "tool_use_id": "toolu_3",
 # Recorded the same day: a subagent adds agent_id and agent_type, and keeps the session_id of its parent.
 CLAUDE_SUBAGENT = {**CLAUDE_CREATE, "agent_id": "a66fdcf19e39f1ae3", "agent_type": "general-purpose"}
 
+# Recorded from Codex CLI 0.172.0 on 2026-12-04, with the ids and paths replaced: an apply_patch that adds notes.md,
+# then one that updates it. The paths of a patch are relative to cwd.
+CODEX_EDIT = {"session_id": "c1", "turn_id": "t1", "transcript_path": "/tmp/t.jsonl", "cwd": "/tmp", "hook_event_name": "PostToolUse",
+              "model": "gpt-6.2-sol", "permission_mode": "bypassPermissions", "tool_name": "apply_patch", "tool_use_id": "exec-1",
+              "tool_response": "Exit code: 0\nWall time: 0 seconds\nOutput:\nSuccess. Updated the following files:\nA notes.md\n"}
+CODEX_ADD = {**CODEX_EDIT, "tool_input": {"command": "*** Begin Patch\n*** Add File: notes.md\n+alpha\n+beta\n+gamma\n*** End Patch"}}
+CODEX_UPDATE = {**CODEX_EDIT, "tool_input": {"command": "*** Begin Patch\n*** Update File: notes.md\n@@\n alpha\n-beta\n+beta two\n gamma\n+delta\n*** End Patch"}}
+
+# Built from the source of Gemini CLI at d2d10b90 (hookEventHandler.ts, write-file.ts, edit.ts): the AfterTool
+# payloads of a write_file that creates notes.md, a replace in it, and a replace that creates a file. A diff is a
+# createPatch of jsdiff. filePath is absolute, so a test sets it with `gemini_at`.
+GEMINI_TOOL = {"session_id": "g1", "transcript_path": "/tmp/t.json", "cwd": "/tmp", "hook_event_name": "AfterTool",
+               "timestamp": "2026-12-04T10:00:00Z"}
+GEMINI_WRITE = {**GEMINI_TOOL, "tool_name": "write_file", "tool_input": {"file_path": "notes.md", "content": "alpha\nbeta\ngamma\n"},
+                "tool_response": {"llmContent": "Successfully created and wrote to new file: /tmp/notes.md.", "returnDisplay": {
+                    "fileDiff": "Index: notes.md\n===================================================================\n--- notes.md\tOriginal\n"
+                                "+++ notes.md\tWritten\n@@ -0,0 +1,3 @@\n+alpha\n+beta\n+gamma\n",
+                    "fileName": "notes.md", "filePath": "/tmp/notes.md", "originalContent": "", "newContent": "alpha\nbeta\ngamma\n",
+                    "isNewFile": True}}}
+GEMINI_REPLACE = {**GEMINI_TOOL, "tool_name": "replace", "tool_input": {"file_path": "notes.md", "old_string": "beta", "new_string": "beta two"},
+                  "tool_response": {"llmContent": "Successfully modified file: /tmp/notes.md (1 replacements).", "returnDisplay": {
+                      "fileDiff": "Index: notes.md\n===================================================================\n--- notes.md\tCurrent\n"
+                                  "+++ notes.md\tProposed\n@@ -1,3 +1,3 @@\n alpha\n-beta\n+beta two\n gamma\n",
+                      "fileName": "notes.md", "filePath": "/tmp/notes.md", "originalContent": "alpha\nbeta\ngamma\n",
+                      "newContent": "alpha\nbeta two\ngamma\n", "isNewFile": False}}}
+GEMINI_CREATE = {**GEMINI_TOOL, "tool_name": "replace", "tool_input": {"file_path": "notes.md", "old_string": "", "new_string": "alpha\n"},
+                 "tool_response": {"llmContent": "Created new file: /tmp/notes.md with provided content.", "returnDisplay": "Created notes.md"}}
+
+
+def codex_patch(text, name="notes.md"):
+    """The payload of an apply_patch that adds name with the lines of text."""
+    added = "".join(f"+{line}\n" for line in text.splitlines())
+    return {**CODEX_EDIT, "tool_input": {"command": f"*** Begin Patch\n*** Add File: {name}\n{added}*** End Patch"}}
+
+
+def gemini_at(payload, path):
+    """The AfterTool payload of an edit of Gemini CLI, with its file at path."""
+    display = payload["tool_response"]["returnDisplay"]
+    return {**payload, "tool_input": {**payload["tool_input"], "file_path": str(path)},
+            "tool_response": {**payload["tool_response"], "returnDisplay": {**display, "filePath": str(path)} if isinstance(display, dict) else display}}
+
 
 def at(payload, path):
     """The payload of an edit call, with its file at path."""
@@ -85,6 +127,55 @@ class HostTest(unittest.TestCase):
             self.assertIsNone(self.hook("claude", "edit", at(payload, notes)))
         log = [json.loads(line) for line in (self.root / "state" / "skinsuit" / "hook.log").read_text().splitlines()]
         self.assertEqual([(e.get("edits"), e.get("subagent")) for e in log], [(3, None), (1, None), (2, None), (None, True)])
+
+    def log(self):
+        return [json.loads(line) for line in (self.root / "state" / "skinsuit" / "hook.log").read_text().splitlines()]
+
+    def remind_files(self):
+        (self.root / "config" / "skinsuit").mkdir(parents=True)
+        (self.root / "config" / "skinsuit" / "config.json").write_text('{"files": "remind"}')
+
+    def test_codex_edit_payloads(self):
+        other = ("*** Begin Patch\n*** Environment ID: local\n  *** Delete File: gone.md\n*** Update File: old.md\n*** Move to: new.md\n"
+                 "@@\n-one\n+two\n*** End of File\n*** Add File: notes.txt\n+three\n*** End Patch")
+        for payload in (CODEX_ADD, CODEX_UPDATE, {**CODEX_EDIT, "tool_input": {"command": other}}, {**CODEX_ADD, "agent_id": "x1"}):
+            self.assertIsNone(self.hook("codex", "edit", payload))
+        self.assertEqual([(e.get("edits"), e.get("subagent")) for e in self.log()], [(3, None), (2, None), (1, None), (None, True)])
+        [journal] = (self.root / "state" / "skinsuit" / "codex").glob("*.edits")
+        names = sorted(json.loads(p.read_text())["name"] for p in journal.glob("*.json"))
+        self.assertEqual(names, ["new.md", "notes.md", "notes.md"])
+        self.assertIn("the edit hook of codex got the tool 'shell'", self.hook("codex", "edit", {**CODEX_ADD, "tool_name": "shell"})["systemMessage"])
+
+    def test_codex_lists_the_added_lines_at_the_next_prompt(self):
+        self.remind_files()
+        (self.root / "notes.md").write_text(f"# Notes\n\n{HIT}\n")
+        self.hook("codex", "edit", codex_patch(f"# Notes\n\n{HIT}"))
+        self.assertIsNone(self.hook("codex", "reply", {**CODEX_STOP, "last_assistant_message": "Done."}))
+        self.assertIn('notes.md:3: "serves as"', self.hook("codex", "prompt", CODEX_PROMPT)["hookSpecificOutput"]["additionalContext"])
+
+    def test_gemini_edit_payloads(self):
+        notes = self.root / "notes.md"
+        failed = {**GEMINI_WRITE, "tool_response": {"llmContent": "x", "returnDisplay": "Error: Path not in workspace.", "error": {"message": "x"}}}
+        for payload in (GEMINI_WRITE, GEMINI_REPLACE, GEMINI_CREATE, failed):
+            self.assertIsNone(self.hook("gemini", "edit", gemini_at(payload, notes)))
+        self.assertEqual([e.get("edits") for e in self.log()], [3, 1, 1, 0])
+
+    def test_gemini_blocks_once_per_prompt_of_the_user(self):
+        (self.root / "notes.md").write_text(f"{HIT}\n")
+        diff = {"fileDiff": f"--- notes.md\tOriginal\n+++ notes.md\tWritten\n@@ -0,0 +1,1 @@\n+{HIT}\n", "fileName": "notes.md"}
+        write = {**GEMINI_WRITE, "tool_response": {**GEMINI_WRITE["tool_response"], "returnDisplay": diff}}
+        self.hook("gemini", "edit", gemini_at(write, self.root / "notes.md"))
+        done = {**GEMINI_AFTER, "prompt_response": "Done."}
+        reason = self.hook("gemini", "reply", done)["reason"]
+        self.assertIn('notes.md:1: "serves as"', reason)
+        # The retry starts with the reason as its prompt, and a tool call during it ends on a Stop without the flag.
+        self.hook("gemini", "prompt", {**GEMINI_BEFORE, "prompt": reason})
+        (self.root / "other.md").write_text(f"{HIT}\n")
+        self.hook("gemini", "edit", gemini_at(write, self.root / "other.md"))
+        self.assertIsNone(self.hook("gemini", "reply", done))
+        self.assertIn('other.md:1: "serves as"', self.hook("gemini", "prompt", GEMINI_BEFORE)["hookSpecificOutput"]["additionalContext"])
+        self.hook("gemini", "edit", gemini_at(write, self.root / "notes.md"))
+        self.assertEqual(self.hook("gemini", "reply", done)["decision"], "deny")
 
     def test_codex(self):
         self.assertIn("# skinsuit", self.hook("codex", "session-start", CODEX_START)["hookSpecificOutput"]["additionalContext"])

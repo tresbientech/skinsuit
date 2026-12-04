@@ -163,13 +163,16 @@ background when English has the top score. Its hits for noun stacks, a dropped `
 long gaps join the reminder of the next prompt, and they never block.
 
 The Gate also checks the Markdown files that the model edits in a turn. Each
-Edit or Write call of Claude Code records the lines that it added, and the
-Gate checks only those lines. It reads the whole file, so that it parses a
-fence or front matter in context. When a later edit of the turn changes or
-removes a line, that line drops out. The Gate checks the files under the folder of the session
-only. It leaves out the edits of a subagent, of a shell command and of another
-session. Each file gets its own detected language, and the Gate lists each of
-its hits as `file:line`.
+edit call records the lines that it added, and the Gate checks only those
+lines. The edit calls are Edit and Write in Claude Code, `apply_patch` in Codex
+CLI, and `write_file` and `replace` in Gemini CLI. The Gate reads the whole
+file, so that it parses a fence or front matter in context. When a later edit
+of the turn changes or removes a line, that line drops out. The Gate checks the
+files under the folder of the session only. It leaves out the edits of a shell
+command and of another session. It also leaves out the edits of a subagent in
+Claude Code and Codex CLI. Gemini CLI does not mark the edits of a subagent, so
+the Gate checks them. Each file gets its own detected language, and the Gate
+lists each of its hits as `file:line`.
 
 With the setting `files`, you choose what the Gate does on a hit in a file:
 

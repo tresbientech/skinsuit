@@ -131,6 +131,8 @@ class ConfigTest(unittest.TestCase):
                       "Le shiny fichier de configuration est dans le dossier, et la commande ne le lit pas dans la session."):
             with self.subTest(reply):
                 self.assertEqual(self.hook("reply", last_assistant_message=reply)["decision"], "block")
+                # A session blocks once until the next prompt.
+                self.hook("prompt", prompt="next")
 
     def test_two_lists_with_one_name_decide_by_their_own_language(self):
         self.write(self.project / "mine.txt", "! Family: copula-substitute\n! Phrasing: Dis la chose.\n! Block: true\n"

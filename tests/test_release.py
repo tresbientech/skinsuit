@@ -110,7 +110,10 @@ class ReleaseTest(unittest.TestCase):
         self.run_main("gemini-hooks", "Darwin-arm64", unix)
         self.run_main("gemini-hooks", "Windows_NT-x86_64", windows)
         hooks = json.loads(unix.read_text())["hooks"]
-        self.assertEqual(sorted(hooks), ["AfterAgent", "BeforeAgent"])
+        self.assertEqual(sorted(hooks), ["AfterAgent", "AfterTool", "BeforeAgent"])
+        self.assertEqual(hooks["AfterTool"][0]["matcher"], "write_file|replace")
+        self.assertTrue(hooks["AfterTool"][0]["hooks"][0]["command"].endswith("hook gemini edit"))
+        self.assertNotIn("matcher", hooks["AfterAgent"][0])
         entry = hooks["BeforeAgent"][0]["hooks"][0]
         self.assertEqual(entry["command"], '"$SKINSUIT_EXTENSION_ROOT/executables/Darwin-arm64/skinsuit" hook gemini prompt')
         self.assertEqual(entry["timeout"], 10000)

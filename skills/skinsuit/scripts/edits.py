@@ -21,40 +21,78 @@ def lines(text):
     return text.replace("\r\n", "\n").split("\n")
 
 
+# The edit tools of each host. The matcher of the edit hook of a host is these names joined by |.
+TOOLS = {"claude": ("Edit", "Write"), "codex": ("apply_patch",), "gemini": ("write_file", "replace")}
+
+
 def claude_added(payload):
-    """(file path, added line texts) of the PostToolUse payload of an Edit or a Write of Claude Code."""
+    """[(file path, added line texts)] of the PostToolUse payload of an Edit or a Write of Claude Code."""
     tool, response = payload["tool_name"], payload["tool_response"]
-    if tool not in ("Edit", "Write"):
-        raise ValueError(f"the edit hook of Claude Code got the tool {tool!r}")
     if tool == "Write" and response["type"] == "create":
-        return payload["tool_input"]["file_path"], lines(payload["tool_input"]["content"])
+        return [(payload["tool_input"]["file_path"], lines(payload["tool_input"]["content"]))]
     if tool == "Write" and response["type"] != "update":
         raise ValueError(f"a Write of Claude Code has the type {response['type']!r}")
     added = [line[1:].rstrip("\r") for hunk in response["structuredPatch"] for line in hunk["lines"] if line.startswith("+")]
-    return payload["tool_input"]["file_path"], added
+    return [(payload["tool_input"]["file_path"], added)]
 
 
-ADDED = {"claude": claude_added}
+def codex_added(payload):
+    """[(file path, added line texts)] of the PostToolUse payload of an apply_patch call of Codex.
+
+    The parser of Codex allows whitespace around a marker, so each marker is read after a strip.
+    Codex fires the hook only after a patch applies.
+    """
+    found, path = {}, None
+    for line in lines(payload["tool_input"]["command"]):
+        marker, _, name = line.strip().partition(": ")
+        if marker in ("*** Add File", "*** Update File", "*** Move to"):
+            path = name.strip()
+        elif marker == "*** Delete File":
+            path = None
+        elif line.startswith("+") and path:
+            found.setdefault(path, []).append(line[1:])
+    return list(found.items())
+
+
+def gemini_added(payload):
+    """[(file path, added line texts)] of the AfterTool payload of a write_file or a replace call of Gemini CLI."""
+    response = payload["tool_response"]
+    if response.get("error"):
+        return []
+    display = response["returnDisplay"]
+    # A replace that creates a file returns "Created <path>" and no diff.
+    if isinstance(display, str):
+        return [(payload["tool_input"]["file_path"], lines(payload["tool_input"]["new_string"]))]
+    diff = lines(display["fileDiff"])
+    start = next(i for i, line in enumerate(diff) if line.startswith("@@"))
+    return [(display["filePath"], [line[1:] for line in diff[start:] if line.startswith("+")])]
+
+
+ADDED = {"claude": claude_added, "codex": codex_added, "gemini": gemini_added}
 
 
 def record(host, payload, folder):
-    """Write the added lines of one edit call into folder, and return their count.
+    """Write the added lines of one edit call into folder, one file per edited file, and return their count.
 
-    The count is 0 for a file that is not Markdown or not under the folder of the session.
+    A file that is not Markdown or not under the folder of the session counts 0.
     """
-    name, added = ADDED[host](payload)
+    if payload["tool_name"] not in TOOLS[host]:
+        raise ValueError(f"the edit hook of {host} got the tool {payload['tool_name']!r}")
     cwd = pathlib.Path(payload["cwd"]).resolve()
-    path = (cwd / name).resolve()
-    texts = [text for text in added if text.strip()]
-    if path.suffix != ".md" or not path.is_relative_to(cwd) or not texts:
-        return 0
-    folder.mkdir(mode=0o700, exist_ok=True)
-    temp = folder / f".{uuid.uuid4().hex}"
-    # The file has text of the session, so only the owner may read it.
-    with os.fdopen(os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8", errors="replace") as f:
-        json.dump({"path": str(path), "name": path.relative_to(cwd).as_posix(), "added": texts}, f, ensure_ascii=False)
-    os.replace(temp, folder / f"{temp.name[1:]}.json")
-    return len(texts)
+    count = 0
+    for name, added in ADDED[host](payload):
+        path = (cwd / name).resolve()
+        texts = [text for text in added if text.strip()]
+        if path.suffix != ".md" or not path.is_relative_to(cwd) or not texts:
+            continue
+        folder.mkdir(mode=0o700, exist_ok=True)
+        temp = folder / f".{uuid.uuid4().hex}"
+        # The file has text of the session, so only the owner may read it.
+        with os.fdopen(os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8", errors="replace") as f:
+            json.dump({"path": str(path), "name": path.relative_to(cwd).as_posix(), "added": texts}, f, ensure_ascii=False)
+        os.replace(temp, folder / f"{temp.name[1:]}.json")
+        count += len(texts)
+    return count
 
 
 def take(folder):

@@ -300,7 +300,7 @@ class FileGateTest(FileCase):
 
     def test_another_tool_gives_a_message(self):
         out = self.edit({**CLAUDE_CREATE, "tool_name": "Read"})
-        self.assertIn("the edit hook of Claude Code got the tool 'Read'", out["systemMessage"])
+        self.assertIn("the edit hook of claude got the tool 'Read'", out["systemMessage"])
 
 
 class FileQuestionTest(FileCase):
@@ -360,6 +360,7 @@ class FileQuestionTest(FileCase):
         for mode, what in (("ask", "always fix"), ("fix", "Fix these lines")):
             with self.subTest(mode):
                 self.settings({"gate": "block", "files": mode})
+                self.prompt()
                 self.create(f"{HIT}\n")
                 reason = self.block(HIT)["reason"]
                 self.assertIn("Rewrite it without them:\n  copula-substitute [en]", reason)
@@ -371,6 +372,7 @@ class FileQuestionTest(FileCase):
         for mode in ("ask", "fix"):
             with self.subTest(mode):
                 self.settings({"files": mode})
+                self.prompt()
                 self.create(f"{HIT}\n")
                 out = json.loads(self.hook("claude", "reply", payload={"session_id": "s1"}).stdout)
                 self.assertEqual(out["decision"], "block")
@@ -385,7 +387,7 @@ class WiringTest(unittest.TestCase):
             command = hooks[event][0]["hooks"][0]["command"]
             self.assertTrue(command.startswith('"${CLAUDE_PLUGIN_ROOT}/executables/'))
             self.assertTrue(command.endswith(f'/skinsuit" hook claude {arg}'))
-        self.assertEqual(hooks["PostToolUse"][0]["matcher"], "Edit|Write")
+        self.assertEqual(hooks["PostToolUse"][0]["matcher"], "|".join(hook.edits.TOOLS["claude"]))
 
 
 

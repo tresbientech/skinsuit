@@ -8,6 +8,10 @@ import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "skills" / "skinsuit" / "scripts"))
+import edits  # noqa: E402
+import hook as hook_script  # noqa: E402
+
 MANIFESTS = [".claude-plugin/plugin.json", ".codex-plugin/plugin.json", "gemini-extension.json"]
 
 
@@ -35,8 +39,9 @@ class ManifestTest(unittest.TestCase):
 
     def test_each_host_has_its_own_hooks(self):
         hooks = json.loads((ROOT / "hooks" / "codex.json").read_text())["hooks"]
-        self.assertEqual(sorted(hooks), ["SessionStart", "Stop", "UserPromptSubmit"])
-        for event, arg in (("SessionStart", "session-start"), ("Stop", "reply"), ("UserPromptSubmit", "prompt")):
+        self.assertEqual(sorted(hooks), sorted(hook_script.HOSTS["codex"]["events"].values()))
+        self.assertEqual(hooks["PostToolUse"][0]["matcher"], "|".join(edits.TOOLS["codex"]))
+        for arg, event in hook_script.HOSTS["codex"]["events"].items():
             hook = hooks[event][0]["hooks"][0]
             self.assertTrue(hook["command"].startswith("sh -c 'exec \"$PLUGIN_ROOT/executables/"))
             self.assertTrue(hook["command"].endswith(f'/skinsuit" hook codex {arg}\''))
@@ -50,7 +55,7 @@ class ManifestTest(unittest.TestCase):
     def test_doctor_sees_the_codex_hooks(self):
         hook = ROOT / "skills" / "skinsuit" / "scripts" / "hook.py"
         out = subprocess.run([sys.executable, str(hook), "doctor", "codex"], capture_output=True, text=True).stdout
-        for event in ("SessionStart", "Stop", "UserPromptSubmit"):
+        for event in hook_script.HOSTS["codex"]["events"].values():
             self.assertIn(f"{event}: declared", out)
 
     def test_doctor_sees_the_gemini_hooks_of_both_shells(self):
@@ -63,7 +68,7 @@ class ManifestTest(unittest.TestCase):
                                 str(tree / "hooks" / "hooks.json")], check=True)
                 out = subprocess.run([sys.executable, str(tree / "skills" / "skinsuit" / "scripts" / "hook.py"), "doctor", "gemini"],
                                      capture_output=True, text=True, env={**os.environ, "XDG_STATE_HOME": tmp}).stdout
-                for event in ("BeforeAgent", "AfterAgent"):
+                for event in hook_script.HOSTS["gemini"]["events"].values():
                     self.assertIn(f"{event}: declared", out, target)
 
 

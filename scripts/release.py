@@ -27,6 +27,7 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "skills" / "skinsuit" / "scripts"))
+import edits  # noqa: E402
 import hook  # noqa: E402
 # Each target with the name of its executable and the asset of Gemini CLI for its platform.
 TARGETS = {
@@ -83,7 +84,8 @@ def gemini_hooks(target, out):
             command = f'"$SKINSUIT_EXTENSION_ROOT/executables/{target}/{exe}" hook gemini {key}'
         entry = {"type": "command", "command": command, "timeout": GEMINI_TIMEOUT,
                  "env": {"SKINSUIT_EXTENSION_ROOT": "${extensionPath}"}}
-        events[event] = [{"hooks": [entry]}]
+        group = {"matcher": "|".join(edits.TOOLS["gemini"])} if key == "edit" else {}
+        events[event] = [{**group, "hooks": [entry]}]
     pathlib.Path(out).write_text(json.dumps({"hooks": events}, indent=2) + "\n")
 
 
