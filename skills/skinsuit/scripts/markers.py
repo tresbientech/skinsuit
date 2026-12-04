@@ -11,6 +11,11 @@ import governed
 import root
 from marks import MARKS
 
+try:
+    from re import _parser as regex_parser  # Python 3.11 and later, the Python of the executables
+except ImportError:
+    import sre_parse as regex_parser  # Python 3.10, the Python of QA
+
 MARKERS_DIR = root.SKILL / "scripts" / "markers"
 LICENSES_DIR = MARKERS_DIR / "LICENSES"
 # The folder of a shipped list is its language.
@@ -52,8 +57,8 @@ def alternation(entries):
     one lookahead per group of entries that share both, and the longest entry first in each group.
 
     Each edge is a class of about 900 characters, so a group shares it in place of a copy per entry.
-    The lookahead gives a match at every start, so overlapping entries both hit. `find` compiles the
-    source, because the hooks that scan no text load every list too.
+    The lookahead gives a match at every start, so overlapping entries both hit. `find` builds it
+    for the entries that its text can match.
     """
     branches = []
     ordered = sorted(entries, key=lambda entry: (entry[1], entry[3], -entry[0]))
@@ -62,13 +67,67 @@ def alternation(entries):
     return f"(?i)(?=({'|'.join(branches)}))"
 
 
+def fold(text):
+    """text in lowercase without combining marks: the form in which index keys, literals and a text
+    compare, so that İ in a text meets the i of a key as the (?i) of a pattern does."""
+    return "".join(char for char in unicodedata.normalize("NFD", text.lower()) if not unicodedata.combining(char))
+
+
+def index_key(entry):
+    """(word, prefix) that a text needs for the normalized plain entry to match, or None when the entry
+    needs no word. The word is the longest word of the entry that touches no `*`, with WORD as the text
+    splits its words. Without one, it is the longest word before a `*`, with prefix True: a word of
+    the text starts with it. An entry in a script without spaces has None, since its words are not
+    words of the text."""
+    if any(unicodedata.name(char, "").startswith(NO_SPACE) for char in entry):
+        return None
+    whole, before_star = [], []
+    chunks = entry.split("*")
+    for i, chunk in enumerate(chunks):
+        for m in WORD.finditer(chunk):
+            after = i > 0 and m.start() == 0
+            before = i < len(chunks) - 1 and m.end() == len(chunk)
+            if not after:
+                (before_star if before else whole).append(fold(m.group()))
+    if whole:
+        return max(whole, key=len), False
+    return (max(before_star, key=len), True) if before_star else None
+
+
+def required_literals(source):
+    """The literals, folded, one of which each match of the regex source contains; None when the
+    regex has no such literal."""
+    return _literals(regex_parser.parse(source))
+
+
+def _literals(items):
+    """The best set of literals of a parsed sequence: the one with the longest shortest member."""
+    found, run = [], ""
+    for op, av in items:
+        if op is regex_parser.LITERAL:
+            run += chr(av)
+            continue
+        if op in (regex_parser.AT, regex_parser.ASSERT, regex_parser.ASSERT_NOT):
+            continue  # takes no character, so the run goes on
+        found.append({fold(run)} if run else None)
+        run = ""
+        if op is regex_parser.SUBPATTERN:
+            found.append(_literals(av[-1]))
+        elif op is regex_parser.BRANCH:
+            branches = [_literals(branch) for branch in av[1]]
+            found.append(set().union(*branches) if all(branches) else None)
+        elif op in (regex_parser.MAX_REPEAT, regex_parser.MIN_REPEAT) and av[0] >= 1:
+            found.append(_literals(av[2]))
+    found.append({fold(run)} if run else None)
+    return max(filter(None, found), key=lambda literals: min(map(len, literals)), default=None)
+
+
 def read_list(path, lang):
     """The family of one marker list in that language, with its patterns.
 
     A person writes a user list (setting `markers`), so each line is checked,
     and an error names its line."""
-    family = {"lang": lang, "block": False, "match": [], "clean": [], "patterns": [], "exceptions": []}
-    entries = []
+    family = {"lang": lang, "block": False, "match": [], "clean": [], "entries": [], "patterns": [], "exceptions": []}
     seen = set()
     for number, line in enumerate(pathlib.Path(path).read_text(encoding="utf-8").splitlines(), 1):
         def fail(problem):
@@ -79,7 +138,7 @@ def read_list(path, lang):
         if line.startswith("!") and key == "Lang":
             fail("Lang is not a key of a marker list: the folder or the settings give the language")
         if line.startswith("!"):
-            if family["patterns"] or family["exceptions"] or entries or key not in KEYS:
+            if family["entries"] or family["patterns"] or family["exceptions"] or key not in KEYS:
                 continue
             if not value:
                 fail(f"{key} is empty")
@@ -102,7 +161,8 @@ def read_list(path, lang):
                     fail(f"the regex does not compile: {e}")
                 if pattern.fullmatch(""):
                     fail("the pattern matches the empty string")
-                family["exceptions" if exception else "patterns"].append(pattern if exception else (entry[1:-1], 0))
+                family["exceptions" if exception else "patterns"].append(
+                    pattern if exception else (entry[1:-1], required_literals(entry[1:-1])))
                 continue
             entry = governed.norm(entry).strip()
             if not entry.strip("*"):
@@ -111,9 +171,8 @@ def read_list(path, lang):
             if exception:
                 family["exceptions"].append(re.compile(left + words + right, re.IGNORECASE))
             else:
-                entries.append((len(entry), left, words, right))
-    if entries:
-        family["patterns"].insert(0, (alternation(entries), 1))
+                key, prefix = index_key(entry) or (None, False)
+                family["entries"].append((key, prefix, (len(entry), left, words, right)))
     for key in ("Family", "Phrasing"):
         if key not in seen:
             raise ValueError(f"{path}: {key} is missing")
@@ -243,21 +302,30 @@ def merge(families):
     for f in families:
         first = merged.setdefault((f["name"], f["lang"]), f)
         if first is not f:
-            merged[(f["name"], f["lang"])] = {**first, **{k: first[k] + f[k] for k in ("patterns", "exceptions", "match", "clean")}}
+            merged[(f["name"], f["lang"])] = {**first, **{k: first[k] + f[k] for k in ("entries", "patterns", "exceptions", "match", "clean")}}
     return tuple(merged.values())
 
 
 def find(flat, lines, families, exceptions):
     """Every hit in the flat text of governed.flat, in the order of the families, then of the text.
 
-    A family has one hit per start, from the first of its patterns that matches there.
+    A family has one hit per start, from the first of its patterns that matches there: its plain
+    entries, then its regex lines. Only the entries whose index_key is in the words of the text, and
+    the regex lines with one of their required_literals in the text, compile.
     A hit inside the span of one match of an exception is dropped.
     """
     spans = [m.span() for p in exceptions for m in p.finditer(flat)]
+    folded = fold(flat)
+    words = set(WORD.findall(folded))
     hits = []
     for source, family in enumerate(families):
         found = {}
-        for pattern, group in family["patterns"]:
+        picked = [entry for key, prefix, entry in family["entries"]
+                  if key is None or (any(w.startswith(key) for w in words) if prefix else key in words)]
+        patterns = [(alternation(picked), 1)] if picked else []
+        patterns += [(pattern, 0) for pattern, literals in family["patterns"]
+                     if literals is None or any(literal in folded for literal in literals)]
+        for pattern, group in patterns:
             for m in re.compile(pattern).finditer(flat):
                 raw = m.group(group)
                 # A pattern that starts with \s can begin on a blank line above the hit.

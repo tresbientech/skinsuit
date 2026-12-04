@@ -315,6 +315,37 @@ class ExceptionTest(unittest.TestCase):
                     self.hits([body], "text")
 
 
+class IndexTest(unittest.TestCase):
+    TEXTS = [
+        "The class serves as a base, and it is a testament to the rich tapestry of the team.",
+        "It's not just a tool, it's a game changer. Honestly? Look, the fix means a lot.",
+        "Ultimately, the release delivers, highlighting the work. In summary, it shines.",
+        "Ce n'est pas qu'un outil, c'est une révolution, une véritable pierre angulaire.",
+        "Il ne s'agit pas de vitesse, mais de clarté, témoignant de l'effort. Non seulement rapide, mais sûr.",
+    ]
+
+    def test_key_is_the_longest_word_that_touches_no_star(self):
+        self.assertEqual(markers.index_key("rich tapestry"), ("tapestry", False))
+        self.assertEqual(markers.index_key("*ing analysis"), ("analysis", False))
+        self.assertEqual(markers.index_key("unlock*"), ("unlock", True))
+
+    def test_entry_in_a_script_without_spaces_has_no_key(self):
+        self.assertIsNone(markers.index_key("日本語"))
+
+    def test_regex_needs_the_literals_that_every_match_has(self):
+        self.assertEqual(markers.required_literals(r"(?i)\bnot\s+(?:just|merely)\s+\S+"), {"just", "merely"})
+        self.assertEqual(markers.required_literals("(?m)(?:^|(?<=[.!?] ))Actually,"), {"actually,"})
+        self.assertIsNone(markers.required_literals(r"(?:a|\w+)"))
+
+    def test_the_filter_keeps_every_hit_of_a_full_compile(self):
+        everything = [{**f, "entries": [(None, False, e) for _, _, e in f["entries"]],
+                       "patterns": [(p, None) for p, _ in f["patterns"]]} for f in FAMILIES]
+        for text in self.TEXTS:
+            with self.subTest(text=text):
+                self.assertTrue(find(text))
+                self.assertEqual(find(text), find(text, everything))
+
+
 class FindTest(unittest.TestCase):
     def test_select_returns_the_language_and_any(self):
         families = [{"lang": "fr"}, {"lang": "en"}, {"lang": "any"}]
@@ -343,12 +374,12 @@ class FindTest(unittest.TestCase):
         self.assertEqual([h["found"] for h in hits], ["stands as", "serves as"])
 
     def test_two_patterns_at_one_start_give_one_hit(self):
-        family = {"name": "x", "lang": "en", "phrasing": "p", "patterns": [(r"\s*foo   bar\w*", 0), (r"foo", 0)]}
+        family = {"name": "x", "lang": "en", "phrasing": "p", "entries": [], "patterns": [(r"\s*foo   bar\w*", None), (r"foo", None)]}
         (hit,) = markers.find(*governed.flat("One.\n\nfoo   bar" + "x" * 100), [family], ())
         self.assertEqual((hit["found"], hit["line"]), (("foo bar" + "x" * 100)[:80], 3))
 
     def test_bullet_after_blank_lines_has_its_own_line(self):
-        family = {"name": "x", "lang": "en", "phrasing": "p", "patterns": [(r"(?m)^\s*- \*\*Label", 0)]}
+        family = {"name": "x", "lang": "en", "phrasing": "p", "entries": [], "patterns": [(r"(?m)^\s*- \*\*Label", None)]}
         (hit,) = markers.find(*governed.flat("Intro.\n\n\n- **Label:** text"), [family], ())
         self.assertEqual((hit["found"], hit["line"]), ("- **Label", 4))
 
