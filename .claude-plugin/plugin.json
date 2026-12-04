@@ -1,6 +1,6 @@
 {
   "name": "skinsuit",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Rules, hooks and a checker so that a coding agent writes plain, factual text without the tells of AI writing, in chat and in docs, commits and issues.",
   "author": {
     "name": "tresbientech",
@@ -30,7 +30,18 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/executables/${OS:-$(uname -s)}-$(uname -m)/skinsuit\" hook claude session-start",
+            "command": "{ true \"\\\" <# \"; } >/dev/null\nexec \"${CLAUDE_PLUGIN_ROOT}/executables/${OS:-$(uname -s)}-$(uname -m)/skinsuit\" hook claude session-start\n#> } > $null\n& \"${CLAUDE_PLUGIN_ROOT}\\executables\\Windows_NT-x86_64\\skinsuit.exe\" hook claude session-start",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{ true \"\\\" <# \"; } >/dev/null\nexec \"${CLAUDE_PLUGIN_ROOT}/executables/${OS:-$(uname -s)}-$(uname -m)/skinsuit\" hook claude subagent-start\n#> } > $null\n& \"${CLAUDE_PLUGIN_ROOT}\\executables\\Windows_NT-x86_64\\skinsuit.exe\" hook claude subagent-start",
             "timeout": 10
           }
         ]
@@ -42,7 +53,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/executables/${OS:-$(uname -s)}-$(uname -m)/skinsuit\" hook claude edit",
+            "command": "{ true \"\\\" <# \"; } >/dev/null\nexec \"${CLAUDE_PLUGIN_ROOT}/executables/${OS:-$(uname -s)}-$(uname -m)/skinsuit\" hook claude edit\n#> } > $null\n& \"${CLAUDE_PLUGIN_ROOT}\\executables\\Windows_NT-x86_64\\skinsuit.exe\" hook claude edit",
             "timeout": 10
           }
         ]
@@ -53,7 +64,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/executables/${OS:-$(uname -s)}-$(uname -m)/skinsuit\" hook claude reply",
+            "command": "{ true \"\\\" <# \"; } >/dev/null\nexec \"${CLAUDE_PLUGIN_ROOT}/executables/${OS:-$(uname -s)}-$(uname -m)/skinsuit\" hook claude reply\n#> } > $null\n& \"${CLAUDE_PLUGIN_ROOT}\\executables\\Windows_NT-x86_64\\skinsuit.exe\" hook claude reply",
             "timeout": 10
           }
         ]
@@ -64,7 +75,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/executables/${OS:-$(uname -s)}-$(uname -m)/skinsuit\" hook claude prompt",
+            "command": "{ true \"\\\" <# \"; } >/dev/null\nexec \"${CLAUDE_PLUGIN_ROOT}/executables/${OS:-$(uname -s)}-$(uname -m)/skinsuit\" hook claude prompt\n#> } > $null\n& \"${CLAUDE_PLUGIN_ROOT}\\executables\\Windows_NT-x86_64\\skinsuit.exe\" hook claude prompt",
             "timeout": 10
           }
         ]
