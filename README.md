@@ -132,7 +132,8 @@ codex plugin add skinsuit@skinsuit
 Codex runs the hooks of a plugin only after you review and trust them, so
 accept the hooks of skinsuit when Codex asks.
 
-On Windows, the hooks of skinsuit in Claude Code need Git for Windows.
+On Windows, Claude Code runs the hooks of skinsuit with Git Bash, or with
+PowerShell when Git for Windows is missing.
 
 ### Other agents
 

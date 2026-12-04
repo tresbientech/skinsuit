@@ -52,6 +52,25 @@ class ManifestTest(unittest.TestCase):
         self.assertFalse((ROOT / "hooks" / "hooks.json").exists())
         self.assertFalse((ROOT / "plugin.json").exists())
 
+    def test_each_claude_hook_runs_its_event_under_sh(self):
+        hooks = load(".claude-plugin/plugin.json")["hooks"]
+        self.assertEqual(sorted(hooks), sorted(hook_script.HOSTS["claude"]["events"].values()))
+        self.assertEqual(hooks["PostToolUse"][0]["matcher"], "|".join(edits.TOOLS["claude"]))
+        with tempfile.TemporaryDirectory() as tmp:
+            target = pathlib.Path(tmp) / "executables" / f"{os.uname().sysname}-{os.uname().machine}"
+            target.mkdir(parents=True)
+            (target / "skinsuit").write_text('#!/bin/sh\necho "$@"\n')
+            (target / "skinsuit").chmod(0o755)
+            env = {k: v for k, v in os.environ.items() if k != "OS"}
+            for arg, event in hook_script.HOSTS["claude"]["events"].items():
+                command = hooks[event][0]["hooks"][0]["command"]
+                # Claude Code puts the path into the text of the command, under sh and under PowerShell.
+                self.assertEqual(command.count("${CLAUDE_PLUGIN_ROOT}"), 2)
+                self.assertTrue(command.endswith(f'\\skinsuit.exe" hook claude {arg}'))
+                out = subprocess.run(["sh", "-c", command.replace("${CLAUDE_PLUGIN_ROOT}", tmp)], capture_output=True,
+                                     text=True, env=env)
+                self.assertEqual((out.stdout, out.stderr), (f"hook claude {arg}\n", ""))
+
     def test_doctor_sees_the_codex_hooks(self):
         hook = ROOT / "skills" / "skinsuit" / "scripts" / "hook.py"
         out = subprocess.run([sys.executable, str(hook), "doctor", "codex"], capture_output=True, text=True).stdout

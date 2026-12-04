@@ -416,18 +416,6 @@ class FileQuestionTest(FileCase):
                 self.assertIn('notes.md:1: "serves as"', out["reason"])
 
 
-class WiringTest(unittest.TestCase):
-    def test_plugin_hooks_run_the_hook(self):
-        hooks = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["hooks"]
-        self.assertEqual(sorted(hooks), sorted(hook.HOSTS["claude"]["events"].values()))
-        for arg, event in hook.HOSTS["claude"]["events"].items():
-            command = hooks[event][0]["hooks"][0]["command"]
-            self.assertTrue(command.startswith('"${CLAUDE_PLUGIN_ROOT}/executables/'))
-            self.assertTrue(command.endswith(f'/skinsuit" hook claude {arg}'))
-        self.assertEqual(hooks["PostToolUse"][0]["matcher"], "|".join(hook.edits.TOOLS["claude"]))
-
-
-
 EN_STACK = ("The backup file path list of the project is long, and the tool reads it "
             "when it starts, so that the files are in the order that we want.")
 FR = "Le fichier de la sauvegarde est dans le dossier du projet, et le script le lit quand il démarre, avec les autres."
