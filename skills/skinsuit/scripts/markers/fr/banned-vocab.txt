@@ -1,4 +1,5 @@
 ! Family: banned-vocab
+! Description: Des mots que les modèles écrivent bien plus souvent que les gens, comme primordial ou robuste.
 ! Phrasing: Nomme la chose concrete.
 ! Block: false
 ! Match: Un cache robuste.
@@ -7,8 +8,8 @@
 ! Homepage: https://github.com/tresbientech/SlopMarkers
 ! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
 ! Issues: https://github.com/tresbientech/SlopMarkers/issues
-! Version: 2026.12.03.2
-! Last modified: 03 Dec 2026 23:09 UTC
+! Version: 2026.12.04
+! Last modified: 04 Dec 2026 00:19 UTC
 primordial
 primordiale
 primordiales

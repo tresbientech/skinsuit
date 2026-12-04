@@ -1,4 +1,5 @@
 ! Family: straw-argument
+! Description: An objection or an option that nobody raised, set up to be dismissed, such as "To be clear" or "I'm not saying".
 ! Phrasing: Cut the objection or option that nobody raised. State the claim.
 ! Block: true
 ! Match: To be clear, this is fine.
@@ -7,8 +8,8 @@
 ! Homepage: https://github.com/tresbientech/SlopMarkers
 ! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
 ! Issues: https://github.com/tresbientech/SlopMarkers/issues
-! Version: 2026.12.03.2
-! Last modified: 03 Dec 2026 23:09 UTC
+! Version: 2026.12.04
+! Last modified: 04 Dec 2026 00:19 UTC
 to be clear
 Im not saying
 Im not arguing

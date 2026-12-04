@@ -1,4 +1,5 @@
 ! Family: negative-parallelism
+! Description: Un cadre d'opposition comme « ce n'est pas X, c'est Y », qui nie une idée que personne n'a avancée.
 ! Phrasing: Dis ce que la chose est. Retire le cadre d'opposition.
 ! Match: Ce n'est pas un bug, c'est le comportement attendu.
 ! Match: Il ne fait pas que lire le fichier.
@@ -6,8 +7,8 @@
 ! Homepage: https://github.com/tresbientech/SlopMarkers
 ! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
 ! Issues: https://github.com/tresbientech/SlopMarkers/issues
-! Version: 2026.12.03.2
-! Last modified: 03 Dec 2026 23:09 UTC
+! Version: 2026.12.04
+! Last modified: 04 Dec 2026 00:19 UTC
 ne fait pas que
 /(?i)\bnon\s+seulement\b[^.!?\n]{0,80}?\bmais\b/
 /(?i)\bpas\s+seulement\b[^.!?\n]{0,80}?\bmais\b/

@@ -1,4 +1,5 @@
 ! Family: corrective-hedge
+! Description: Advice on how to read the evidence, such as "does not by itself prove", in place of what the evidence shows.
 ! Phrasing: State what the sources show. Drop the advice on how to read them.
 ! Block: true
 ! Match: The benchmark does not by itself establish a regression.
@@ -9,8 +10,8 @@
 ! Homepage: https://github.com/tresbientech/SlopMarkers
 ! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
 ! Issues: https://github.com/tresbientech/SlopMarkers/issues
-! Version: 2026.12.03.2
-! Last modified: 03 Dec 2026 23:09 UTC
+! Version: 2026.12.04
+! Last modified: 04 Dec 2026 00:19 UTC
 doesnt by itself establish
 doesnt by itself prove
 doesnt by itself show

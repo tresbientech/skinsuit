@@ -1,4 +1,5 @@
 ! Family: vague-attribution
+! Description: A claim credited to unnamed experts, observers or reports.
 ! Phrasing: Name the source, or drop the claim.
 ! Block: true
 ! Match: Experts say the format is stable.
@@ -8,8 +9,8 @@
 ! Homepage: https://github.com/tresbientech/SlopMarkers
 ! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
 ! Issues: https://github.com/tresbientech/SlopMarkers/issues
-! Version: 2026.12.03.2
-! Last modified: 03 Dec 2026 23:09 UTC
+! Version: 2026.12.04
+! Last modified: 04 Dec 2026 00:19 UTC
 observers have cited
 observers have noted
 observers have pointed

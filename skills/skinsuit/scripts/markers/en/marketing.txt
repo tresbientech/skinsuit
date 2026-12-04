@@ -1,4 +1,5 @@
 ! Family: marketing
+! Description: Promotional words such as world-class, frictionless and empower.
 ! Phrasing: Say what the product does, with a number.
 ! Block: false
 ! Match: A frictionless, world-class setup that empowers teams.
@@ -6,8 +7,8 @@
 ! Homepage: https://github.com/tresbientech/SlopMarkers
 ! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
 ! Issues: https://github.com/tresbientech/SlopMarkers/issues
-! Version: 2026.12.03.2
-! Last modified: 03 Dec 2026 23:09 UTC
+! Version: 2026.12.04
+! Last modified: 04 Dec 2026 00:19 UTC
 game-changing
 game-changer
 game-changers

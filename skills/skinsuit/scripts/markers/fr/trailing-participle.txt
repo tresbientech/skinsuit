@@ -1,4 +1,5 @@
 ! Family: trailing-participle
+! Description: Un participe présent en fin de phrase qui commente le fait, comme « soulignant son importance ».
 ! Phrasing: Coupe la proposition finale. Elle n'ajoute aucun fait.
 ! Block: true
 ! Match: Le cache a été ajouté, soulignant son importance.
@@ -6,6 +7,6 @@
 ! Homepage: https://github.com/tresbientech/SlopMarkers
 ! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
 ! Issues: https://github.com/tresbientech/SlopMarkers/issues
-! Version: 2026.12.03.2
-! Last modified: 03 Dec 2026 23:09 UTC
+! Version: 2026.12.04
+! Last modified: 04 Dec 2026 00:19 UTC
 /(?i),\s+(?:soulignant|reflétant|démontrant|illustrant|témoignant|marquant|consacrant|mettant\s+en\s+(?:évidence|lumière|avant))\b/
