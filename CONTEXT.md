@@ -45,8 +45,8 @@ _Avoid_: hook, linter, writing gate
 
 **Added lines**:
 The lines that the edit calls of the model add to Markdown files under the
-folder of the session, during one turn. The edits of a subagent, of a shell
-command and of another session are not **Added lines**.
+folder of the session, during one turn. The edits of a subagent that the host
+marks, of a shell command and of another session are not **Added lines**.
 _Avoid_: diff, changed files
 
 **Rewrite**:

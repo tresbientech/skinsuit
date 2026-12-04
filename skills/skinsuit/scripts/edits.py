@@ -10,15 +10,12 @@ import os
 import pathlib
 import uuid
 
+import governed
+
 
 def journal(state):
     """The folder of the edits of the session whose state file is state."""
     return state.with_suffix(".edits")
-
-
-def lines(text):
-    """The lines of a text, counted as governed.flat counts them."""
-    return text.replace("\r\n", "\n").split("\n")
 
 
 # The edit tools of each host. The matcher of the edit hook of a host is these names joined by |.
@@ -29,7 +26,7 @@ def claude_added(payload):
     """[(file path, added line texts)] of the PostToolUse payload of an Edit or a Write of Claude Code."""
     tool, response = payload["tool_name"], payload["tool_response"]
     if tool == "Write" and response["type"] == "create":
-        return [(payload["tool_input"]["file_path"], lines(payload["tool_input"]["content"]))]
+        return [(payload["tool_input"]["file_path"], governed.lines(payload["tool_input"]["content"]))]
     if tool == "Write" and response["type"] != "update":
         raise ValueError(f"a Write of Claude Code has the type {response['type']!r}")
     added = [line[1:].rstrip("\r") for hunk in response["structuredPatch"] for line in hunk["lines"] if line.startswith("+")]
@@ -39,16 +36,16 @@ def claude_added(payload):
 def codex_added(payload):
     """[(file path, added line texts)] of the PostToolUse payload of an apply_patch call of Codex.
 
-    The parser of Codex allows whitespace around a marker, so each marker is read after a strip.
-    Codex fires the hook only after a patch applies.
+    The parser of Codex allows whitespace around a marker, except inside an Update section, where an
+    indented marker is a line of context. Codex fires the hook only after a patch applies.
     """
-    found, path = {}, None
-    for line in lines(payload["tool_input"]["command"]):
-        marker, _, name = line.strip().partition(": ")
+    found, path, update = {}, None, False
+    for line in governed.lines(payload["tool_input"]["command"]):
+        marker, _, name = (line.rstrip() if update else line.strip()).partition(": ")
         if marker in ("*** Add File", "*** Update File", "*** Move to"):
-            path = name.strip()
+            path, update = name.strip(), marker != "*** Add File"
         elif marker == "*** Delete File":
-            path = None
+            path, update = None, False
         elif line.startswith("+") and path:
             found.setdefault(path, []).append(line[1:])
     return list(found.items())
@@ -62,9 +59,10 @@ def gemini_added(payload):
     display = response["returnDisplay"]
     # A replace that creates a file returns "Created <path>" and no diff.
     if isinstance(display, str):
-        return [(payload["tool_input"]["file_path"], lines(payload["tool_input"]["new_string"]))]
-    diff = lines(display["fileDiff"])
-    start = next(i for i, line in enumerate(diff) if line.startswith("@@"))
+        return [(payload["tool_input"]["file_path"], governed.lines(payload["tool_input"]["new_string"]))]
+    diff = governed.lines(display["fileDiff"])
+    # A write of the same text, or of an empty file, has a diff with a header and no hunk.
+    start = next((i for i, line in enumerate(diff) if line.startswith("@@")), len(diff))
     return [(display["filePath"], [line[1:] for line in diff[start:] if line.startswith("+")])]
 
 

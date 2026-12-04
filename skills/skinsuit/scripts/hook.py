@@ -99,7 +99,7 @@ def state_file(host, session):
 
 def read_state(path):
     if not path.is_file():
-        return {"off": False, "pending": []}
+        return {"off": False, "pending": [], "blocked": None}
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except ValueError:
@@ -281,7 +281,7 @@ def on_session_start(host, payload, path, entry, settings):
 
 
 def on_edit(host, payload, path, entry):
-    # Claude Code adds agent_id to the payload of a subagent, whose edits the Gate leaves out.
+    # Claude Code and Codex add agent_id to the payload of a subagent, whose edits the Gate leaves out.
     if "agent_id" in payload:
         entry["subagent"] = True
         return None
@@ -306,7 +306,7 @@ def file_hits(path, settings):
         if not file.is_file():
             continue
         text = file.read_text(encoding="utf-8", errors="replace")
-        keep = {number for number, line in enumerate(edits.lines(text), 1) if line in added}
+        keep = {number for number, line in enumerate(governed.lines(text), 1) if line in added}
         language, top, found = markers.scan(text, scan)
         hits += [{**h, "family": markers.label(h), "at": f'{name}:{h["line"]}'}
                  for h in markers.distinct(found, language) if h["line"] in keep]
@@ -353,7 +353,8 @@ def on_reply(host, payload, path, entry, settings):
     # After a block, the host sets the active flag on the next Stop, which then only reminds. That Stop comes before
     # any prompt, so pending keeps the hits that the reason leaves out.
     # In Gemini CLI, a tool call during the retry after a block ends on a Stop without the active flag, so the state
-    # has the reason of a block until the next prompt of the user. A state from an older version has no such key.
+    # has the reason of a block until the next prompt of the user. The state of a session that
+    # started before the update of skinsuit that added the key has none.
     block = (rewrite or ask) and not payload.get(HOSTS[host]["active"]) and state.get("blocked") is None
     if block:
         state["pending"] += [] if ask else files
@@ -391,6 +392,8 @@ def on_prompt(host, payload, path, entry, settings):
         state["off"] = command != ON_PHRASE
         state["pending"] = []
         parsed_hits(path, settings, entry)
+        # The edits of a turn that ended without a Stop.
+        edits.take(edits.journal(path))
         write_state(path, state)
         entry["off"] = state["off"]
         return None if state["off"] else context(host, "prompt", digest(settings))

@@ -95,7 +95,7 @@ skinsuit has four parts:
 - the Digest: a short form of the rules, in the context of every chat
 - the Gate: a check of each chat reply and of the Markdown lines that the turn
   added, which lists the hits with the next prompt, so that the model fixes
-  them in the next reply
+  them in the next reply, or stops the turn once for a hit in a file
 - the checker: a script that checks Markdown files
 
 ## Install

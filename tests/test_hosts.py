@@ -138,12 +138,15 @@ class HostTest(unittest.TestCase):
     def test_codex_edit_payloads(self):
         other = ("*** Begin Patch\n*** Environment ID: local\n  *** Delete File: gone.md\n*** Update File: old.md\n*** Move to: new.md\n"
                  "@@\n-one\n+two\n*** End of File\n*** Add File: notes.txt\n+three\n*** End Patch")
-        for payload in (CODEX_ADD, CODEX_UPDATE, {**CODEX_EDIT, "tool_input": {"command": other}}, {**CODEX_ADD, "agent_id": "x1"}):
+        # In an Update section, Codex reads an indented marker as a line of context.
+        quoted = "*** Begin Patch\n*** Update File: doc.md\n@@\n *** Add File: hello.md\n+four\n*** End Patch"
+        for payload in (CODEX_ADD, CODEX_UPDATE, *({**CODEX_EDIT, "tool_input": {"command": c}} for c in (other, quoted)),
+                        {**CODEX_ADD, "agent_id": "x1"}):
             self.assertIsNone(self.hook("codex", "edit", payload))
-        self.assertEqual([(e.get("edits"), e.get("subagent")) for e in self.log()], [(3, None), (2, None), (1, None), (None, True)])
+        self.assertEqual([(e.get("edits"), e.get("subagent")) for e in self.log()], [(3, None), (2, None), (1, None), (1, None), (None, True)])
         [journal] = (self.root / "state" / "skinsuit" / "codex").glob("*.edits")
         names = sorted(json.loads(p.read_text())["name"] for p in journal.glob("*.json"))
-        self.assertEqual(names, ["new.md", "notes.md", "notes.md"])
+        self.assertEqual(names, ["doc.md", "new.md", "notes.md", "notes.md"])
         self.assertIn("the edit hook of codex got the tool 'shell'", self.hook("codex", "edit", {**CODEX_ADD, "tool_name": "shell"})["systemMessage"])
 
     def test_codex_lists_the_added_lines_at_the_next_prompt(self):
@@ -156,9 +159,13 @@ class HostTest(unittest.TestCase):
     def test_gemini_edit_payloads(self):
         notes = self.root / "notes.md"
         failed = {**GEMINI_WRITE, "tool_response": {"llmContent": "x", "returnDisplay": "Error: Path not in workspace.", "error": {"message": "x"}}}
-        for payload in (GEMINI_WRITE, GEMINI_REPLACE, GEMINI_CREATE, failed):
+        # A write of the same text has a diff with a header and no hunk.
+        display = GEMINI_WRITE["tool_response"]["returnDisplay"]
+        same = {**GEMINI_WRITE, "tool_response": {**GEMINI_WRITE["tool_response"], "returnDisplay": {
+            **display, "fileDiff": display["fileDiff"].split("@@")[0]}}}
+        for payload in (GEMINI_WRITE, GEMINI_REPLACE, GEMINI_CREATE, failed, same):
             self.assertIsNone(self.hook("gemini", "edit", gemini_at(payload, notes)))
-        self.assertEqual([e.get("edits") for e in self.log()], [3, 1, 1, 0])
+        self.assertEqual([e.get("edits") for e in self.log()], [3, 1, 1, 0, 0])
 
     def test_gemini_blocks_once_per_prompt_of_the_user(self):
         (self.root / "notes.md").write_text(f"{HIT}\n")

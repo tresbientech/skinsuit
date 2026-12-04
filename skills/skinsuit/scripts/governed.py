@@ -116,6 +116,11 @@ def norm(text):
     return unicodedata.normalize("NFKC", text).translate(FOLD)
 
 
+def lines(text):
+    """The lines of a text, with LF line ends. A line number counts from 1 in this list."""
+    return text.replace("\r\n", "\n").split("\n")
+
+
 def flat(text):
     """The normalized flat text, and the source line (from 1) of each of its lines.
 
@@ -123,9 +128,9 @@ def flat(text):
     as one space. A run of exempt lines and headings is one empty line, because a
     Marker family that starts with ^\\s* would otherwise match the blank lines of the run.
     """
-    lines = text.replace("\r\n", "\n").split("\n")
+    source_lines = lines(text)
     out, source, previous = [], [], "prose"
-    for number, (line, kind) in enumerate(zip(lines, classify(lines)), 1):
+    for number, (line, kind) in enumerate(zip(source_lines, classify(source_lines)), 1):
         if kind == "prose":
             out.append(QUOTED.sub(" ", INLINE_CODE.sub(" ", line)))
             source.append(number)
@@ -144,9 +149,9 @@ def sections(text, keep=None):
     around it stay apart. A section without text is left out. With keep, a set
     of line numbers, a prose line outside it counts as an exempt line.
     """
-    lines = text.replace("\r\n", "\n").split("\n")
+    source_lines = lines(text)
     found, previous = [(1, [])], "prose"
-    for number, (line, kind) in enumerate(zip(lines, classify(lines)), 1):
+    for number, (line, kind) in enumerate(zip(source_lines, classify(source_lines)), 1):
         if keep is not None and kind == "prose" and number not in keep:
             kind = "exempt"
         if kind == "heading":

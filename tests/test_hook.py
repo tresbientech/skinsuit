@@ -268,6 +268,13 @@ class FileGateTest(FileCase):
         self.assertTrue(self.log()[-1]["off"])
         self.assertFalse(self.journal().exists())
 
+    def test_the_off_and_on_phrases_drop_the_edits_of_a_turn_without_a_stop(self):
+        self.create(f"{HIT}\n")
+        self.prompt(text="stop skinsuit")
+        self.prompt(text="skinsuit")
+        self.reply("Done.")
+        self.assertIsNone(self.prompt())
+
     def test_a_subagent_edit_is_left_out(self):
         self.create(f"{HIT}\n", payload=CLAUDE_SUBAGENT)
         self.assertTrue(self.log()[-1]["subagent"])

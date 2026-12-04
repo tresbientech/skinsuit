@@ -53,7 +53,7 @@ def tracked(repo, paths, skips):
 
 def body(text):
     """LF line ends, with a leading front matter block blanked so that line numbers stay."""
-    lines = text.replace("\r\n", "\n").split("\n")
+    lines = governed.lines(text)
     if lines[0] == "---" and "---" in lines[1:]:
         end = lines.index("---", 1)
         lines[: end + 1] = [""] * (end + 1)
@@ -90,7 +90,7 @@ def differences(old, new, md):
 
 def allowed(path):
     with open(path, encoding="utf-8") as f:
-        lines = f.read().replace("\r\n", "\n").split("\n")
+        lines = governed.lines(f.read())
     lines = lines[lines.index("## False hits") + 1:]
     return {m.groups() for m in map(ALLOWED_LINE.match, lines) if m}
 
