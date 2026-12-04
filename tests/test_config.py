@@ -72,7 +72,7 @@ class ConfigTest(unittest.TestCase):
     def test_bad_values_are_reported(self):
         for data, message in (({"gate": "stop"}, "gate 'stop'"), ({"files": "maybe"}, ".skinsuit.json: files 'maybe'"),
                               ({"families": {"em-dash": "never"}}, "action 'never'"),
-                              ({"families": {"nope": "off"}}, "unknown family 'nope'"), ({"markers": ["x.json"]}, "markers must be a JSON dict"),
+                              ({"families": {"nope": "off"}}, "unknown family or group 'nope'"), ({"markers": ["x.json"]}, "markers must be a JSON dict"),
                               ({"markers": {"en": ["missing.json"]}}, "markers 'en' file missing.json"), ("[1]", "JSON object"),
                               ({"markers": {"en": [1]}}, "markers 'en' must be a list of file names"),
                               ({"markers": {"en": "x.txt"}}, "markers 'en' must be a list of file names"),
@@ -387,7 +387,7 @@ class ReplyOnlyTest(LoadCase):
         self.assertIn("noun-stack", settings["file_parser"])
 
     def test_an_unknown_family_names_its_file(self):
-        with self.assertRaisesRegex(ValueError, r"\.skinsuit\.json: unknown family 'nope'"):
+        with self.assertRaisesRegex(ValueError, r"\.skinsuit\.json: unknown family or group 'nope'"):
             self.load({"families": {"nope": "reply-only"}})
 
 
@@ -425,6 +425,99 @@ class FamilyNamesTest(LoadCase):
     def test_one_stopword_file_goes_under_its_own_language(self):
         (self.dir / "words.txt").write_text("! Lang: xx\n! Script: LATIN\nzork\n")
         self.assertIn(self.dir / "words.txt", self.load({"markers": {"xx": ["words.txt"]}})["stopwords"])
+
+
+class GroupsTest(LoadCase):
+    """A group id in `families` sets the action of the families of that group."""
+
+    LIST = "! Family: {name}\n! Phrasing: p\n{group}! Match: zork\n! Clean: b\nzork\n"
+    GROUP = "! Group: {group}\n! Group phrasing: Fix the group.\n"
+
+    def names(self, data, marker_list=None):
+        return {(f["name"], f["lang"]): f["action"] for f in self.load(data, marker_list)["families"]}
+
+    def user_file(self, data):
+        folder = self.dir / "config" / "skinsuit"
+        folder.mkdir(parents=True)
+        (folder / "config.json").write_text(json.dumps(data))
+
+    def test_a_group_sets_its_families_in_every_language(self):
+        names = self.names({"families": {"tail-comment": "off"}})
+        self.assertNotIn(("trailing-ing-analysis", "en"), names)
+        self.assertNotIn(("trailing-participle", "fr"), names)
+        self.assertIn(("em-dash", "en"), names)
+
+    def test_a_family_key_overrides_its_group_in_one_file(self):
+        for families in ({"staged-emphasis": "off", "dramatic-reveal": "remind"}, {"dramatic-reveal": "remind", "staged-emphasis": "off"}):
+            with self.subTest(order=list(families)):
+                names = self.names({"families": families})
+                self.assertEqual(names["dramatic-reveal", "en"], "remind")
+                self.assertNotIn(("cleft-emphasis", "en"), names)
+
+    def test_the_group_of_a_later_file_overrides_a_family_of_an_earlier_one(self):
+        self.user_file({"families": {"em-dash": "remind", "x-means-y": "off"}})
+        names = self.names({"families": {"surface-marks": "off"}})
+        self.assertNotIn(("em-dash", "en"), names)
+        self.assertNotIn(("x-means-y", "en"), names)
+
+    def test_the_family_of_a_later_file_overrides_a_group_of_an_earlier_one(self):
+        self.user_file({"families": {"staged-emphasis": "off"}})
+        names = self.names({"families": {"dramatic-reveal": "remind"}})
+        self.assertEqual(names["dramatic-reveal", "en"], "remind")
+        self.assertNotIn(("cleft-emphasis", "en"), names)
+
+    def test_block_on_a_group_names_the_family_that_cannot_block(self):
+        with self.assertRaisesRegex(ValueError, r"\.skinsuit\.json: family 'banned-vocab' cannot block.*'en'"):
+            self.load({"families": {"stock-words": "block"}})
+
+    def test_block_on_a_group_whose_lists_all_allow_it(self):
+        self.user_file({"families": {"tail-comment": "remind"}})
+        names = self.names({"families": {"tail-comment": "block"}})
+        self.assertEqual((names["trailing-ing-analysis", "en"], names["trailing-participle", "fr"]), ("block", "block"))
+
+    def test_a_user_list_joins_a_shipped_group(self):
+        mine = self.LIST.format(name="mine", group=self.GROUP.format(group="surface-marks"))
+        self.assertNotIn(("mine", "en"), self.names({"markers": {"en": ["mine.txt"]}, "families": {"surface-marks": "off"}}, mine))
+
+    def test_a_user_list_brings_a_group(self):
+        mine = self.LIST.format(name="mine", group=self.GROUP.format(group="my-group"))
+        names = self.names({"markers": {"en": ["mine.txt"]}, "families": {"my-group": "off"}}, mine)
+        self.assertNotIn(("mine", "en"), names)
+        self.assertIn(("em-dash", "en"), names)
+
+    def test_a_user_list_without_a_group_follows_the_group_of_its_name(self):
+        mine = self.LIST.format(name="em-dash", group="")
+        self.assertIn(("em-dash", "de"), self.names({"markers": {"de": ["mine.txt"]}}, mine))
+        self.assertNotIn(("em-dash", "de"), self.names({"markers": {"de": ["mine.txt"]}, "families": {"surface-marks": "off"}}, mine))
+
+    def test_a_second_group_for_a_name_fails_with_both_lists(self):
+        mine = self.LIST.format(name="em-dash", group=self.GROUP.format(group="my-group"))
+        with self.assertRaisesRegex(ValueError, r"mine\.txt: family 'em-dash' has the group 'my-group', and .*em-dash\.txt has 'surface-marks'"):
+            self.load({"markers": {"de": ["mine.txt"]}}, mine)
+
+    def clash(self, group, message, name="mine"):
+        # One list per test: markers.load caches a list by its path.
+        mine = self.LIST.format(name=name, group=self.GROUP.format(group=group) if group else "")
+        with self.assertRaisesRegex(ValueError, message):
+            self.load({"markers": {"en": ["mine.txt"]}}, mine)
+
+    def test_a_group_with_the_name_of_a_shipped_family_names_both_lists(self):
+        self.clash("em-dash", r"mine\.txt: the group 'em-dash' has the name of the family of .*em-dash\.txt")
+
+    def test_a_group_with_the_name_of_a_parser_family_fails(self):
+        self.clash("noun-stack", r"mine\.txt: the group 'noun-stack' has the name of a parser family")
+
+    def test_a_group_with_the_name_of_its_own_family_fails(self):
+        self.clash("mine", r"mine\.txt: the group 'mine' has the name of the family of .*mine\.txt")
+
+    def test_a_family_from_before_the_groups_with_the_name_of_a_group_names_its_list(self):
+        self.clash(None, r"banned-vocab\.txt: the group 'stock-words' has the name of the family of .*mine\.txt", name="stock-words")
+
+    def test_a_group_leaves_the_parser_families_alone(self):
+        settings = self.load({"families": {"stock-words": "off"}})
+        self.assertEqual(settings["parser"], list(config.parser_families.FAMILIES))
+        self.assertEqual(settings["file_parser"], list(config.parser_families.FAMILIES))
+
 
 if __name__ == "__main__":
     unittest.main()

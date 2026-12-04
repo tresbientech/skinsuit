@@ -227,7 +227,7 @@ skinsuit reads `~/.config/skinsuit/config.json`, then the first
 ```json
 {
   "markers": {"en": ["my-markers.txt"], "any": ["my-any.txt"]},
-  "families": {"em-dash": "off", "copula-substitute": "remind"},
+  "families": {"em-dash": "off", "copula-substitute": "remind", "staged-emphasis": "off"},
   "digest": "my-rules.md",
   "gate": "block",
   "files": "ask"
@@ -240,7 +240,7 @@ skinsuit reads `~/.config/skinsuit/config.json`, then the first
   file in `stopwords/`, or a stopword file of your own. A marker list is a text file that has one
   family: see "Marker lists" and "Add a language". A list with the
   `! Family:` name and the language of a shipped list adds its entries to that
-  family, which keeps its `! Phrasing:` and `! Block:` lines. A file with a `! Script:`
+  family, which keeps its `! Phrasing:`, `! Group:` and `! Block:` lines. A file with a `! Script:`
   line and no `! Family:` line is a stopword file, and it adds its words to its
   language. It goes under the key of its own `! Lang:` line, never under `any`.
 - `families`: the action of a family: `remind`, `block`, `off` or `reply-only`. The name has
@@ -252,7 +252,13 @@ skinsuit reads `~/.config/skinsuit/config.json`, then the first
   installs nor runs the parser. `reply-only` turns a family off for the lines
   that a turn adds to files, and keeps its default action for replies. The
   Gate applies it, and `skinsuit check` does not, since a draft can be a text
-  to post.
+  to post. A key can also be the id of a group: `"staged-emphasis": "off"` sets
+  the action of every family of that group, in every language. The
+  [README of SlopMarkers](https://github.com/tresbientech/SlopMarkers#the-groups)
+  has the table of the groups. In one file, the key of a family overrides the
+  key of its group, and a later file still overrides per family. `block` on a
+  group needs `! Block: true` in every list of its families. A list of your own
+  without a group follows the group of the shipped lists of its name.
 - `digest`: a Markdown file to add before the Digest, in Claude Code, Codex CLI,
   and the installs for Cursor and Copilot CLI. Gemini CLI reads the Digest from
   the extension, without this file.
@@ -278,6 +284,8 @@ there. A list starts with header lines, then has one entry per line:
 ! Family: negative-parallelism
 ! Description: A contrast frame such as "not just X but Y", which denies a claim that nobody made.
 ! Phrasing: State the claim. Drop the contrast frame.
+! Group: false-contrast
+! Group phrasing: State the claim. Drop the denial.
 ! Block: true
 ! Match: It is not just a cache but a store.
 ! Clean: If it is not cached, it is fetched from disk.
@@ -292,6 +300,11 @@ in SlopMarkers has the rules for each line. A list of your own follows them,
 with three differences: its language is its key in the `markers` setting, it
 needs no `! Description:` line, and it needs neither the header lines of a
 release nor a file name equal to its `Family`.
+
+The lines `! Group:` and `! Group phrasing:` are optional in a list of your
+own, and they go together. With them, a group key of `families` covers your
+list. The id is one of the shipped groups or a new one, and it differs from
+the name of every family.
 
 skinsuit shows a bad list as a message in the session. The message has the
 path of the file, and the line number when the error has one.
@@ -308,7 +321,7 @@ A language is one stopword file and the marker lists of its tells. To write one:
    of the language, one word per line.
 3. Write one `.txt` list per family in the folder `markers/<lang>/` of
    SlopMarkers, with the code of the language as the folder name. Write the
-   `! Description:` and `! Phrasing:` lines in the language.
+   `! Description:`, `! Phrasing:` and `! Group phrasing:` lines in the language.
 
 For your own use, list the `.txt` files under the code of the language in the
 `markers` setting, such as `"markers": {"es": ["my-es.txt"]}`. Write no
@@ -325,6 +338,10 @@ list for two languages goes under both keys. The French families have no `-fr`
 suffix now, so `"em-dash"` or `"x-means-y"` in `families` covers
 the English and the French list. A list has no `! Lang:` line any more. A
 settings file or a list in the old form is refused.
+
+The shipped lists have a group since release `2026.12.05` of SlopMarkers. A
+list of your own loads as before. One case is refused: a family of your own
+with the name of a group, such as `stock-words`. Rename that family.
 
 ## Check a draft
 

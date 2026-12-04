@@ -45,3 +45,9 @@ family.
   `vague-connection` in the corpus: 3 hits per 54,790 words in place of 2.
 - A family that needs a lookaround, an anchor or a character class stays a
   `/regex/` line.
+
+## Amendments
+
+- Since release `2026.12.05` of SlopMarkers, a header can also have `Group` and
+  `Group phrasing`. A key of `families` can be the id of a group, and it then
+  covers every family of that group (issue #14).

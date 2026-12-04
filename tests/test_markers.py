@@ -107,6 +107,14 @@ class ReadListTest(unittest.TestCase):
         self.assertEqual({k: family[k] for k in ("name", "lang", "phrasing", "block", "match", "clean")},
                          {"name": "x", "lang": "en", "phrasing": "Fix it.", "block": False, "match": ["a", "c"], "clean": ["b"]})
 
+    def test_a_list_has_its_group_and_the_fix_of_its_group(self):
+        family = self.family(self.HEADER + "! Group: mine\n! Group phrasing: Fix the group.\nfoo\n")
+        self.assertEqual((family["group"], family["group_phrasing"]), ("mine", "Fix the group."))
+
+    def test_a_list_without_a_group_loads(self):
+        family = self.family(self.HEADER + "foo\n")
+        self.assertEqual((family["group"], family["group_phrasing"]), (None, None))
+
     def test_lang_line_fails_wherever_it_stands(self):
         for name, text in {"in the header": self.HEADER + "! Lang: en\n", "after an entry": self.HEADER + "foo\n! Lang: en\n"}.items():
             with self.subTest(name):
@@ -220,6 +228,8 @@ class ReadListTest(unittest.TestCase):
             "a missing Phrasing": ("! Family: x\n! Match: a\n! Clean: b\n", "Phrasing is missing"),
             "a missing Match": ("! Family: x\n! Phrasing: p\n! Clean: b\n", "Match is missing"),
             "a missing Clean": ("! Family: x\n! Phrasing: p\n! Match: a\n", "Clean is missing"),
+            "a Group without its fix": (self.HEADER + "! Group: mine\n", "x.txt: Group phrasing is missing"),
+            "a group fix without its Group": (self.HEADER + "! Group phrasing: p\n", "x.txt: Group is missing"),
             "a second Family": (self.HEADER + "! Family: y\n", "line 5: Family appears twice"),
             "a second Block": (self.HEADER + "! Block: true\n! Block: false\n", "line 6: Block appears twice"),
             "a bad Block value": (self.HEADER + "! Block: yes\n", "line 5: Block must be true or false"),

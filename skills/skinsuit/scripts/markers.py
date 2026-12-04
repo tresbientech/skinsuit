@@ -26,7 +26,8 @@ STOPWORDS = tuple(sorted((root.SKILL / "scripts" / "stopwords").glob("*.txt")))
 KANA = 0.05
 MIN_SCORE = 3.0
 LEAD = 1.5
-KEYS = {"Family": "name", "Phrasing": "phrasing", "Block": "block", "Match": "match", "Clean": "clean"}
+KEYS = {"Family": "name", "Phrasing": "phrasing", "Group": "group", "Group phrasing": "group_phrasing", "Block": "block",
+        "Match": "match", "Clean": "clean"}
 
 
 INSIDE = f"[\\w{MARKS}]"
@@ -127,7 +128,8 @@ def read_list(path, lang):
 
     A person writes a user list (setting `markers`), so each line is checked,
     and an error names its line."""
-    family = {"lang": lang, "block": False, "match": [], "clean": [], "entries": [], "patterns": [], "exceptions": []}
+    family = {"lang": lang, "path": path, "group": None, "group_phrasing": None, "block": False, "match": [], "clean": [],
+              "entries": [], "patterns": [], "exceptions": []}
     seen = set()
     for number, line in enumerate(pathlib.Path(path).read_text(encoding="utf-8").splitlines(), 1):
         def fail(problem):
@@ -176,6 +178,9 @@ def read_list(path, lang):
     for key in ("Family", "Phrasing"):
         if key not in seen:
             raise ValueError(f"{path}: {key} is missing")
+    for key, other in (("Group", "Group phrasing"), ("Group phrasing", "Group")):
+        if key in seen and other not in seen:
+            raise ValueError(f"{path}: {other} is missing")
     for key in ("Match", "Clean"):
         if not family[KEYS[key]]:
             raise ValueError(f"{path}: {key} is missing")

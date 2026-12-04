@@ -5,11 +5,12 @@ then the first .skinsuit.json from the working folder upward. A later file
 overrides `families`, `gate` and `files`; the lists of `markers` and `digest` add up.
 `markers` has one list of files per language, or per `any`.
 
-{"markers": {"en": ["my-markers.txt"]}, "families": {"em-dash": "reply-only"}, "digest": "my-rules.md", "gate": "block", "files": "ask"}
+{"markers": {"en": ["my-markers.txt"]}, "families": {"em-dash": "reply-only", "staged-emphasis": "off"}, "digest": "my-rules.md", "gate": "block", "files": "ask"}
 
 settings files ask|fix|remind    save the answer for the hits in files, in the user file
 """
 
+import itertools
 import json
 import os
 import pathlib
@@ -59,6 +60,28 @@ def is_stopwords(path):
             break
         keys.append(line.strip()[1:].partition(":")[0].strip())
     return "Script" in keys and "Family" not in keys
+
+
+def groups_of(by_name):
+    """The family names of each group, from the families of each name.
+
+    A person writes a user list, so its group is checked: a name has one group over its languages, and a group
+    has no name of a family."""
+    groups = {}
+    for name, families in by_name.items():
+        declared = [f for f in families if f["group"]]
+        if not declared:
+            continue
+        first, group = declared[0], declared[0]["group"]
+        for f in declared:
+            if f["group"] != group:
+                raise ValueError(f"{f['path']}: family {name!r} has the group {f['group']!r}, and {first['path']} has {group!r}")
+        if group in parser_families.FAMILIES:
+            raise ValueError(f"{first['path']}: the group {group!r} has the name of a parser family")
+        if group in by_name:
+            raise ValueError(f"{first['path']}: the group {group!r} has the name of the family of {by_name[group][0]['path']}")
+        groups.setdefault(group, []).append(name)
+    return groups
 
 
 def load(cwd):
@@ -131,21 +154,25 @@ def load(cwd):
     by_name = {}
     for f in loaded:
         by_name.setdefault(f["name"], []).append(f)
+    groups = groups_of(by_name)
     actions, parser_actions = {}, {}
-    for path, name, action in choices:
-        if name in parser_families.FAMILIES:
-            if action == "block":
-                raise ValueError(f"{path}: family {name!r} cannot block: the hits of the parser only remind.")
-            parser_actions[name] = action
-            continue
-        if name not in by_name:
-            hint = f": a family has no language suffix, use {name[:-3]!r}" if name.endswith("-fr") else ""
-            raise ValueError(f"{path}: unknown family {name!r}{hint}")
-        if action == "block":
-            for f in by_name[name]:
-                if not f["block"]:
-                    raise ValueError(f"{path}: family {name!r} cannot block: its marker list in {f['lang']!r} does not set Block to true.")
-        actions[name] = action
+    for path, of_file in itertools.groupby(choices, key=lambda choice: choice[0]):
+        # The group keys of a file apply first, so that a family key of that file overrides its group.
+        for _, name, action in sorted(of_file, key=lambda choice: choice[1] not in groups):
+            if name in parser_families.FAMILIES:
+                if action == "block":
+                    raise ValueError(f"{path}: family {name!r} cannot block: the hits of the parser only remind.")
+                parser_actions[name] = action
+                continue
+            if name not in by_name and name not in groups:
+                hint = f": a family has no language suffix, use {name[:-3]!r}" if name.endswith("-fr") else ""
+                raise ValueError(f"{path}: unknown family or group {name!r}{hint}")
+            for family in groups.get(name, [name]):
+                if action == "block":
+                    for f in by_name[family]:
+                        if not f["block"]:
+                            raise ValueError(f"{path}: family {family!r} cannot block: its marker list in {f['lang']!r} does not set Block to true.")
+                actions[family] = action
     families, file_families = [], []
     for f in loaded:
         chosen = actions.get(f["name"])

@@ -49,6 +49,11 @@ class CheckTest(unittest.TestCase):
         out = self.run_check(self.write("a.md", HIT))
         self.assertEqual(out.returncode, 0, out.stdout)
 
+    def test_off_group_in_settings_drops_the_hits_of_its_families(self):
+        self.write(".skinsuit.json", '{"families": {"inflated-claims": "off"}}')
+        out = self.run_check(self.write("a.md", HIT))
+        self.assertEqual(out.returncode, 0, out.stdout)
+
     def test_a_reply_only_family_still_hits_a_draft(self):
         self.write(".skinsuit.json", '{"families": {"copula-substitute": "reply-only"}}')
         out = self.run_check(self.write("a.md", HIT))
@@ -58,7 +63,7 @@ class CheckTest(unittest.TestCase):
         self.write(".skinsuit.json", '{"families": {"no-such-family": "off"}}')
         out = self.run_check(self.write("a.md", CLEAN))
         self.assertEqual(out.returncode, 2)
-        self.assertIn("unknown family 'no-such-family'", out.stderr)
+        self.assertIn("unknown family or group 'no-such-family'", out.stderr)
 
     def test_settings_files_are_printed(self):
         project = self.write(".skinsuit.json", "{}")

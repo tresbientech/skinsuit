@@ -76,6 +76,12 @@ comes from the folder of a shipped list, or from the key of the setting that add
 The shipped lists are a copy of one release of the repo SlopMarkers.
 _Avoid_: ban list, ban file, language pack, bans.json
 
+**Marker group**:
+A set of **Marker families** that take the same fix. A **Marker list** has the
+id of its group and the fix of that group in its language. SlopMarkers defines
+the groups of the shipped lists.
+_Avoid_: category, class, kind
+
 **Exception**:
 A line of a **Marker list** that silences the hits inside its match, in every list.
 _Avoid_: allowlist, whitelist
@@ -172,6 +178,9 @@ _Avoid_: summary, activation rule
   These hits only remind.
 - A **Marker family** that ships with skinsuit blocks only when the corpus of its
   language measures its **False hits**. Without a corpus, it reminds.
+- A setting can use the id of a **Marker group**, and it then covers every
+  **Marker family** of that group. In one settings file, the name of a family
+  overrides the id of its group.
 - A **Reading test** compares two texts from one prompt: one written with
   skinsuit and one without it.
 - A **Behavioral test** compares several **Arms** on the same cases and
