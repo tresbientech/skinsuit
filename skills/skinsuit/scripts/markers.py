@@ -203,7 +203,9 @@ def read_stopwords(path):
     checked, and an error names its line."""
     data = {}
     words = []
-    for number, line in enumerate(pathlib.Path(path).read_text(encoding="utf-8").splitlines(), 1):
+    # norm changes no line break, so one call covers the whole file.
+    text = governed.norm(pathlib.Path(path).read_text(encoding="utf-8"))
+    for number, line in enumerate(text.splitlines(), 1):
         def fail(problem):
             raise ValueError(f"{path} line {number}: {problem}")
         line = line.strip()
@@ -219,9 +221,8 @@ def read_stopwords(path):
                     fail(f"{key} is empty")
                 data[key] = value
             continue
-        word = governed.norm(line).strip().casefold()
-        if word:
-            words.append(word)
+        if line:
+            words.append(line.casefold())
     for key in ("Lang", "Script"):
         if key not in data:
             raise ValueError(f"{path}: {key} is missing")
