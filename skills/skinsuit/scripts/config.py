@@ -120,8 +120,8 @@ def load(cwd):
                 fail(f"gate {data['gate']!r} is not one of {', '.join(GATES)}")
             gate = data["gate"]
         if "files" in data:
-            if files_problem(data["files"]):
-                fail(files_problem(data["files"]))
+            if problem := files_problem(data["files"]):
+                fail(problem)
             file_mode = data["files"]
 
     for path, lang in keys:
@@ -174,8 +174,8 @@ def files_problem(value):
 
 def save_files(value):
     """Set `files` in the user settings file, keep its other keys, and return its path."""
-    if files_problem(value):
-        raise ValueError(files_problem(value))
+    if problem := files_problem(value):
+        raise ValueError(problem)
     # The user file can be a link into a folder of dotfiles: the rename goes next to its target.
     path = user_path().resolve()
     data = {}
