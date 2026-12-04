@@ -336,12 +336,12 @@ class FindTest(unittest.TestCase):
         self.assertEqual([h["found"] for h in hits], ["stands as", "serves as"])
 
     def test_two_patterns_at_one_start_give_one_hit(self):
-        family = {"name": "x", "lang": "en", "phrasing": "p", "compiled": [(re.compile(r"\s*foo   bar\w*"), 0), (re.compile(r"foo"), 0)]}
+        family = {"name": "x", "lang": "en", "phrasing": "p", "patterns": [(r"\s*foo   bar\w*", 0), (r"foo", 0)]}
         (hit,) = markers.find(*governed.flat("One.\n\nfoo   bar" + "x" * 100), [family], ())
         self.assertEqual((hit["found"], hit["line"]), (("foo bar" + "x" * 100)[:80], 3))
 
     def test_bullet_after_blank_lines_has_its_own_line(self):
-        family = {"name": "x", "lang": "en", "phrasing": "p", "compiled": [(re.compile(r"(?m)^\s*- \*\*Label"), 0)]}
+        family = {"name": "x", "lang": "en", "phrasing": "p", "patterns": [(r"(?m)^\s*- \*\*Label", 0)]}
         (hit,) = markers.find(*governed.flat("Intro.\n\n\n- **Label:** text"), [family], ())
         self.assertEqual((hit["found"], hit["line"]), ("- **Label", 4))
 

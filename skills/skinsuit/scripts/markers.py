@@ -64,7 +64,7 @@ def alternation(entries):
     """The source of one pattern for the plain entries (length, left, rest): the longest first, and one
     lookbehind for adjacent entries that share it.
 
-    The lookahead gives a match at every start, so overlapping entries both hit. `scan` compiles the
+    The lookahead gives a match at every start, so overlapping entries both hit. `find` compiles the
     source, because the hooks that scan no text load every list too, and the compile takes most of the load.
     """
     branches = []
@@ -80,7 +80,7 @@ def read_list(path, lang):
 
     A person writes a user list (setting `markers`), so each line is checked,
     and an error names its line."""
-    family = {"lang": lang, "block": False, "match": [], "clean": [], "compiled": [], "exceptions": []}
+    family = {"lang": lang, "block": False, "match": [], "clean": [], "patterns": [], "exceptions": []}
     entries = []
     seen = set()
     for number, line in enumerate(pathlib.Path(path).read_text(encoding="utf-8").splitlines(), 1):
@@ -92,7 +92,7 @@ def read_list(path, lang):
         if line.startswith("!") and key == "Lang":
             fail("Lang is not a key of a marker list: the folder or the settings give the language")
         if line.startswith("!"):
-            if family["compiled"] or family["exceptions"] or entries or key not in KEYS:
+            if family["patterns"] or family["exceptions"] or entries or key not in KEYS:
                 continue
             if not value:
                 fail(f"{key} is empty")
@@ -115,7 +115,7 @@ def read_list(path, lang):
                     fail(f"the regex does not compile: {e}")
                 if pattern.fullmatch(""):
                     fail("the pattern matches the empty string")
-                family["exceptions" if exception else "compiled"].append(pattern if exception else (pattern, 0))
+                family["exceptions" if exception else "patterns"].append(pattern if exception else (entry[1:-1], 0))
                 continue
             entry = governed.norm(entry).strip()
             if not entry.strip("*"):
@@ -126,7 +126,7 @@ def read_list(path, lang):
             else:
                 entries.append((len(entry), left, rest))
     if entries:
-        family["compiled"].insert(0, (alternation(entries), 1))
+        family["patterns"].insert(0, (alternation(entries), 1))
     for key in ("Family", "Phrasing"):
         if key not in seen:
             raise ValueError(f"{path}: {key} is missing")
@@ -256,7 +256,7 @@ def merge(families):
     for f in families:
         first = merged.setdefault((f["name"], f["lang"]), f)
         if first is not f:
-            merged[(f["name"], f["lang"])] = {**first, **{k: first[k] + f[k] for k in ("compiled", "exceptions", "match", "clean")}}
+            merged[(f["name"], f["lang"])] = {**first, **{k: first[k] + f[k] for k in ("patterns", "exceptions", "match", "clean")}}
     return tuple(merged.values())
 
 
@@ -270,7 +270,7 @@ def find(flat, lines, families, exceptions):
     hits = []
     for source, family in enumerate(families):
         found = {}
-        for pattern, group in family["compiled"]:
+        for pattern, group in family["patterns"]:
             for m in re.compile(pattern).finditer(flat):
                 raw = m.group(group)
                 # A pattern that starts with \s can begin on a blank line above the hit.
