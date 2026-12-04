@@ -6,7 +6,7 @@ effort, in chat and in everything that the model writes for others.
 ## Language
 
 **Surface**:
-A place where text from the model ends up, and the rules that apply there.
+The place of a text from the model, and the rules that apply there.
 _Avoid_: context, channel, mode
 
 **Chat reply**:
@@ -19,7 +19,7 @@ outlives the session: files, commits, issues, comments, messages.
 _Avoid_: artifact, document, prose
 
 **Technical writing**:
-**Written content** that states how things are or what changed: docs, issues,
+**Written content** that states facts and changes: docs, issues,
 merge requests, commits, code comments, reports and plans.
 _Avoid_: reference prose, docs
 
@@ -50,8 +50,8 @@ marks, of a shell command and of another session are not **Added lines**.
 _Avoid_: diff, changed files
 
 **Rewrite**:
-An edit that brings existing text in line with the rules, with every fact of
-the original kept.
+An edit that brings existing text in line with the rules. The writer keeps
+every fact of the original.
 _Avoid_: humanize, scrub, polish
 
 **Detected language**:
@@ -91,12 +91,12 @@ A match of a **Marker family** in text that does not have its tell.
 _Avoid_: false positive, noise
 
 **Reading test**:
-A timed test in which a person reads one text and answers a question about it.
+A timed test: a person reads one text, then answers a question about it.
 _Avoid_: benchmark, eval, study
 
 **Behavioral test**:
-A test in which a model answers a case with one version of the skill, and
-checks and judges score the answer against the rules.
+A test: a model answers a case with one version of the skill, then checks and
+judges score the answer against the rules.
 _Avoid_: eval, battery, benchmark
 
 **Arm**:
@@ -152,8 +152,8 @@ _Avoid_: summary, activation rule
 - The **Gate** checks the **Added lines** of a turn with the **Marker
   families**, in the **Detected language** of each file. A hit on an earlier
   line of the file does not count.
-- By default, a hit in the **Added lines** stops the turn once, and the model
-  asks the **Operator** whether to fix the lines. The **Operator** can save the
+- By default, a hit in the **Added lines** stops the turn once, and the
+  **Operator** decides on a fix of the lines. The **Operator** can save the
   answer for later turns.
 - In a run of Claude Code that no **Operator** attends, such as `claude -p`,
   the model fixes the lines without the question.

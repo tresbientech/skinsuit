@@ -71,7 +71,7 @@ on Hugging Face, under CC BY 4.0. The repo has no run data, so
 `evals/README.md` links one revision of the dataset. To publish a new round:
 
 1. Run `python3 evals/run.py behavioral --out DIR`. Give each arm as a file
-   whose name is new to the dataset, such as `current-2027-01.md`, because
+   with a name that is new to the dataset, such as `current-2027-01.md`, because
    `arms/` has one file per name.
 2. Download the dataset:
    `hf download tresbientech/skinsuit-behavioral-tests --repo-type dataset --local-dir COPY`.
@@ -89,8 +89,8 @@ on Hugging Face, under CC BY 4.0. The repo has no run data, so
 ## Ship a change
 
 A push of `dev` runs the tests and builds the executables, and publishes
-nothing. Add a new file that the hosts need to the list in `scripts/ship.py`,
-or no host installs it.
+nothing. When the hosts need a new file, add it to the list in `scripts/ship.py`.
+Otherwise no host installs it.
 
 To release a version:
 
@@ -104,8 +104,8 @@ release `vX.Y.Z` with one asset for each platform of Gemini CLI. When no newer
 version exists, it then writes `dist` first and `main` after it.
 
 After a failed tag run, use "Re-run failed jobs" and never "Re-run all jobs".
-A full rerun builds new executables, whose bytes differ from the first
-attempt, so the assets of a published release no longer match. If that happens,
+A full rerun builds new executables. Their bytes differ from the bytes of the first
+attempt, so a published release has assets that no longer match. If that happens,
 delete the release by hand and use "Re-run failed jobs".
 
 A new model has its own release. Push a tag `model-*` so that `model.yml`
