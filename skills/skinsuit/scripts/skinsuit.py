@@ -14,26 +14,28 @@ import sys
 
 # Under python -I, the directory of this script is not on the import path.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import check  # noqa: E402
-import config  # noqa: E402
-import hook  # noqa: E402
-import install  # noqa: E402
-import parser_parts  # noqa: E402
 
 
+# Each command imports only its own module, since a hook runs this file at every event.
 def main(argv):
     command, args = argv[0] if argv else None, argv[1:]
-    if command == "hook" and args[:1] and args[0] in hook.HOSTS:
-        return hook.main(args)
-    if command in ("replay", "doctor"):
-        return hook.main(argv)
+    if command in ("hook", "replay", "doctor"):
+        import hook
+        if command != "hook":
+            return hook.main(argv)
+        if args[:1] and args[0] in hook.HOSTS:
+            return hook.main(args)
     if command == "check":
+        import check
         return check.main(args)
     if command == "install":
+        import install
         return install.main(args)
     if command == "parser":
+        import parser_parts
         return parser_parts.main(args)
     if command == "settings":
+        import config
         return config.main(args)
     print(__doc__, file=sys.stderr)
     return 2

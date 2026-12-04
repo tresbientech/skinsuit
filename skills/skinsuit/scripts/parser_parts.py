@@ -11,21 +11,19 @@ Standard library only.
 """
 
 import functools
-import http.client
 import hashlib
 import json
 import os
 import pathlib
 import re
 import shutil
-import ssl
 import subprocess
 import sys
-import tarfile
 import time
-import urllib.parse
-import urllib.request
 import uuid
+
+# Every hook imports this module, so the modules of the network and of the archives load in the
+# functions that download, where they cost no hook its start.
 
 # Under python -I, the directory of this script is not on the import path.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -208,6 +206,7 @@ def take_failure():
 
 @functools.cache
 def tls():
+    import ssl
     context = ssl.create_default_context()
     paths = ssl.get_default_verify_paths()
     if os.name != "nt" and not (paths.cafile or paths.capath):
@@ -222,6 +221,8 @@ def tls():
 
 def download(url, path):
     """Write the body of url to path and return its SHA-256. Each chunk renews the lock."""
+    import urllib.parse
+    import urllib.request
     lock = folder() / "fetch.lock"
     digest = hashlib.sha256()
     try:
@@ -240,6 +241,7 @@ def download(url, path):
 
 
 def extract(archive, dest):
+    import tarfile
     with tarfile.open(archive) as tar:
         members = tar.getmembers()
         for member in members:
@@ -298,6 +300,8 @@ def fetch(reserved=False):
     With reserved, the caller holds the lock already: the hooks take it before
     they start this fetch, so that only one session announces it.
     """
+    import http.client
+    import tarfile
     held, want = reserved, None
     # Downloaded code must not be writable by the group or by others: the folders that the fetch and tarfile create
     # take the umask of the caller, and a umask of 002 would open them.

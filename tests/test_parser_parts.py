@@ -2,6 +2,7 @@
 
 import contextlib
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -15,6 +16,7 @@ import tempfile
 import time
 import types
 import unittest
+import urllib.request
 from unittest import mock
 
 SKILL = pathlib.Path(__file__).resolve().parents[1] / "skills" / "skinsuit"
@@ -241,7 +243,7 @@ class FetchTest(FetchBase):
             def geturl(self):
                 return "http://example.invalid/part.tar.gz"
 
-        with mock.patch.object(parser_parts.urllib.request, "urlopen", return_value=Response(b"x")):
+        with mock.patch.object(urllib.request, "urlopen", return_value=Response(b"x")):
             code, err = self.fetch()
         self.assertEqual(code, 1)
         self.assertIn("changes the scheme", err)
@@ -249,8 +251,8 @@ class FetchTest(FetchBase):
 
     def test_the_download_uses_a_timeout_and_the_context_of_the_fetch(self):
         self.publish()
-        real = parser_parts.urllib.request.urlopen
-        with mock.patch.object(parser_parts.urllib.request, "urlopen", wraps=real) as urlopen:
+        real = urllib.request.urlopen
+        with mock.patch.object(urllib.request, "urlopen", wraps=real) as urlopen:
             self.fetch()
         for call in urlopen.call_args_list:
             self.assertEqual(call.kwargs["timeout"], 60)
@@ -260,8 +262,8 @@ class FetchTest(FetchBase):
         self.publish()
         self.fetch()
         self.publish(runtime="cc")
-        real = parser_parts.urllib.request.urlopen
-        with mock.patch.object(parser_parts.urllib.request, "urlopen", wraps=real) as urlopen:
+        real = urllib.request.urlopen
+        with mock.patch.object(urllib.request, "urlopen", wraps=real) as urlopen:
             self.assertEqual(self.fetch()[0], 0)
         self.assertEqual(urlopen.call_count, 1, "only the new runtime")
         self.assertEqual(self.installed(), {"runtime": "cc", "model": "bb"})
@@ -310,7 +312,7 @@ class FetchTest(FetchBase):
 class StatesTest(FetchBase):
     def test_a_short_read_fails_the_fetch_and_is_recorded(self):
         self.publish()
-        with mock.patch.object(parser_parts.urllib.request, "urlopen", side_effect=parser_parts.http.client.IncompleteRead(b"x")):
+        with mock.patch.object(urllib.request, "urlopen", side_effect=http.client.IncompleteRead(b"x")):
             code, err = self.fetch()
         self.assertEqual(code, 1)
         self.assertEqual(parser_parts.status(), "failed")
@@ -390,7 +392,7 @@ class LockTest(FetchBase):
         self.publish()
         self.root.mkdir(parents=True)
         (self.root / "fetch.lock").touch()
-        with mock.patch.object(parser_parts.urllib.request, "urlopen") as urlopen:
+        with mock.patch.object(urllib.request, "urlopen") as urlopen:
             code, err = self.fetch()
         self.assertEqual(code, 1)
         self.assertIn("another fetch", err)
@@ -458,13 +460,13 @@ class OldSetTest(FetchBase):
         old = parser_parts.parts()
         self.publish(runtime="cc", model="dd")
         seen = []
-        real = parser_parts.urllib.request.urlopen
+        real = urllib.request.urlopen
 
         def urlopen(*args, **kwargs):
             seen.append(parser_parts.parts())
             return real(*args, **kwargs)
 
-        with mock.patch.object(parser_parts.urllib.request, "urlopen", side_effect=urlopen):
+        with mock.patch.object(urllib.request, "urlopen", side_effect=urlopen):
             self.assertEqual(self.fetch()[0], 0)
         self.assertEqual(seen, [old, old], "a download of each part")
         self.assertEqual(parser_parts.parts(), (self.root / "runtime" / "cc" / self.exe, self.root / "model" / "dd"))
