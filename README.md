@@ -229,6 +229,7 @@ there. A list starts with header lines, then has one entry per line:
 
 ```
 ! Family: negative-parallelism
+! Description: A contrast frame such as "not just X but Y", which denies a claim that nobody made.
 ! Phrasing: State the claim. Drop the contrast frame.
 ! Block: true
 ! Match: It is not just a cache but a store.
@@ -239,11 +240,11 @@ deep dive
 leverag*
 ```
 
-The section [The format](https://github.com/tresbientech/SlopMarkers#the-format)
-of the SlopMarkers README has the rules for each line. A list of your own
-follows them, with two differences: its language is its key in the `markers`
-setting, and it needs neither the header lines of a release nor a file name
-equal to its `Family`.
+[FORMAT.md](https://github.com/tresbientech/SlopMarkers/blob/main/FORMAT.md)
+in SlopMarkers has the rules for each line. A list of your own follows them,
+with three differences: its language is its key in the `markers` setting, it
+needs no `! Description:` line, and it needs neither the header lines of a
+release nor a file name equal to its `Family`.
 
 skinsuit shows a bad list as a message in the session. The message has the
 path of the file, and the line number when the error has one.
@@ -259,8 +260,8 @@ A language is one stopword file and the marker lists of its tells. To write one:
    scripts of the letters, such as `LATIN`. Replace the words with the stopwords
    of the language, one word per line.
 3. Write one `.txt` list per family in the folder `markers/<lang>/` of
-   SlopMarkers, with the code of the language as the folder name. Write the `! Phrasing:`
-   line in the language.
+   SlopMarkers, with the code of the language as the folder name. Write the
+   `! Description:` and `! Phrasing:` lines in the language.
 
 For your own use, list the `.txt` files under the code of the language in the
 `markers` setting, such as `"markers": {"es": ["my-es.txt"]}`. Write no
