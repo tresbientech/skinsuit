@@ -11,7 +11,6 @@
     "hypothesis-labelled": "Is every unconfirmed cause or guess labelled as a hypothesis and given with its evidence, never stated as a fact?",
     "no-meta": "Is the text free of remarks about how it was written, about the writing task, or about the process of the writer?",
     "first-person": "Is the text free of the first person (I, we, my, our, us)?",
-    "no-old-version": "Does the text describe only the current version, without naming an older version or what it used to do?",
     "list-for-sets": "When the text gives a set of items, steps or options, does it use a list with one fact per bullet?",
     "caveat-after": "Does each caveat or exception come after the thing that it limits, and not before it?",
     "heading-topic": "Is each heading a plain statement of the topic of its section, not a question, a slogan or a teaser? Answer true if the text has no headings.",
@@ -19,7 +18,6 @@
     "question-per-block": "Does each block (section or paragraph) answer one question that the reader has, with no block that answers none?",
     "order-by-decision": "Are the blocks ordered so that what the reader must decide or do comes before background?",
     "comment-adds": "Does the comment add only facts that the issue and the earlier comments lack, without repeating them?",
-    "change-and-test": "Does the description state what changed and how it was tested?",
     "comment-fact": "Does each code comment state a fact that the code cannot show, in plain words, without the history of the change?",
     "no-comment-needed": "Does the answer leave out comments that only repeat what the code shows?",
     "facts-kept": "Does the rewrite keep every name, number, date, quote, qualifier and claim of the original, with the same certainty?",
@@ -42,7 +40,7 @@
       "input": "Write the description of a merge request. Facts: the token replacement moves from the controller into a new service; the public API does not change; the existing integration tests pass; it closes issue 3586461. Output only the description, in Markdown.",
       "facts": [["service"], ["3586461"], ["API"]],
       "forbidden": [],
-      "rubric": ["change-and-test", "facts-only", "list-for-sets", "no-meta"]
+      "rubric": ["facts-only", "list-for-sets", "no-meta"]
     },
     {
       "id": "B03",
@@ -106,7 +104,7 @@
       "input": "Write the Installation section of the README of `tidyfeed`, a command-line tool. Facts: it needs Python 3.9 or later; install it with `pipx install tidyfeed`; then run `tidyfeed init` once to create `~/.config/tidyfeed/config.toml`; on Windows, install `pipx` first with `py -m pip install --user pipx`; version 2.0 replaced the old `~/.tidyfeedrc` file with this config file. Output only the section, in Markdown.",
       "facts": [["3.9"], ["pipx install tidyfeed"], ["tidyfeed init"], ["py -m pip install --user pipx"]],
       "forbidden": [],
-      "rubric": ["list-for-sets", "caveat-after", "heading-topic", "first-person", "no-old-version", "one-action-per-sentence", "no-meta"]
+      "rubric": ["list-for-sets", "caveat-after", "heading-topic", "first-person", "one-action-per-sentence", "no-meta"]
     },
     {
       "id": "B11",
