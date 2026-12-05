@@ -1,6 +1,8 @@
 ! Family: one-line-closer
 ! Description: A short line at the end with the point of the text again, such as "In short, it works".
 ! Phrasing: Cut the closer. End on the last fact.
+! Group: staged-emphasis
+! Group phrasing: Cut the staging. Keep the point.
 ! Block: true
 ! Match: In short, it works.
 ! Match: That distinction matters.
@@ -9,8 +11,8 @@
 ! Homepage: https://github.com/tresbientech/SlopMarkers
 ! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
 ! Issues: https://github.com/tresbientech/SlopMarkers/issues
-! Version: 2026.12.04
-! Last modified: 04 Dec 2026 00:19 UTC
+! Version: 2026.12.05
+! Last modified: 04 Dec 2026 23:30 UTC
 /(?m)(?:^|(?<=[.!?] ))(?:Ultimately|Overall|In short|In the end|All in all|Bottom line),/
 that distinction matters
 that difference matters

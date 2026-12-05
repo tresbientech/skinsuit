@@ -1,14 +1,16 @@
 ! Family: banned-vocab
 ! Description: Words that models write far more often than people do, such as delve, robust and seamless.
 ! Phrasing: Name the concrete thing instead.
+! Group: stock-words
+! Group phrasing: Name the concrete thing.
 ! Block: false
 ! Match: A robust cache.
 ! Clean: A stable cache.
 ! Homepage: https://github.com/tresbientech/SlopMarkers
 ! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
 ! Issues: https://github.com/tresbientech/SlopMarkers/issues
-! Version: 2026.12.04
-! Last modified: 04 Dec 2026 00:19 UTC
+! Version: 2026.12.05
+! Last modified: 04 Dec 2026 23:30 UTC
 robust
 seamless
 seamlessly

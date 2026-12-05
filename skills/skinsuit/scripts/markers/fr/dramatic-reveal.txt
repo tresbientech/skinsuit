@@ -1,6 +1,8 @@
 ! Family: dramatic-reveal
 ! Description: Une annonce qui retarde le fait, comme « Il s'avère que ».
 ! Phrasing: Commence par le fait, pas par la revelation.
+! Group: staged-emphasis
+! Group phrasing: Coupe la mise en scène. Garde le fait.
 ! Block: true
 ! Match: Il s'avère que le cache est vide.
 ! Match: Voici le truc : le cache est vide.
@@ -8,8 +10,8 @@
 ! Homepage: https://github.com/tresbientech/SlopMarkers
 ! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
 ! Issues: https://github.com/tresbientech/SlopMarkers/issues
-! Version: 2026.12.04
-! Last modified: 04 Dec 2026 00:19 UTC
+! Version: 2026.12.05
+! Last modified: 04 Dec 2026 23:30 UTC
 il s'avère que
 le vrai problème
 le vrai souci

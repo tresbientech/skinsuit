@@ -1,6 +1,8 @@
 ! Family: dramatic-reveal
 ! Description: A setup that announces a point before making it, such as "Here's the thing".
 ! Phrasing: Open with the fact, not a reveal.
+! Group: staged-emphasis
+! Group phrasing: Cut the staging. Keep the point.
 ! Block: true
 ! Match: Here's the thing about caches.
 ! Match: The hard part is the cache.
@@ -9,8 +11,8 @@
 ! Homepage: https://github.com/tresbientech/SlopMarkers
 ! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
 ! Issues: https://github.com/tresbientech/SlopMarkers/issues
-! Version: 2026.12.04
-! Last modified: 04 Dec 2026 00:19 UTC
+! Version: 2026.12.05
+! Last modified: 04 Dec 2026 23:30 UTC
 heres the thing
 heres the kicker
 heres the catch

@@ -1,6 +1,8 @@
 ! Family: em-dash
 ! Description: Le tiret cadratin, que les modèles écrivent bien plus souvent que les gens dans un texte simple.
 ! Phrasing: Virgule, deux-points, parenthèses ou point.
+! Group: surface-marks
+! Group phrasing: Utilise une ponctuation simple.
 ! Block: false
 ! Match: Rapide — et simple.
 ! Match: Rapide -- et simple.
@@ -9,8 +11,8 @@
 ! Homepage: https://github.com/tresbientech/SlopMarkers
 ! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
 ! Issues: https://github.com/tresbientech/SlopMarkers/issues
-! Version: 2026.12.04
-! Last modified: 04 Dec 2026 00:19 UTC
+! Version: 2026.12.05
+! Last modified: 04 Dec 2026 23:30 UTC
 /—/
 /(?<=[A-Za-z,)]) – (?=[A-Za-z(])/
 / -- /
