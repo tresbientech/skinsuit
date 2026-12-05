@@ -62,12 +62,15 @@ def is_stopwords(path):
     return "Script" in keys and "Family" not in keys
 
 
-def groups_of(by_name):
-    """The family names of each group, from the families of each name.
+def groups_of(lists):
+    """The family names of each group, from the family of each list before the merge, which drops the header
+    of a later list of a name and language.
 
-    A person writes a user list, so its group is checked: a name has one group over its languages, and a group
+    A person writes a user list, so its group is checked: a name has one group over its lists, and a group
     has no name of a family."""
-    groups = {}
+    groups, by_name = {}, {}
+    for f in lists:
+        by_name.setdefault(f["name"], []).append(f)
     for name, families in by_name.items():
         declared = [f for f in families if f["group"]]
         if not declared:
@@ -150,11 +153,12 @@ def load(cwd):
     for path, lang in keys:
         if lang not in languages:
             raise ValueError(f"{path}: markers {lang!r} is not `any` nor a language with stopwords")
-    loaded = markers.merge(markers.load(*markers.LISTS, *extra))
+    lists = markers.load(*markers.LISTS, *extra)
+    groups = groups_of(lists)
+    loaded = markers.merge(lists)
     by_name = {}
     for f in loaded:
         by_name.setdefault(f["name"], []).append(f)
-    groups = groups_of(by_name)
     actions, parser_actions = {}, {}
     for path, of_file in itertools.groupby(choices, key=lambda choice: choice[0]):
         # The group keys of a file apply first, so that a family key of that file overrides its group.

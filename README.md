@@ -257,7 +257,8 @@ skinsuit reads `~/.config/skinsuit/config.json`, then the first
   [README of SlopMarkers](https://github.com/tresbientech/SlopMarkers#the-groups)
   has the table of the groups. In one file, the key of a family overrides the
   key of its group, and a later file still overrides per family. `block` on a
-  group needs `! Block: true` in every list of its families. A list of your own
+  group needs `! Block: true` in every list of its families, whatever the keys
+  of those families. A list of your own
   without a group follows the group of the shipped lists of its name.
 - `digest`: a Markdown file to add before the Digest, in Claude Code, Codex CLI,
   and the installs for Cursor and Copilot CLI. Gemini CLI reads the Digest from
@@ -304,7 +305,9 @@ release nor a file name equal to its `Family`.
 The lines `! Group:` and `! Group phrasing:` are optional in a list of your
 own, and they go together. With them, a group key of `families` covers your
 list. The id is one of the shipped groups or a new one, and it differs from
-the name of every family.
+the name of every family. Every list of one family name has the same group or
+none, so a list that adds entries to a shipped family repeats the group of that
+family or leaves it out.
 
 skinsuit shows a bad list as a message in the session. The message has the
 path of the file, and the line number when the error has one.

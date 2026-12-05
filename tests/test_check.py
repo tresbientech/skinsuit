@@ -94,6 +94,12 @@ class CheckTest(unittest.TestCase):
         self.assertIn("\ninflated-claims [en]: 1 hit -> State the fact and its size.\n", out.stdout)
         self.assertIn("\ninflated-claims [fr]: 1 hit -> Énonce le fait et sa mesure.\n", out.stdout)
 
+    def test_the_groups_count_over_all_files_in_the_order_of_their_first_hit(self):
+        second = "# Title\n\nYou might think that the cache is slow.\n\nThe class serves as a base.\n"
+        out = self.run_check(self.write("a.md", HIT), self.write("b.md", second))
+        self.assertEqual(out.stdout.splitlines()[-2:], ["inflated-claims [en]: 2 hits -> State the fact and its size.",
+                                                        "false-contrast [en]: 1 hit -> State the claim. Drop the denial."])
+
     def test_a_clean_file_has_no_group_line(self):
         self.assertNotIn(" -> ", self.run_check(self.write("a.md", CLEAN)).stdout)
 

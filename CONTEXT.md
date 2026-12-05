@@ -77,9 +77,10 @@ The shipped lists are a copy of one release of the repo SlopMarkers.
 _Avoid_: ban list, ban file, language pack, bans.json
 
 **Marker group**:
-A set of **Marker families** that take the same fix. A **Marker list** has the
-id of its group and the fix of that group in its language. SlopMarkers defines
-the groups of the shipped lists.
+A set of **Marker families** that take the same fix. A shipped **Marker list**
+has the id of its group and the fix of that group in its language, and
+SlopMarkers defines those groups. In a list of the **Operator**, both are
+optional.
 _Avoid_: category, class, kind
 
 **Exception**:

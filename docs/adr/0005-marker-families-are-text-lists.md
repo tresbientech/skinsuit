@@ -48,6 +48,6 @@ family.
 
 ## Amendments
 
-- Since release `2026.12.05` of SlopMarkers, a header can also have `Group` and
-  `Group phrasing`. A key of `families` can be the id of a group, and it then
-  covers every family of that group (issue #14).
+- 2026-12-05: since release `2026.12.05` of SlopMarkers, a header can also have
+  `Group` and `Group phrasing`. A key of `families` can be the id of a group,
+  and it then covers every family of that group (issue #14).

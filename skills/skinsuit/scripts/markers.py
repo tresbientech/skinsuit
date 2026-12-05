@@ -303,12 +303,14 @@ def select(families, language):
 
 def merge(families):
     """One family per name and language. A later list of a name and language adds its patterns, exceptions
-    and examples to the first one, which keeps its phrasing and its Block flag."""
+    and examples to the first one, which keeps its phrasing and its Block flag. The group is the one of the
+    first list that has a group."""
     merged = {}
     for f in families:
         first = merged.setdefault((f["name"], f["lang"]), f)
         if first is not f:
-            merged[(f["name"], f["lang"])] = {**first, **{k: first[k] + f[k] for k in ("entries", "patterns", "exceptions", "match", "clean")}}
+            merged[(f["name"], f["lang"])] = {**first, **{k: first[k] or f[k] for k in ("group", "group_phrasing")},
+                                             **{k: first[k] + f[k] for k in ("entries", "patterns", "exceptions", "match", "clean")}}
     return tuple(merged.values())
 
 

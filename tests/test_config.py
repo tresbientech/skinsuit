@@ -495,6 +495,23 @@ class GroupsTest(LoadCase):
         with self.assertRaisesRegex(ValueError, r"mine\.txt: family 'em-dash' has the group 'my-group', and .*em-dash\.txt has 'surface-marks'"):
             self.load({"markers": {"de": ["mine.txt"]}}, mine)
 
+    def test_a_second_group_fails_for_a_list_that_extends_a_shipped_family(self):
+        mine = self.LIST.format(name="em-dash", group=self.GROUP.format(group="my-group"))
+        with self.assertRaisesRegex(ValueError, r"mine\.txt: family 'em-dash' has the group 'my-group', and .*em-dash\.txt has 'surface-marks'"):
+            self.load({"markers": {"en": ["mine.txt"]}}, mine)
+
+    def test_a_list_that_extends_a_shipped_family_can_repeat_its_group(self):
+        mine = self.LIST.format(name="em-dash", group=self.GROUP.format(group="surface-marks"))
+        self.assertIn(("em-dash", "en"), self.names({"markers": {"en": ["mine.txt"]}}, mine))
+
+    def test_the_group_of_a_family_comes_from_its_first_list_with_a_group(self):
+        (self.dir / "first.txt").write_text(self.LIST.format(name="mine", group=""))
+        mine = self.LIST.format(name="mine", group=self.GROUP.format(group="my-group"))
+        markers = {"markers": {"en": ["first.txt", "mine.txt"]}}
+        family = next(f for f in self.load(markers, mine)["families"] if f["name"] == "mine")
+        self.assertEqual((family["group"], family["group_phrasing"]), ("my-group", "Fix the group."))
+        self.assertNotIn(("mine", "en"), self.names({**markers, "families": {"my-group": "off"}}, mine))
+
     def clash(self, group, message, name="mine"):
         # One list per test: markers.load caches a list by its path.
         mine = self.LIST.format(name=name, group=self.GROUP.format(group=group) if group else "")
