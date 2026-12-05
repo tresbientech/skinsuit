@@ -1,0 +1,21 @@
+! Family: chat-leftover
+! Description: A remark to the person in the chat, such as "Great question" or "I hope this helps", left in the text.
+! Phrasing: Cut the remark to the user. Keep the content.
+! Group: chat-residue
+! Group phrasing: Delete it. Start with the content.
+! Block: true
+! Match: You're absolutely right, the test fails.
+! Match: Certainly! Here is the diff.
+! Clean: The test fails on line 12.
+! Clean: The diff certainly applies.
+! Homepage: https://github.com/tresbientech/SlopMarkers
+! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
+! Issues: https://github.com/tresbientech/SlopMarkers/issues
+! Version: 2026.12.05
+! Last modified: 04 Dec 2026 23:30 UTC
+youre absolutely right
+you're absolutely right
+/(?m)(?:^|(?<=[.!?] ))Certainly!/
+I hope this helps
+great question
+would you like me to

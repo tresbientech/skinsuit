@@ -1,0 +1,26 @@
+! Family: copula-substitute
+! Description: A long verb such as "serves as" or "stands as" in place of is or has.
+! Phrasing: Use is or has.
+! Group: inflated-claims
+! Group phrasing: State the fact and its size.
+! Block: true
+! Match: The class serves as a base.
+! Clean: The cookie acts as the account.
+! Clean: The server serves the page.
+! Homepage: https://github.com/tresbientech/SlopMarkers
+! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
+! Issues: https://github.com/tresbientech/SlopMarkers/issues
+! Version: 2026.12.05
+! Last modified: 04 Dec 2026 23:30 UTC
+serves as
+serve as
+served as
+stands as
+stand as
+stood as
+functions as
+function as
+functioned as
+operates as
+operate as
+operated as

@@ -1,0 +1,33 @@
+{
+  "name": "skinsuit",
+  "version": "2.4.0",
+  "description": "Rules, hooks and a checker so that a coding agent writes plain, factual text without the tells of AI writing, in chat and in docs, commits and issues.",
+  "author": {
+    "name": "tresbientech",
+    "url": "https://github.com/tresbientech"
+  },
+  "homepage": "https://github.com/tresbientech/skinsuit",
+  "repository": "https://github.com/tresbientech/skinsuit",
+  "license": "MIT",
+  "keywords": [
+    "writing",
+    "prose",
+    "style",
+    "documentation",
+    "ai-writing",
+    "linter"
+  ],
+  "skills": "./skills/",
+  "hooks": "./hooks/codex.json",
+  "interface": {
+    "displayName": "skinsuit",
+    "shortDescription": "Plain text without AI tells",
+    "longDescription": "Rules for chat replies and written content, a digest in every session, and a gate that lists the tells of each reply with the next prompt.",
+    "developerName": "tresbientech",
+    "category": "Productivity",
+    "capabilities": [
+      "Instructions"
+    ],
+    "websiteURL": "https://github.com/tresbientech/skinsuit"
+  }
+}

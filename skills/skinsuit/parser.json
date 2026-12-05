@@ -1,0 +1,35 @@
+{
+  "version": "2.4.0",
+  "model": {
+    "id": "96d467ad76c32a4a773afc2a74da4ac0ef50a99bd3fa665ad7a0f5e187874846",
+    "url": "https://github.com/tresbientech/skinsuit/releases/download/model-96d467ad/model.tar.gz",
+    "sha256": "11780de5abf41a311dff380df9acf727033944efc31ebc88fe4577e4fa073944"
+  },
+  "runtime": {
+    "Darwin-arm64": {
+      "id": "acf859329d9d3e1ac9e12ed26d07d3ba03eff66102db6747b8e5db9c11b79a59",
+      "url": "https://github.com/tresbientech/skinsuit/releases/download/runtime-acf85932/acf859329d9d3e1ac9e12ed26d07d3ba03eff66102db6747b8e5db9c11b79a59.tar.gz",
+      "sha256": "b58f10c748dc2d6062675d70324b59e92c05216c7182394d817fd8ee3798e6cd"
+    },
+    "Darwin-x86_64": {
+      "id": "b723896149349890568914955eb20bfa765e14e870e86367c31cfe40b41b6546",
+      "url": "https://github.com/tresbientech/skinsuit/releases/download/runtime-b7238961/b723896149349890568914955eb20bfa765e14e870e86367c31cfe40b41b6546.tar.gz",
+      "sha256": "2a32abaa3a0d7af33aead9d6cc1b55729d2a49df6914290d09cb41d64db15500"
+    },
+    "Linux-aarch64": {
+      "id": "c9f05db70945dd81e1c37bb3728471c56da80854dc6baf6210b8544dd450ad3e",
+      "url": "https://github.com/tresbientech/skinsuit/releases/download/runtime-c9f05db7/c9f05db70945dd81e1c37bb3728471c56da80854dc6baf6210b8544dd450ad3e.tar.gz",
+      "sha256": "d5ef3c27db5efd1795f3079ee569aaf868b47a018db074b11cd287dc724bf47c"
+    },
+    "Linux-x86_64": {
+      "id": "620e58ecc75a85b0f13800a765385c41a8f1b7f12e740f81123a7a7e0ee621a4",
+      "url": "https://github.com/tresbientech/skinsuit/releases/download/runtime-620e58ec/620e58ecc75a85b0f13800a765385c41a8f1b7f12e740f81123a7a7e0ee621a4.tar.gz",
+      "sha256": "883f911edc4f280bf6e3577308a261b05b14f4cd76815f60cf72107f3b3415b3"
+    },
+    "Windows_NT-x86_64": {
+      "id": "96cf8efbacd37da768e40cf4346528f2abf4a61237aa567d00b189fa0c1e22f0",
+      "url": "https://github.com/tresbientech/skinsuit/releases/download/runtime-96cf8efb/96cf8efbacd37da768e40cf4346528f2abf4a61237aa567d00b189fa0c1e22f0.tar.gz",
+      "sha256": "81c2fa1acf1cd7ac22840e20823c32e776cfe2b2741c116468884afde8a6df28"
+    }
+  }
+}

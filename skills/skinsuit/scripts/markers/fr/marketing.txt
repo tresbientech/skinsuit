@@ -1,0 +1,22 @@
+! Family: marketing
+! Description: Des mots promotionnels comme « de classe mondiale » ou « clé en main ».
+! Phrasing: Dis ce que fait le produit, avec un chiffre.
+! Group: inflated-claims
+! Group phrasing: Énonce le fait et sa mesure.
+! Block: false
+! Match: Une plateforme de classe mondiale, clé en main.
+! Clean: Une plateforme qui s'installe en une commande.
+! Homepage: https://github.com/tresbientech/SlopMarkers
+! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
+! Issues: https://github.com/tresbientech/SlopMarkers/issues
+! Version: 2026.12.05
+! Last modified: 04 Dec 2026 23:30 UTC
+incontournable*
+révolutionnaire*
+de classe mondiale
+disruptif*
+disruptive*
+sans friction
+clé en main
+à la pointe
+synergie*

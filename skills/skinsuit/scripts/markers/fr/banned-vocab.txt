@@ -1,0 +1,45 @@
+! Family: banned-vocab
+! Description: Des mots que les modèles écrivent bien plus souvent que les gens, comme primordial ou robuste.
+! Phrasing: Nomme la chose concrete.
+! Group: stock-words
+! Group phrasing: Nomme la chose concrète.
+! Block: false
+! Match: Un cache robuste.
+! Match: Le chiffre témoigne des efforts.
+! Clean: Un cache stable.
+! Homepage: https://github.com/tresbientech/SlopMarkers
+! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
+! Issues: https://github.com/tresbientech/SlopMarkers/issues
+! Version: 2026.12.05
+! Last modified: 04 Dec 2026 23:30 UTC
+primordial
+primordiale
+primordiales
+primordiaux
+robuste
+rationaliser
+rationalisation
+rationalisé
+rationalisée
+fleuron
+pilier
+renommé
+renommée
+renommés
+renommées
+harmonieux
+sur-mesure
+crucial
+crucials
+cruciale
+cruciales
+de pointe
+au cœur de
+au coeur de
+s'inscrit dans
+s'inscrivent dans
+/(?i)\btémoigne\s+(?:de|d')/
+met en lumière
+met en avant
+mettent en lumière
+mettent en avant

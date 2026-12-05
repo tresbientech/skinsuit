@@ -1,0 +1,15 @@
+! Family: trailing-ing-analysis
+! Description: A clause in -ing at the end of a sentence that comments on it, such as "highlighting its importance".
+! Phrasing: Cut the trailing clause. It adds no fact.
+! Group: tail-comment
+! Group phrasing: End the sentence at the fact.
+! Block: true
+! Match: The cache was added, highlighting its importance.
+! Clean: Highlighting the line shows the error.
+! Clean: The parser runs before marking the file.
+! Homepage: https://github.com/tresbientech/SlopMarkers
+! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
+! Issues: https://github.com/tresbientech/SlopMarkers/issues
+! Version: 2026.12.05
+! Last modified: 04 Dec 2026 23:30 UTC
+/(?i),\s+(?:highlighting|underscoring|reflecting|showcasing|emphasizing|demonstrating|contributing to|marking|signaling|cementing|ensuring|fostering|symbolizing|encompassing|cultivating)\b/
