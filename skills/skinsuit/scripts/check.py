@@ -14,6 +14,7 @@ the False hits list (--allow), or a parser rate above --rate-cap.
 """
 
 import argparse
+import collections
 import fnmatch
 import json
 import os
@@ -113,6 +114,18 @@ def parser_hits(units, families, installed):
     return hits, sum(len(p.split()) for p in prepared)
 
 
+def group_lines(hits, families):
+    """One line per group and language with a marker hit, in the order of the first hit: the count, then the fix
+    of the group. The fix is the one of the first list of that group and language, in the order of the families."""
+    fixes = {}
+    for family in families:
+        if family["group"]:
+            fixes.setdefault((family["group"], family["lang"]), family["group_phrasing"])
+    hit_families = (families[hit["source"]] for hit in hits)
+    counts = collections.Counter((family["group"], family["lang"]) for family in hit_families if family["group"])
+    return [f'{group} [{lang}]: {count} hit{"" if count == 1 else "s"} -> {fixes[group, lang]}' for (group, lang), count in counts.items()]
+
+
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--skip", action="append", default=[], metavar="GLOB", help="repo paths to leave out")
@@ -154,11 +167,13 @@ def main(argv):
             ap.error(f"unknown revision: {args.against}")
         at_rev = set(git(repo, "ls-tree", "-r", "--name-only", "-z", rev).decode().split("\0"))
 
-    regex, units, problems = [], [], []
+    regex, marker_hits, units, problems = [], [], [], []
     for name, path in files:
         text = path.read_text(encoding="utf-8")
         language, top, found = markers.scan(text, settings)
-        regex += [(name, h["line"], markers.label(h), h["found"]) for h in markers.distinct(found, language)]
+        kept = markers.distinct(found, language)
+        marker_hits += kept
+        regex += [(name, h["line"], markers.label(h), h["found"]) for h in kept]
         if top == "en":
             units += [(name, line, section) for line, section in governed.sections(text)]
         if args.against and name in at_rev:
@@ -173,6 +188,8 @@ def main(argv):
             ap.exit(2, f"skinsuit: the parser failed with exit code {e.returncode}: {e.stderr}\n")
     for name, line, family, found in regex + parsed:
         print(f"{name}:{line} {family}: {found}")
+    for line in group_lines(marker_hits, settings["families"]):
+        print(line)
     for problem in problems:
         print(problem)
     rate = len(parsed) / words * 1000 if words else 0

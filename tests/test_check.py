@@ -78,6 +78,32 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(out.returncode, 1, out.stdout)
         self.assertIn("a.md:3 banned-vocab [en]: robust", out.stdout)
 
+    def test_the_hits_of_a_group_are_counted_after_the_hit_lines(self):
+        text = "# Title\n\nYou might think that the cache is slow.\n\nTo be clear, this is fine.\n"
+        *hits, group = self.run_check(self.write("a.md", text)).stdout.splitlines()
+        self.assertEqual([line.rpartition("/")[2] for line in hits], ["a.md:3 straw-argument [en]: You might think", "a.md:5 straw-argument [en]: To be clear"])
+        self.assertEqual(group, "false-contrast [en]: 2 hits -> State the claim. Drop the denial.")
+
+    def test_one_hit_of_a_group_is_counted_in_the_singular(self):
+        out = self.run_check(self.write("a.md", HIT))
+        self.assertIn("\ninflated-claims [en]: 1 hit -> State the fact and its size.\n", out.stdout)
+
+    def test_a_group_has_one_line_per_language_with_the_fix_in_that_language(self):
+        french = "# Titre\n\nLa classe fait office de base pour le fichier, et la commande le lit dans le dossier de la session.\n"
+        out = self.run_check(self.write("a.md", HIT), self.write("b.md", french))
+        self.assertIn("\ninflated-claims [en]: 1 hit -> State the fact and its size.\n", out.stdout)
+        self.assertIn("\ninflated-claims [fr]: 1 hit -> Énonce le fait et sa mesure.\n", out.stdout)
+
+    def test_a_clean_file_has_no_group_line(self):
+        self.assertNotIn(" -> ", self.run_check(self.write("a.md", CLEAN)).stdout)
+
+    def test_a_hit_of_a_list_without_a_group_is_in_no_group_line(self):
+        self.write("mine.txt", "! Family: mine\n! Phrasing: p\n! Match: zork\n! Clean: b\nzork\n")
+        self.write(".skinsuit.json", '{"markers": {"en": ["mine.txt"]}}')
+        out = self.run_check(self.write("a.md", "# Title\n\nThe script reads the zork file and prints the result.\n"))
+        self.assertIn("a.md:3 mine [en]: zork", out.stdout)
+        self.assertNotIn(" -> ", out.stdout)
+
     def test_isolated_run_without_site_packages(self):
         for text, code in ((HIT, 1), (CLEAN, 0)):
             with self.subTest(code=code):

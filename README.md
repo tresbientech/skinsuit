@@ -358,6 +358,16 @@ repo, limited to the paths after it. The command prints each hit with its line,
 and it exits 1 on a hit of a marker family. Run it with `--help` for the other
 options.
 
+After the hits, the command prints a count per group and language, with the
+fix of that group:
+
+```
+draft.md:3 negative-parallelism [en]: is not just
+draft.md:3 negative-parallelism [en]: not just a cache but
+draft.md:5 straw-argument [en]: You might think
+false-contrast [en]: 3 hits -> State the claim. Drop the denial.
+```
+
 The command reads the settings files of the section "Settings". It looks for
 `.skinsuit.json` from the repo upward, or from the folder of the first file.
 It prints the path of each settings file that it read. A family set to `off`

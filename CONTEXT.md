@@ -181,6 +181,8 @@ _Avoid_: summary, activation rule
 - A setting can use the id of a **Marker group**, and it then covers every
   **Marker family** of that group. In one settings file, the name of a family
   overrides the id of its group.
+- `check.py` counts its hits per **Marker group** and language. The **Gate**
+  lists each hit with the fix of its **Marker family**.
 - A **Reading test** compares two texts from one prompt: one written with
   skinsuit and one without it.
 - A **Behavioral test** compares several **Arms** on the same cases and
