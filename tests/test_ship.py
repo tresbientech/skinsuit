@@ -34,7 +34,11 @@ class ShipTest(unittest.TestCase):
         self.assertTrue((self.text / "skills" / "skinsuit" / "SKILL.md").is_file())
         self.assertTrue((self.text / "skills" / "skinsuit" / "scripts" / "stopwords" / "en.txt").is_file())
         self.assertTrue((self.copy / "skills" / "skinsuit" / "scripts" / "hook.py").is_file())
+        self.assertTrue((self.copy / "skills" / "skinsuit" / "scripts" / "antigravity.py").is_file())
         for tree in (self.text, self.copy):
+            self.assertTrue((tree / ".antigravity-plugin" / "plugin.json").is_file())
+            self.assertTrue((tree / "assets" / "icon.png").is_file())
+            self.assertTrue((tree / "hooks.json").is_file())
             for lang in ("en", "fr"):
                 self.assertTrue((tree / "skills" / "skinsuit" / "scripts" / "markers" / lang / "em-dash.txt").is_file())
 
@@ -53,7 +57,8 @@ class ShipTest(unittest.TestCase):
         codex = json.loads((self.copy / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8"))
         claude = json.loads((self.copy / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
         gemini = json.loads((self.copy / "gemini-extension.json").read_text(encoding="utf-8"))
-        for path in (codex["skills"], codex["hooks"], claude["icon"], gemini["contextFileName"]):
+        antigravity = json.loads((self.copy / ".antigravity-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        for path in (codex["skills"], codex["hooks"], claude["icon"], gemini["contextFileName"], antigravity["logo"], "hooks.json"):
             self.assertTrue((self.copy / path).exists(), path)
 
     def test_session_start_prints_the_digest(self):
@@ -68,6 +73,20 @@ class ShipTest(unittest.TestCase):
                               "claude", "session-start"], input=json.dumps(payload), capture_output=True,
                              text=True, env=env, cwd=work, check=True)
         context = json.loads(out.stdout)["hookSpecificOutput"]["additionalContext"]
+        self.assertIn((self.copy / "skills" / "skinsuit" / "digest.md").read_text(encoding="utf-8"), context)
+
+    def test_antigravity_session_start_prints_the_digest(self):
+        work = self.tmp / "antigravity-session"
+        lock = work / "data" / "skinsuit" / "parser" / "fetch.lock"
+        lock.parent.mkdir(parents=True)
+        lock.touch()  # a fresh lock stands for a running fetch, so that the hook starts none
+        env = {**os.environ, "XDG_STATE_HOME": str(work / "state"), "XDG_CONFIG_HOME": str(work / "config"),
+               "XDG_DATA_HOME": str(work / "data")}
+        payload = {"conversationId": "ship-ag-test", "cwd": str(work)}
+        out = subprocess.run([sys.executable, str(self.copy / "skills" / "skinsuit" / "scripts" / "hook.py"),
+                              "antigravity", "session-start"], input=json.dumps(payload), capture_output=True,
+                             text=True, env=env, cwd=self.copy, check=True)
+        context = json.loads(out.stdout)["injectSteps"][0]["systemMessage"]["systemMessage"]
         self.assertIn((self.copy / "skills" / "skinsuit" / "digest.md").read_text(encoding="utf-8"), context)
 
     def test_check_finds_a_marker_in_the_copy(self):

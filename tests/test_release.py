@@ -132,6 +132,11 @@ class ReleaseTest(unittest.TestCase):
             exe.chmod(0o755)
         (dist / "skills").mkdir()
         (dist / "skills" / "f").write_text("x")
+        (dist / ".antigravity-plugin").mkdir()
+        (dist / ".antigravity-plugin" / "plugin.json").write_text('{"name": "skinsuit"}')
+        (dist / "assets").mkdir()
+        (dist / "assets" / "icon.png").write_bytes(b"png")
+        (dist / "hooks.json").write_text('{"skinsuit": {}}')
         return dist
 
     def test_assets_hold_one_target_and_check_passes(self):
@@ -142,6 +147,10 @@ class ReleaseTest(unittest.TestCase):
         with tarfile.open(out / "win32.skinsuit.tar.gz") as tar:
             names = tar.getnames()
         self.assertIn("executables/Windows_NT-x86_64/skinsuit.exe", names)
+        self.assertIn("hooks.json", names)
+        self.assertIn("hooks/hooks.json", names)
+        self.assertIn(".antigravity-plugin/plugin.json", names)
+        self.assertIn("assets/icon.png", names)
         self.assertEqual([n for n in names if n.startswith("executables/") and n.count("/") == 1], ["executables/Windows_NT-x86_64"])
         args = self.archives()
         parser = self.dir / "parser.json"

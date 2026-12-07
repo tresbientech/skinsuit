@@ -8,3 +8,6 @@ if getattr(sys, "frozen", False):
     SKILL = pathlib.Path(sys.executable).resolve().parents[2] / "skills" / "skinsuit"
 else:
     SKILL = pathlib.Path(__file__).resolve().parents[1]
+
+# The plugin root has the wiring file of each host.
+PLUGIN = SKILL.parents[1]

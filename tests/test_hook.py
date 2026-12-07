@@ -1,4 +1,5 @@
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -14,7 +15,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 HOOK = ROOT / "skills" / "skinsuit" / "scripts" / "hook.py"
 sys.path.insert(0, str(HOOK.parent))
 import hook  # noqa: E402
-from test_hosts import CLAUDE_CREATE, CLAUDE_EDIT, CLAUDE_SUBAGENT, PARSER_DATA, at  # noqa: E402
+import parser_families  # noqa: E402
+from test_hosts import (ANTIGRAVITY_EDIT, ANTIGRAVITY_PRE, ANTIGRAVITY_START, ANTIGRAVITY_STOP, CLAUDE_CREATE,  # noqa: E402
+                        CLAUDE_EDIT, CLAUDE_SUBAGENT, CODEX_ADD, CODEX_PROMPT, CODEX_START, CODEX_STOP, GEMINI_AFTER,
+                        GEMINI_BEFORE, GEMINI_WRITE, PARSER_DATA, at, gemini_at)
 HIT = "The class serves as a base for the parser, and the tests of the module use it for the checks."
 DASH = "The class is a base for the parser — and the tests of the module use it for the checks."
 DIGEST = (ROOT / "skills" / "skinsuit" / "digest.md").read_text(encoding="utf-8")
@@ -172,6 +176,8 @@ class HookTest(HookBase):
         self.reply(HIT)
         replay = self.hook("replay", "claude", "prompt", payload={"session_id": "s1"})
         self.assertIn('"hits": 1', replay.stderr)
+        # A replay writes no log line, so the prompt line of doctor comes from a real prompt.
+        self.prompt()
         doctor = self.hook("doctor", "claude").stdout
         self.assertIn(f"executable: {sys.executable}", doctor)
         self.assertIn(f"state folder: {self.state}", doctor)
@@ -741,6 +747,124 @@ class ParserFetchTest(unittest.TestCase):
         raw = json.dumps({"session_id": "s1", "source": "startup", "cwd": str(self.dir)}).encode()
         _, entry = hook.run("claude", "session-start", raw)
         self.assertEqual(entry["parser"], "installing")
+
+
+PENDING = {"family": "copula-substitute [en]", "phrasing": "Use is or has.", "found": "serves as"}
+WEEK_AGO = time.time() - 8 * 24 * 3600
+
+
+class ReplayTest(unittest.TestCase):
+    """A replay of each event of each host changes nothing under the state folder."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = pathlib.Path(tmp.name)
+        self.state = self.root / "state" / "skinsuit"
+        self.env = {"XDG_STATE_HOME": str(self.root / "state"), "XDG_CONFIG_HOME": str(self.root / "config"),
+                    "XDG_DATA_HOME": str(self.root / "data")}
+        (self.root / "notes.md").write_text(f"# Notes\n\n{HIT}\n", encoding="utf-8")
+        self.transcript = self.root / "transcript.jsonl"
+        self.transcript.write_text("\n".join(json.dumps(r) for r in [
+            {"step_index": 0, "source": "USER_EXPLICIT", "type": "USER_INPUT", "created_at": "t0"},
+            {"step_index": 1, "source": "MODEL", "type": "PLANNER_RESPONSE", "content": HIT}]) + "\n", encoding="utf-8")
+
+    def seed(self, host, session):
+        """A state with pending hits, a journal, a finished parser result, a stale parser input and an old file."""
+        folder = self.state / host
+        (folder / "parser").mkdir(parents=True, exist_ok=True)
+        (folder / f"{session}.json").write_text(json.dumps({"off": False, "pending": [PENDING], "blocked": None}))
+        (folder / f"{session}.edits").mkdir(exist_ok=True)
+        (folder / f"{session}.edits" / "e.json").write_text(
+            json.dumps({"path": str(self.root / "notes.md"), "name": "notes.md", "added": [HIT]}))
+        (folder / "parser" / f"{session}.abc.found.json").write_text(json.dumps([{f: [] for f in parser_families.PHRASING}]))
+        (folder / "parser" / f"{session}.abc.at.json").write_text("[null]")
+        for old in (folder / "parser" / f"{session}.old.reply", folder / "parser" / f"{session}.old.at.json",
+                    folder / "gone.json"):
+            old.write_text("[]")
+            os.utime(old, (WEEK_AGO, WEEK_AGO))
+
+    def snapshot(self):
+        """A digest of the path, the type, the bytes and the modification time of everything under the state folder."""
+        digest = hashlib.sha256()
+        for path in sorted([self.state, *self.state.rglob("*")]):
+            stat = path.stat()
+            digest.update(f"{path.relative_to(self.state)}|{path.is_dir()}|{stat.st_mtime_ns}|".encode())
+            digest.update(b"" if path.is_dir() else path.read_bytes())
+        return digest.hexdigest()
+
+    def replay(self, host, event, payload):
+        with mock.patch.dict(os.environ, self.env), mock.patch.object(hook, "start_parse") as parse, \
+                mock.patch.object(hook, "parser_note") as note, mock.patch.object(hook.parser_parts, "spawn") as spawn:
+            before = self.snapshot()
+            out, entry = hook.run(host, event, json.dumps(payload).encode(), replay=True)
+            self.assertEqual(self.snapshot(), before, (host, event, entry))
+        self.assertNotIn("error", entry, (host, event))
+        for called in (parse, note, spawn):
+            called.assert_not_called()
+        return out, entry
+
+    def test_a_replay_of_each_event_of_each_host_changes_nothing(self):
+        cwd = {"cwd": str(self.root)}
+        stop = {**ANTIGRAVITY_STOP, **cwd, "transcriptPath": str(self.transcript)}
+        pre = {**ANTIGRAVITY_PRE, **cwd}
+        cases = [
+            ("claude", "a1", "session-start", {"session_id": "a1", "source": "startup", **cwd}, None),
+            ("claude", "a1", "subagent-start", {"session_id": "a1", "agent_id": "x1", **cwd}, None),
+            ("claude", "a1", "edit", {**at(CLAUDE_CREATE, self.root / "notes.md"), **cwd}, "edits"),
+            ("claude", "a1", "reply", {"session_id": "a1", "last_assistant_message": HIT, **cwd}, "hits"),
+            ("claude", "a1", "prompt", {"session_id": "a1", "prompt": "next", **cwd}, "hits"),
+            ("claude", "a1", "prompt", {"session_id": "a1", "prompt": "stop skinsuit", **cwd}, "off"),
+            ("codex", "c1", "session-start", {**CODEX_START, **cwd}, None),
+            ("codex", "c1", "subagent-start", {"session_id": "c1", "agent_id": "x1", **cwd}, None),
+            ("codex", "c1", "edit", {**CODEX_ADD, **cwd}, "edits"),
+            ("codex", "c1", "reply", {**CODEX_STOP, **cwd}, "hits"),
+            ("codex", "c1", "prompt", {**CODEX_PROMPT, **cwd}, "hits"),
+            ("gemini", "g1", "edit", {**gemini_at(GEMINI_WRITE, self.root / "notes.md"), **cwd}, "edits"),
+            ("gemini", "g1", "reply", {**GEMINI_AFTER, **cwd}, "hits"),
+            ("gemini", "g1", "prompt", {**GEMINI_BEFORE, **cwd}, "hits"),
+            ("antigravity", "ag1", "session-start", {**ANTIGRAVITY_START, **cwd}, None),
+            ("antigravity", "ag1", "edit", {**ANTIGRAVITY_EDIT, **cwd}, "edits"),
+            ("antigravity", "ag1", "reply", stop, "hits"),
+            ("antigravity", "ag1", "reply", {**stop, "terminationReason": "USER_CANCELED"}, "termination"),
+            ("antigravity", "ag1", "prompt", pre, "hits"),
+            ("antigravity", "ag1", "prompt", {**pre, "lastUserInput": "stop skinsuit"}, "off"),
+        ]
+        for host, session, event, payload, key in cases:
+            with self.subTest(host=host, event=event, key=key):
+                self.seed(host, session)
+                out, entry = self.replay(host, event, payload)
+                if key:
+                    self.assertIn(key, entry)
+                else:
+                    self.assertTrue(out)
+
+    def test_a_replay_of_a_retry_shows_the_block_again(self):
+        (self.root / "config" / "skinsuit").mkdir(parents=True)
+        (self.root / "config" / "skinsuit" / "config.json").write_text('{"gate": "block"}')
+        stop = {**ANTIGRAVITY_STOP, "cwd": str(self.root), "transcriptPath": str(self.transcript)}
+        claude = {"session_id": "a1", "last_assistant_message": HIT, "cwd": str(self.root)}
+        for host, payload, retry, decision in (("claude", claude, {"stop_hook_active": True}, "block"),
+                                               ("antigravity", stop, {"continuationActive": True}, "continue")):
+            with self.subTest(host=host), mock.patch.dict(os.environ, self.env):
+                live, _ = hook.run(host, "reply", json.dumps(payload).encode())
+                self.assertEqual(live["decision"], decision)
+            with self.subTest(host=host, replay=True):
+                out, entry = self.replay(host, "reply", {**payload, **retry})
+                self.assertEqual(out["decision"], decision)
+                self.assertEqual(entry["block"], 1)
+                # The entry has the record as the host module read it, before the replay cleared the again flag.
+                self.assertTrue(entry["record"]["again"])
+
+    def test_a_replay_prints_the_record_without_the_reply(self):
+        payload = {"session_id": "a1", "last_assistant_message": HIT, "cwd": str(self.root)}
+        result = subprocess.run([sys.executable, str(HOOK), "replay", "claude", "reply"], input=json.dumps(payload),
+                                capture_output=True, text=True, env={**os.environ, **self.env})
+        printed = json.loads(result.stderr)
+        self.assertEqual(printed["record"]["session"], "a1")
+        self.assertNotIn("reply", printed["record"])
+        self.assertNotIn(HIT, result.stderr)
+        self.assertFalse(self.state.exists())
 
 
 if __name__ == "__main__":

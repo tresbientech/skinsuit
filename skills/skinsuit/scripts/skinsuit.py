@@ -1,7 +1,8 @@
 """The commands of the skinsuit executable.
 
 skinsuit hook HOST EVENT      the hooks, as `hook.py HOST EVENT`
-skinsuit replay HOST EVENT    the same, and print the log entry to stderr
+skinsuit replay HOST EVENT    the same on the current state, with no write, and print the log entry and the
+                             record to stderr
 skinsuit doctor HOST          print what the hooks of HOST did
 skinsuit check ARGS...        check.py
 skinsuit install ARGS...      install.py

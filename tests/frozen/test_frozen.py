@@ -5,6 +5,7 @@ SKINSUIT_EXE=<path>/skinsuit SKINSUIT_TREE=<plugin root> python3 -m unittest dis
 SKINSUIT_TREE has the shipped files and the build at executables/<target>/.
 """
 
+import atexit
 import json
 import os
 import pathlib
@@ -25,12 +26,31 @@ CLAUDE_SUBAGENT = {"session_id": "a1", "hook_event_name": "SubagentStart", "agen
 CODEX_SUBAGENT = {**hosts.CODEX_START, "hook_event_name": "SubagentStart", "agent_id": "s1", "agent_type": "default"}
 CLAUDE_STOP = {"session_id": "a1", "hook_event_name": "Stop", "stop_hook_active": False, "last_assistant_message": hosts.HIT}
 CLAUDE_PROMPT = {"session_id": "a1", "hook_event_name": "UserPromptSubmit", "prompt": "next"}
+
+
+def write_transcript(folder, reply_text):
+    """Write a minimal Antigravity JSONL transcript with one user step and one model reply."""
+    path = pathlib.Path(folder) / "transcript.jsonl"
+    records = [
+        {"step_index": 0, "source": "USER_EXPLICIT", "type": "USER_INPUT", "created_at": "t0"},
+        {"step_index": 1, "source": "MODEL", "type": "PLANNER_RESPONSE", "content": reply_text},
+    ]
+    path.write_text("\n".join(json.dumps(r) for r in records) + "\n", encoding="utf-8")
+    return str(path)
+
+
+_FIXTURE_DIR = pathlib.Path(tempfile.mkdtemp())
+atexit.register(shutil.rmtree, _FIXTURE_DIR, ignore_errors=True)
+ANTIGRAVITY_TRANSCRIPT = write_transcript(_FIXTURE_DIR, hosts.HIT)
+ANTIGRAVITY_STOP = {**hosts.ANTIGRAVITY_STOP, "transcriptPath": ANTIGRAVITY_TRANSCRIPT}
+ANTIGRAVITY_PRE = {**hosts.ANTIGRAVITY_PRE, "initialNumSteps": 3, "lastUserInput": "next"}
 # Each host has its events in the order of a session.
 SESSIONS = {
     "claude": [("session-start", CLAUDE_START), ("subagent-start", CLAUDE_SUBAGENT), ("edit", hosts.at(hosts.CLAUDE_CREATE, TREE / "notes.md")), ("reply", CLAUDE_STOP),
                ("prompt", CLAUDE_PROMPT)],
     "codex": [("session-start", hosts.CODEX_START), ("subagent-start", CODEX_SUBAGENT), ("edit", hosts.CODEX_ADD), ("reply", hosts.CODEX_STOP), ("prompt", hosts.CODEX_PROMPT)],
     "gemini": [("edit", hosts.gemini_at(hosts.GEMINI_WRITE, TREE / "notes.md")), ("reply", hosts.GEMINI_AFTER), ("prompt", hosts.GEMINI_BEFORE)],
+    "antigravity": [("session-start", hosts.ANTIGRAVITY_START), ("edit", hosts.ANTIGRAVITY_EDIT), ("reply", ANTIGRAVITY_STOP), ("prompt", ANTIGRAVITY_PRE)],
 }
 DRAFT = "# Title\n\nThe class serves as a base for the parser, and the tests of the module use it for the checks.\n"
 
@@ -118,19 +138,30 @@ class FrozenTest(unittest.TestCase):
 
     def test_the_command_in_the_question_saves_the_answer(self):
         create = hosts.at(hosts.CLAUDE_CREATE, "notes.md")
+        ag_write = {**hosts.ANTIGRAVITY_EDIT, "toolCall": {**hosts.ANTIGRAVITY_EDIT["toolCall"], "args": {"Path": "notes.md", "Content": DRAFT}}}
         turns = {"claude": ({**create, "tool_input": {**create["tool_input"], "content": DRAFT}}, CLAUDE_STOP),
-                 "codex": (hosts.codex_patch(DRAFT), hosts.CODEX_STOP)}
+                 "codex": (hosts.codex_patch(DRAFT), hosts.CODEX_STOP),
+                 "antigravity": (ag_write, hosts.ANTIGRAVITY_STOP)}
         # The model of Claude Code runs the command in Bash, Git Bash on Windows, where shutil.which finds it first
-        # on the PATH of CI. The model of Codex runs it in PowerShell on Windows.
-        shells = {"claude": [shutil.which("bash"), "-c"], "codex": ["powershell.exe", "-NoProfile", "-Command"] if os.name == "nt" else ["bash", "-c"]}
+        # on the PATH of CI. The models of Codex and Antigravity run it in PowerShell on Windows.
+        ps_or_bash = ["powershell.exe", "-NoProfile", "-Command"] if os.name == "nt" else ["bash", "-c"]
+        shells = {"claude": [shutil.which("bash"), "-c"], "codex": ps_or_bash, "antigravity": ps_or_bash}
         for host, (edit, stop) in turns.items():
             with self.subTest(host):
                 side, folder = Side(self, [str(EXE), "hook", host], TREE), pathlib.Path(tempfile.mkdtemp())
                 self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
                 (folder / "notes.md").write_text(DRAFT, encoding="utf-8")
                 self.assertEqual(side.run("edit", stdin=json.dumps({**edit, "cwd": str(folder)})).returncode, 0)
-                out = side.run("reply", stdin=json.dumps({**stop, "last_assistant_message": "Done.", "cwd": str(folder)})).stdout
-                command = json.loads(out)["reason"].split("For never ask, run `")[1].split("`")[0]
+                reply = {**stop, "cwd": str(folder)}
+                if host == "antigravity":
+                    reply["transcriptPath"] = write_transcript(folder, "Done.")
+                else:
+                    reply["last_assistant_message"] = "Done."
+                out = side.run("reply", stdin=json.dumps(reply)).stdout
+                parsed = json.loads(out)
+                if host == "antigravity":
+                    self.assertEqual(parsed["decision"], "continue")
+                command = parsed["reason"].split("For never ask, run `")[1].split("`")[0]
                 result = subprocess.run([*shells[host], command], capture_output=True, text=True, env=side.env, cwd=folder)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 user = pathlib.Path(side.env["XDG_CONFIG_HOME"]) / "skinsuit" / "config.json"

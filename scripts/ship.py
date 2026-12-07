@@ -14,8 +14,8 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SHIPPED = (
-    ".agents", ".claude-plugin", ".codex-plugin", "hooks", "skills/skinsuit",
-    "AGENTS.md", "GEMINI.md", "INSTALL.md", "LICENSE.txt", "README.md", "gemini-extension.json",
+    ".agents", ".antigravity-plugin", ".claude-plugin", ".codex-plugin", "assets", "hooks", "hooks.json",
+    "skills/skinsuit", "AGENTS.md", "GEMINI.md", "INSTALL.md", "LICENSE.txt", "README.md", "gemini-extension.json",
 )
 
 

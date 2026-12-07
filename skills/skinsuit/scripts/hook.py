@@ -1,7 +1,8 @@
 """The hooks of skinsuit for agent hosts.
 
 hook.py HOST EVENT           read the JSON of the host on stdin, print its JSON
-hook.py replay HOST EVENT    the same, and print the log entry to stderr;
+hook.py replay HOST EVENT    the same on the current state, with no write and no parser job,
+                             and print the log entry, with the record, to stderr in place of the log;
                              the last payload of each event is in the state folder
 hook.py doctor HOST          print what the hooks of HOST did
 
@@ -25,6 +26,10 @@ import uuid
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import antigravity  # noqa: E402
+import claude  # noqa: E402
+import codex  # noqa: E402
+import gemini  # noqa: E402
 import markers  # noqa: E402
 import config  # noqa: E402
 import edits  # noqa: E402
@@ -33,7 +38,6 @@ import parser_families  # noqa: E402
 import parser_parts  # noqa: E402
 import root  # noqa: E402
 
-PLUGIN_ROOT = root.SKILL.parents[1]
 # The session id becomes a file name, so it must not carry a path.
 SESSION_ID = re.compile(r"[A-Za-z0-9-]+")
 # The commands that an old install of Gemini CLI wrote into its settings have this path in them.
@@ -55,37 +59,10 @@ ASK = ("Show these hits to the user. In your final reply, ask which they want: f
        "`{fix}`, then fix the lines. For never ask, run `{remind}`.")
 FIX = "Fix these lines in the files, and keep their facts."
 
-# Codex CLI uses the events and fields of Claude Code.
-CLAUDE = {
-    "reply": "last_assistant_message",
-    "prompt": "prompt",
-    "active": "stop_hook_active",
-    "decision": "block",
-    "events": {"session-start": "SessionStart", "subagent-start": "SubagentStart", "edit": "PostToolUse", "reply": "Stop",
-               "prompt": "UserPromptSubmit"},
-}
-HOSTS = {
-    "claude": CLAUDE,
-    "codex": CLAUDE,
-    # Gemini CLI reads the Digest from GEMINI.md, so it has no session-start, and it has no event at the start of a
-    # subagent.
-    "gemini": {
-        "reply": "prompt_response",
-        "prompt": "prompt",
-        "active": "stop_hook_active",
-        "decision": "deny",
-        "events": {"edit": "AfterTool", "reply": "AfterAgent", "prompt": "BeforeAgent"},
-    },
-}
-
-
-def wiring(host):
-    """The file that wires the hooks of skinsuit into the host."""
-    return {
-        "claude": PLUGIN_ROOT / ".claude-plugin" / "plugin.json",
-        "codex": PLUGIN_ROOT / "hooks" / "codex.json",
-        "gemini": PLUGIN_ROOT / "hooks" / "hooks.json",
-    }[host]
+HOSTS = {"claude": claude, "codex": codex, "gemini": gemini, "antigravity": antigravity}
+# The keys of the record that the read of a host module returns, with the values of a key that it leaves out.
+RECORD = {"session": None, "cwd": None, "prompt": None, "turn": None, "turn_guessed": False, "reply": None, "step": None,
+          "again": False, "aborted": False, "unattended": False, "subagent": False, "turn_ends": False}
 
 
 def state_dir():
@@ -126,10 +103,6 @@ def clean(host):
         with contextlib.suppress(OSError):
             if journal.stat().st_mtime < cutoff and not any(journal.iterdir()):
                 journal.rmdir()
-
-
-def context(host, event, text):
-    return {"hookSpecificOutput": {"hookEventName": HOSTS[host]["events"][event], "additionalContext": text}}
 
 
 def digest(settings):
@@ -192,8 +165,8 @@ def start_parse(path, texts, installed):
     parser_parts.spawn(parser_parts.command(installed, reply, out), state_dir() / "parser.log")
 
 
-def parsed_hits(path, settings, entry):
-    """The hits of the finished parser jobs of the session, of the families that are on. It deletes their files."""
+def sweep_stale_parser(path, entry):
+    """Delete unread parser .reply files older than STALE along with their paired .at.json."""
     folder = path.parent / "parser"
     for reply in folder.glob(f"{path.stem}.*.reply"):
         reply_age = parser_parts.age(reply)
@@ -202,6 +175,21 @@ def parsed_hits(path, settings, entry):
             reply.unlink(missing_ok=True)
             reply.with_suffix(".at.json").unlink(missing_ok=True)
             entry["stale"] = entry.get("stale", 0) + 1
+
+
+def discard_journal(folder):
+    """Delete edit journal files directly without parsing them."""
+    if folder.is_dir():
+        for item in folder.glob("*.json"):
+            item.unlink(missing_ok=True)
+
+
+def parsed_hits(path, settings, entry, keep=False):
+    """The hits of the finished parser jobs of the session, of the families that are on. It deletes their files and
+    the stale ones, unless keep is true."""
+    if not keep:
+        sweep_stale_parser(path, entry)
+    folder = path.parent / "parser"
     hits = []
     for result in sorted(folder.glob(f"{path.stem}.*.found.json")):
         labels = result.with_name(result.name.replace(".found.json", ".at.json"))
@@ -212,8 +200,9 @@ def parsed_hits(path, settings, entry):
                 hits += findings(found, settings["parser"])
             else:
                 hits += [{**h, "at": at} for h in findings(found, settings["file_parser"])]
-        result.unlink()
-        labels.unlink(missing_ok=True)
+        if not keep:
+            result.unlink()
+            labels.unlink(missing_ok=True)
     return hits
 
 
@@ -225,8 +214,7 @@ def cli():
 def command_line(host, *args):
     """The command line that runs this skinsuit with args, in the shell where the model of the host runs it."""
     argv = [str(a) for a in (*cli(), *args)]
-    # Claude Code runs Git Bash on Windows; Codex and Gemini CLI run PowerShell there.
-    if os.name == "nt" and host != "claude":
+    if os.name == "nt" and HOSTS[host].POWERSHELL:
         # PowerShell ends a quoted string on any of these four quotes too, and reads a doubled one as one.
         return "& " + " ".join("'" + re.sub("(['‘’‚‛])", r"\1\1", a) + "'" for a in argv)
     return shlex.join(argv)
@@ -266,49 +254,48 @@ def parser_note(settings):
     return f"skinsuit: the fetch of its parser failed: {error}. Log: {log}" if error else None
 
 
-def on_session_start(host, payload, path, entry, settings):
-    if read_state(path)["off"]:
+def on_session_start(host, record, path, state, entry, settings, replay):
+    if state["off"]:
         return None
-    out = context(host, "session-start", digest(settings))
+    out = {"context": digest(settings)}
     try:
-        note = parser_note(settings)
+        note = None if replay else parser_note(settings)
         if note:
             entry["parser"] = parser_parts.status()
     except Exception as e:  # the Digest goes out even when the fetch of the parser cannot start
         entry["parser_error"] = f"{type(e).__name__}: {e}"
         note = f"skinsuit: the fetch of its parser could not start: {e}"
     if note:
-        out["systemMessage"] = note
+        out["note"] = note
     return out
 
 
-def on_subagent_start(host, payload, path, entry, settings):
+def on_subagent_start(host, record, path, state, entry, settings, replay):
     # The payload has the session of the parent, so its off switch applies to the subagent too.
-    return None if read_state(path)["off"] else context(host, "subagent-start", digest(settings))
+    return None if state["off"] else {"context": digest(settings)}
 
 
-def on_edit(host, payload, path, entry):
-    # Claude Code and Codex add agent_id to the payload of a subagent, whose edits the Gate leaves out.
-    if "agent_id" in payload:
+def on_edit(host, record, payload, path, state, entry, replay):
+    if record["subagent"]:
         entry["subagent"] = True
         return None
-    if read_state(path)["off"]:
+    if state["off"]:
         entry["off"] = True
         return None
-    entry["edits"] = edits.record(host, payload, edits.journal(path))
+    entry["edits"] = edits.record(record["cwd"], HOSTS[host].added(payload), None if replay else edits.journal(path))
     return None
 
 
-def file_hits(path, settings):
+def file_hits(path, settings, keep):
     """Every marker hit on the lines that the edits of the turn added, each with its file and line in `at`, and the
-    (name, prose) of those lines in each English file, for the parser.
+    (name, prose) of those lines in each English file, for the parser. With keep, the journal stays.
 
     A hit counts on the line where it starts. A line counts while its text is one of the added texts of its file.
     Unlike a reply, which the model rewrites whole, a file gets each of its hits listed, so that a fix reaches each line.
     """
     hits, texts = [], []
     scan = {**settings, "families": settings["file_families"]}
-    for file, (name, added) in edits.take(edits.journal(path)).items():
+    for file, (name, added) in edits.take(edits.journal(path), keep).items():
         # A later call of the turn can move or delete the file.
         if not file.is_file():
             continue
@@ -336,20 +323,37 @@ def reply_hits(text, settings, entry):
     return hits, labelled(markers.first([h for h in found if h["source"] in blocking])), top
 
 
-def on_reply(host, payload, path, entry, settings):
-    state = read_state(path)
+def clear_block_keys(state):
+    state["blocked"] = None
+    state.pop("blocked_input", None)
+    state.pop("blocked_step", None)
+
+
+def reminder(hits):
+    """The text of the prompt reminder for the hits of replies and files."""
+    replies, files = [h for h in hits if "at" not in h], [h for h in hits if "at" in h]
+    parts = []
+    if replies:
+        parts.append("skinsuit: your last reply broke these rules. Fix them in this reply:\n" + listing(replies))
+    if files:
+        parts.append("skinsuit: the lines that your last turn added to files broke these rules:\n" + listing(files))
+    return "\n\n".join(parts)
+
+
+def on_reply(host, record, path, state, entry, settings, replay):
     if state["off"]:
         entry["off"] = True
         return None
-    message = {}
+    note = None
     try:
-        files, texts = file_hits(path, settings)
+        files, texts = file_hits(path, settings, replay)
         entry["file_hits"] = len(files)
     except Exception as e:  # a broken journal or file leaves the check of the reply working
         files, texts = [], []
         entry["files_error"] = f"{type(e).__name__}: {e}"
-        message = {"systemMessage": f"skinsuit: the check of the edited files failed: {e}. Log: {state_dir() / 'hook.log'}"}
-    text = payload.get(HOSTS[host]["reply"])
+        note = f"skinsuit: the check of the edited files failed: {e}. Log: {state_dir() / 'hook.log'}"
+    # The retry of Antigravity after a block can end on the reply that the block was about.
+    text = None if record["step"] is not None and record["step"] == state.get("blocked_step") else record["reply"]
     if text is None:
         entry["reply"] = "missing"
         hits, blocked, top = [], [], None
@@ -357,25 +361,25 @@ def on_reply(host, payload, path, entry, settings):
         hits, blocked, top = reply_hits(text, settings, entry)
     rewrite = settings["gate"] == "block" and blocked
     ask = settings["files"] != "remind" and files
-    # Claude Code sets this variable to 0 in a run that nobody attends, such as `claude -p`, where a question ends the run.
-    mode = "fix" if settings["files"] == "ask" and os.environ.get("CLAUDE_CODE_SESSION_ATTENDED") == "0" else settings["files"]
-    # After a block, the host sets the active flag on the next Stop, which then only reminds. That Stop comes before
+    mode = "fix" if settings["files"] == "ask" and record["unattended"] else settings["files"]
+    # After a block, the host sets the again flag on the next Stop, which then only reminds. That Stop comes before
     # any prompt, so pending keeps the hits that the reason leaves out.
-    # In Gemini CLI, a tool call during the retry after a block ends on a Stop without the active flag, so the state
-    # has the reason of a block until the next prompt of the user. The state of a session that
-    # started before the update of skinsuit that added the key has none.
-    block = (rewrite or ask) and not payload.get(HOSTS[host]["active"]) and state.get("blocked") is None
+    block = (rewrite or ask) and not record["again"] and state.get("blocked") is None
+    reason = None
     if block:
-        state["pending"] += [] if ask else files
         entry["block"] = len(blocked) if rewrite else 0
         entry["file_block"] = len(files) if ask else 0
         # A reply that is not rewritten stays in front of the user, so its hits are advice for the next reply.
         reason = block_reason(host, blocked if rewrite else [], [] if rewrite else hits, files if ask else [], mode)
-        state["blocked"] = reason
-        message = {"decision": HOSTS[host]["decision"], "reason": reason, **message}
+        state["pending"] += [] if ask else files
+        state["blocked"], state["blocked_step"], state["blocked_input"] = reason, record["step"], record["prompt"]
     else:
         state["pending"] += hits + files
-    write_state(path, state)
+        if record["turn_ends"]:
+            clear_block_keys(state)
+    out = {"block": reason, "note": note}
+    if replay:
+        return out
     # The parse of a reply that stays in front of the user, and of the added lines of files, adds its hits to the
     # next prompt.
     reply = prose(text) if top == "en" and settings["parser"] and not (block and rewrite) else ""
@@ -387,88 +391,138 @@ def on_reply(host, payload, path, entry, settings):
             entry["parse"] = len(texts)
         except OSError as e:  # the regex hits are saved above; the parse skips this turn
             entry["parse_error"] = f"{type(e).__name__}: {e}"
-    return message or None
+    return out
 
 
-def on_prompt(host, payload, path, entry, settings):
-    state = read_state(path)
-    prompt = payload.get(HOSTS[host]["prompt"], "")
+def on_prompt(host, record, path, state, entry, settings, replay):
+    prompt = record["prompt"]
     # Gemini CLI sends the reason of a block as the prompt of its retry, which stays in the turn of the block.
     if prompt != state.get("blocked"):
-        state["blocked"] = None
+        clear_block_keys(state)
     command = prompt.strip().casefold()
     if command in OFF_PHRASES or command == ON_PHRASE:
         state["off"] = command != ON_PHRASE
         state["pending"] = []
-        parsed_hits(path, settings, entry)
-        # The edits of a turn that ended without a Stop.
-        edits.take(edits.journal(path))
-        write_state(path, state)
+        if not replay:
+            parsed_hits(path, settings, entry)
+            # The edits of a turn that ended without a Stop.
+            edits.take(edits.journal(path))
         entry["off"] = state["off"]
-        return None if state["off"] else context(host, "prompt", digest(settings))
+        return None if state["off"] else {"context": digest(settings)}
     if state["off"]:
         return None
-    hits = state["pending"] + parsed_hits(path, settings, entry)
+    hits = state["pending"] + parsed_hits(path, settings, entry, keep=replay)
     entry["hits"] = len(hits)
     state["pending"] = []
-    write_state(path, state)
-    if not hits:
-        return None
-    replies, files = [h for h in hits if "at" not in h], [h for h in hits if "at" in h]
-    parts = []
-    if replies:
-        parts.append("skinsuit: your last reply broke these rules. Fix them in this reply:\n" + listing(replies))
-    if files:
-        parts.append("skinsuit: the lines that your last turn added to files broke these rules:\n" + listing(files))
-    return context(host, "prompt", "\n\n".join(parts))
+    return {"context": reminder(hits)} if hits else None
+
+
+def on_abort(path, state, replay):
+    """A Stop that the user or an error ended: its edits and its block go, and nothing is checked."""
+    if not replay:
+        discard_journal(edits.journal(path))
+    clear_block_keys(state)
 
 
 EVENTS = {"session-start": on_session_start, "subagent-start": on_subagent_start, "reply": on_reply, "prompt": on_prompt}
 
 
-def run(host, event, raw):
+def write_payload(host, event, raw):
+    """Save the last payload of host and event atomically with owner-only permissions."""
+    # replay reads the last payload of each host and event from this file.
+    # The payload has the prompt or the reply, so only the owner may read it.
+    (state_dir() / host).mkdir(parents=True, exist_ok=True, mode=0o700)
+    # Parallel edit calls run their hooks at once, so each one writes its own file and renames it.
+    last = state_dir() / host / f"last-{event}.payload"
+    temp = last.with_name(f".{uuid.uuid4().hex}.payload")
+    with os.fdopen(os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
+        f.write(raw)
+    os.replace(temp, last)
+
+
+def repeated(record, state):
+    """True for a prompt event in the middle of a turn, or for the continuation after a block."""
+    if record["turn"] is not None and record["turn"] == state.get("turn"):
+        return True
+    return record["turn_guessed"] and state.get("blocked") is not None and record["prompt"] == state.get("blocked_input")
+
+
+def run(host, event, raw, replay=False):
     entry = {"time": datetime.datetime.now().isoformat(timespec="seconds"), "host": host, "event": event}
+    saved = replay
     try:
-        # replay reads the last payload of each host and event from this file.
-        # The payload has the prompt or the reply, so only the owner may read it.
-        (state_dir() / host).mkdir(parents=True, exist_ok=True, mode=0o700)
-        # Parallel edit calls run their hooks at once, so each one writes its own file and renames it.
-        last = state_dir() / host / f"last-{event}.payload"
-        temp = last.with_name(f".{uuid.uuid4().hex}.payload")
-        with os.fdopen(os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
-            f.write(raw)
-        os.replace(temp, last)
         payload = json.loads(raw.decode("utf-8"))
         entry["keys"] = sorted(payload)
-        clean(host)
-        path = state_file(host, payload.get("session_id"))
-        if event == "edit":
-            # An edit needs no settings, and their load takes 0.4 s, at every edit call.
-            out = on_edit(host, payload, path, entry)
-        else:
-            # The host runs the hook in the project folder; the payload has it too.
-            settings = config.load(payload.get("cwd") or os.getcwd())
-            out = EVENTS[event](host, payload, path, entry, settings)
+        found = HOSTS[host].read(event, payload, entry)
+        if found.keys() - RECORD.keys():
+            raise ValueError(f"the record of {host} has the keys {sorted(found.keys() - RECORD.keys())}")
+        record = {**RECORD, **found}
+        if replay:
+            entry["record"] = {k: v for k, v in record.items() if k != "reply"}
+        path = state_file(host, record["session"])
+        # A host can send a prompt event at each step of a turn, and such a call leaves no trace.
+        if event == "prompt" and repeated(record, read_state(path)):
+            entry["skipped"] = True
+            return HOSTS[host].write(event, None), entry
+        if not replay:
+            saved = True
+            write_payload(host, event, raw)
+            clean(host)
+        state = read_state(path)
+        before = json.dumps(state, sort_keys=True)
+        if replay and event == "reply":
+            # A replay judges a Stop as the first Stop of its turn.
+            clear_block_keys(state)
+            record["again"] = False
+        if record["turn"] is not None:
+            # The turn goes into the state before the load of the settings, so that the later calls of the turn skip
+            # even when the settings fail to load.
+            state["turn"] = record["turn"]
+        try:
+            if event == "edit":
+                # An edit needs no settings, and their load takes about 20 ms, at every edit call.
+                out = on_edit(host, record, payload, path, state, entry, replay)
+            elif event == "reply" and record["aborted"]:
+                out = on_abort(path, state, replay)
+            else:
+                settings = config.load(record["cwd"])
+                out = EVENTS[event](host, record, path, state, entry, settings, replay)
+        finally:
+            # A handler that fails keeps what it changed before the error. A reply or a prompt of a session that is on
+            # refreshes the state file, so that clean keeps it and doctor lists it as the newest.
+            changed = json.dumps(state, sort_keys=True) != before
+            if not replay and (changed or event in ("reply", "prompt") and not state["off"]):
+                write_state(path, state)
     except Exception as e:  # the session goes on; the log and the message carry the error
         entry["error"] = f"{type(e).__name__}: {e}"
-        out = {"systemMessage": f"skinsuit hook error: {e}. Log: {state_dir() / 'hook.log'}"}
-    state_dir().mkdir(parents=True, exist_ok=True)
-    with open(state_dir() / "hook.log", "a", encoding="utf-8") as log:
-        log.write(json.dumps(entry) + "\n")
+        out = {"note": f"skinsuit hook error: {e}. Log: {state_dir() / 'hook.log'}"}
+        if not saved:
+            # A payload that failed before its save stays for replay. An error of the save leaves the first error.
+            with contextlib.suppress(OSError):
+                write_payload(host, event, raw)
+    out = HOSTS[host].write(event, out)
+    if not replay:
+        state_dir().mkdir(parents=True, exist_ok=True)
+        with open(state_dir() / "hook.log", "a", encoding="utf-8") as log:
+            log.write(json.dumps(entry) + "\n")
     return out, entry
 
 
 def doctor(host):
     print(f"executable: {sys.executable}")
     print(f"state folder: {state_dir()}")
-    path = wiring(host)
+    mod = HOSTS[host]
+    path = mod.WIRING
     try:
-        hooks = json.loads(path.read_text(encoding="utf-8")).get("hooks", {}) if path.is_file() else {}
+        hooks = mod.declared(path) if path.is_file() else {}
     except ValueError:
         print(f"{path} is not plain JSON, so doctor cannot read its hooks")
         hooks = {}
-    for event in HOSTS[host]["events"].values():
-        commands = [h.get("command", "") for g in hooks.get(event, []) for h in g.get("hooks", [])]
+    except KeyError as e:
+        print(f"{path} has no key {e}, so doctor cannot read its hooks")
+        hooks = {}
+    for event in mod.EVENTS.values():
+        commands = hooks.get(event, [])
         print(f"{event}: {'declared' if any(EXE_MARK.search(c) for c in commands) else 'MISSING'} in {path}")
     log = state_dir() / "hook.log"
     lines = [l for l in log.read_text(encoding="utf-8").splitlines() if json.loads(l)["host"] == host] if log.is_file() else []
@@ -488,11 +542,11 @@ def main(argv):
         return 0
     replay = argv[:1] == ["replay"]
     args = argv[1:] if replay else argv
-    if len(args) != 2 or args[0] not in HOSTS or args[1] not in HOSTS[args[0]]["events"]:
+    if len(args) != 2 or args[0] not in HOSTS or args[1] not in HOSTS[args[0]].EVENTS:
         print(__doc__, file=sys.stderr)
         return 2
-    out, entry = run(args[0], args[1], sys.stdin.buffer.read())
-    if out:
+    out, entry = run(args[0], args[1], sys.stdin.buffer.read(), replay=replay)
+    if out is not None:
         sys.stdout.buffer.write(json.dumps(out).encode("utf-8"))
     if replay:
         print(json.dumps(entry), file=sys.stderr)

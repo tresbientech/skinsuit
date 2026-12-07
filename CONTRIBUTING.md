@@ -6,7 +6,7 @@ The work happens on the branch `dev`, so send pull requests to `dev`. The
 tag job writes two branches, and a push of `dev` publishes nothing:
 
 - `dist` is the plugin with its executables, as one commit with no parent.
-  Claude Code and Codex CLI install from it.
+  Claude Code, Codex CLI and Antigravity install from it.
 - `main` has the text files and the catalogs that point at `dist`.
 
 Start each branch from `dev`. Never commit to `dist` or `main`: the tag job
@@ -98,7 +98,8 @@ Python, so that `marks.py` has the marks of its Unicode version.
 To release a version:
 
 1. Set the new version in `.claude-plugin/plugin.json`,
-   `.codex-plugin/plugin.json` and `gemini-extension.json`.
+   `.codex-plugin/plugin.json`, `.antigravity-plugin/plugin.json` and
+   `gemini-extension.json`.
 2. Push `dev`, and wait for the workflow to pass.
 3. Tag that commit `vX.Y.Z` and push the tag.
 

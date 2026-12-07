@@ -9,9 +9,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 HOOK = ROOT / "skills" / "skinsuit" / "scripts" / "hook.py"
+sys.path.insert(0, str(HOOK.parent))
+import hook as hook_script  # noqa: E402
 # A folder to use as XDG_DATA_HOME that has skinsuit/parser/installed.json and the parts: a local build of the
 # parser runtime and its model. The tests that run the parser skip when it is unset.
 PARSER_DATA = os.environ.get("SKINSUIT_TEST_PARSER_DATA")
@@ -78,6 +81,11 @@ GEMINI_REPLACE = {**GEMINI_TOOL, "tool_name": "replace", "tool_input": {"file_pa
                       "newContent": "alpha\nbeta two\ngamma\n", "isNewFile": False}}}
 GEMINI_CREATE = {**GEMINI_TOOL, "tool_name": "replace", "tool_input": {"file_path": "notes.md", "old_string": "", "new_string": "alpha\n"},
                  "tool_response": {"llmContent": "Created new file: /tmp/notes.md with provided content.", "returnDisplay": "Created notes.md"}}
+ANTIGRAVITY_START = {"conversationId": "ag1", "hookEventName": "SessionStart", "modelName": "auto"}
+ANTIGRAVITY_PRE = {"conversationId": "ag1", "hookEventName": "PreInvocation", "invocationNum": 0, "initialNumSteps": 1, "lastUserInput": "hello"}
+ANTIGRAVITY_STOP = {"conversationId": "ag1", "hookEventName": "Stop", "terminationReason": "NO_TOOL_CALL", "continuationActive": False, "lastUserInput": "hello"}
+ANTIGRAVITY_EDIT = {"conversationId": "ag1", "hookEventName": "PostToolUse", "stepIdx": 2,
+                    "toolCall": {"id": "toolu_1", "name": "write_file", "args": {"Path": "notes.md", "Content": "alpha\n"}}}
 
 
 def codex_patch(text, name="notes.md"):
@@ -167,6 +175,86 @@ class HostTest(unittest.TestCase):
             self.assertIsNone(self.hook("gemini", "edit", gemini_at(payload, notes)))
         self.assertEqual([e.get("edits") for e in self.log()], [3, 1, 1, 0, 0])
 
+    def test_the_read_of_an_edit_returns_keys_of_the_record(self):
+        for host, payload in (("claude", CLAUDE_SUBAGENT), ("codex", CODEX_ADD), ("gemini", GEMINI_WRITE),
+                              ("antigravity", ANTIGRAVITY_EDIT)):
+            found = hook_script.HOSTS[host].read("edit", payload, {})
+            self.assertLessEqual(found.keys(), hook_script.RECORD.keys(), host)
+            self.assertTrue(found["session"], host)
+
+    def test_read_and_write_of_each_event_of_each_host(self):
+        a1, c1, g1 = ({"session": s, "cwd": "/tmp"} for s in ("a1", "c1", "g1"))
+        ag1 = {"session": "ag1", "cwd": None}
+        cases = {
+            "claude": {
+                "session-start": ({"session_id": "a1", "source": "startup", "cwd": "/tmp"}, a1),
+                "subagent-start": ({"session_id": "a1", "agent_id": "x1", "cwd": "/tmp"}, a1),
+                "edit": (CLAUDE_SUBAGENT, {**a1, "subagent": True}),
+                "reply": ({"session_id": "a1", "cwd": "/tmp", "last_assistant_message": HIT, "stop_hook_active": True},
+                          {**a1, "reply": HIT, "again": True, "unattended": True}),
+                "prompt": ({"session_id": "a1", "cwd": "/tmp", "prompt": "next"}, {**a1, "prompt": "next"}),
+            },
+            "codex": {
+                "session-start": (CODEX_START, c1),
+                "subagent-start": ({"session_id": "c1", "agent_id": "x1", "cwd": "/tmp"}, c1),
+                "edit": (CODEX_ADD, c1),
+                "reply": (CODEX_STOP, {**c1, "reply": HIT, "again": False, "unattended": True}),
+                "prompt": (CODEX_PROMPT, {**c1, "prompt": "next"}),
+            },
+            "gemini": {
+                "edit": (GEMINI_WRITE, g1),
+                "reply": (GEMINI_AFTER, {**g1, "reply": HIT, "again": False}),
+                "prompt": (GEMINI_BEFORE, {**g1, "prompt": "next"}),
+            },
+            "antigravity": {
+                "session-start": (ANTIGRAVITY_START, ag1),
+                "edit": (ANTIGRAVITY_EDIT, ag1),
+                "reply": (ANTIGRAVITY_STOP, {**ag1, "prompt": "hello", "reply": None, "step": None, "again": False,
+                                             "turn_ends": True}),
+                "prompt": (ANTIGRAVITY_PRE, {**ag1, "prompt": "hello", "turn": 1, "turn_guessed": True}),
+            },
+        }
+        outs = {"edit": {"note": "N"}, "reply": {"block": "B", "note": "N"}}
+        steps = {"injectSteps": [{"systemMessage": {"systemMessage": "C"}},
+                                 {"systemMessage": {"systemMessage": "", "metadata": {"user_markdown": "N"}}}]}
+        for host, events in cases.items():
+            module = hook_script.HOSTS[host]
+            self.assertEqual(events.keys(), module.EVENTS.keys(), host)
+            for event, (payload, record) in events.items():
+                with self.subTest(host=host, event=event), mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ATTENDED": "0"}):
+                    found = module.read(event, payload, {})
+                    self.assertEqual(found, record)
+                    self.assertLessEqual(found.keys(), hook_script.RECORD.keys())
+                    out = outs.get(event, {"context": "C", "note": "N"})
+                    if host == "antigravity":
+                        want = {"edit": {}, "reply": {"decision": "continue", "reason": "B"}}.get(event, steps)
+                        self.assertEqual(module.write(event, None), {})
+                    else:
+                        decision = "deny" if host == "gemini" else "block"
+                        want = {"edit": {"systemMessage": "N"},
+                                "reply": {"decision": decision, "reason": "B", "systemMessage": "N"}}.get(event, {
+                            "hookSpecificOutput": {"hookEventName": module.EVENTS[event], "additionalContext": "C"},
+                            "systemMessage": "N"})
+                        self.assertIsNone(module.write(event, None))
+                    self.assertEqual(module.write(event, out), want)
+
+    def test_a_record_key_outside_the_record_is_logged(self):
+        with mock.patch.dict(os.environ, self.env), \
+                mock.patch.object(hook_script.HOSTS["claude"], "read", return_value={"session": "a1", "other": 1}):
+            hook_script.run("claude", "edit", json.dumps(CLAUDE_CREATE).encode())
+        self.assertEqual(self.log()[-1]["error"], "ValueError: the record of claude has the keys ['other']")
+
+    def test_a_payload_that_fails_to_parse_stays_for_replay(self):
+        out = self.hook_raw("antigravity", "prompt", "{not json")
+        self.assertIn("skinsuit hook error", out["injectSteps"][0]["systemMessage"]["metadata"]["user_markdown"])
+        last = self.root / "state" / "skinsuit" / "antigravity" / "last-prompt.payload"
+        self.assertEqual(last.read_text(), "{not json")
+        self.assertIn("JSONDecodeError", self.log()[-1]["error"])
+
+    def test_an_antigravity_edit_without_a_workspace_is_logged(self):
+        self.hook_raw("antigravity", "edit", json.dumps(ANTIGRAVITY_EDIT))
+        self.assertEqual(self.log()[-1]["error"], "ValueError: the edit has no project folder, so its lines are lost")
+
     def test_gemini_blocks_once_per_prompt_of_the_user(self):
         (self.root / "notes.md").write_text(f"{HIT}\n")
         diff = {"fileDiff": f"--- notes.md\tOriginal\n+++ notes.md\tWritten\n@@ -0,0 +1,1 @@\n+{HIT}\n", "fileName": "notes.md"}
@@ -206,6 +294,227 @@ class HostTest(unittest.TestCase):
     def test_gemini_has_no_session_start(self):
         result = subprocess.run([sys.executable, str(HOOK), "gemini", "session-start"], input="{}", capture_output=True, text=True, env=self.env)
         self.assertEqual(result.returncode, 2)
+
+    def hook_raw(self, host, event, raw, cwd=None):
+        result = subprocess.run([sys.executable, str(HOOK), host, event], input=raw, capture_output=True, text=True, env=self.env, cwd=cwd)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout) if result.stdout else None
+
+    def test_antigravity_session_start_and_phase1_envelopes(self):
+        out = self.hook("antigravity", "session-start", ANTIGRAVITY_START)
+        steps = out["injectSteps"]
+        self.assertEqual(len(steps), 1)
+        self.assertIn("# skinsuit", steps[0]["systemMessage"]["systemMessage"])
+
+        proj = self.root / "proj"
+        proj.mkdir()
+        (proj / "extra.md").write_text("Project rule marker.\n", encoding="utf-8")
+        (proj / ".skinsuit.json").write_text('{"digest": "extra.md"}', encoding="utf-8")
+        via_ws = self.hook_raw("antigravity", "session-start", json.dumps({**ANTIGRAVITY_START, "workspacePaths": [str(proj)]}))
+        self.assertIn("Project rule marker.", via_ws["injectSteps"][0]["systemMessage"]["systemMessage"])
+
+        # Missing cwd and workspacePaths must ignore the hook process cwd (which is the plugin root in Antigravity).
+        no_ws = self.hook_raw("antigravity", "session-start", json.dumps(ANTIGRAVITY_START), cwd=proj)
+        self.assertNotIn("Project rule marker.", no_ws["injectSteps"][0]["systemMessage"]["systemMessage"])
+        self.assertIn("# skinsuit", no_ws["injectSteps"][0]["systemMessage"]["systemMessage"])
+
+        state_path = self.root / "state" / "skinsuit" / "antigravity" / "ag1.json"
+        state_path.parent.mkdir(parents=True, exist_ok=True)
+        state_path.write_text('{"off": true, "pending": [], "blocked": null}', encoding="utf-8")
+        self.assertEqual(self.hook("antigravity", "session-start", ANTIGRAVITY_START), {})
+        state_path.write_text('{"off": false, "pending": [], "blocked": null}', encoding="utf-8")
+
+        (self.root / "notes.md").write_text("alpha\n", encoding="utf-8")
+        self.assertEqual(self.hook("antigravity", "edit", ANTIGRAVITY_EDIT), {})
+        last_edit = self.log()[-1]
+        self.assertEqual(last_edit.get("edits"), 1)
+        self.assertNotIn("error", last_edit)
+
+        bad_start = self.hook_raw("antigravity", "session-start", "{bad json")
+        self.assertEqual(bad_start["injectSteps"][0]["systemMessage"]["systemMessage"], "")
+        self.assertIn("skinsuit hook error:", bad_start["injectSteps"][0]["systemMessage"]["metadata"]["user_markdown"])
+        self.assertEqual(self.hook_raw("antigravity", "reply", "{bad json"), {})
+        self.assertIn("error", self.log()[-1])
+
+    def write_agy_transcript(self, records, name="transcript.jsonl"):
+        path = self.root / name
+        path.write_text("\n".join(json.dumps(r) for r in records) + "\n", encoding="utf-8")
+        return str(path)
+
+    def test_antigravity_reply_reminder_mid_turn_silence_and_replay(self):
+        t = self.write_agy_transcript(
+            [
+                {"step_index": 0, "source": "USER_EXPLICIT", "type": "USER_INPUT", "created_at": "t0"},
+            ]
+        )
+        # Turn 1 start
+        self.assertEqual(self.hook("antigravity", "prompt", {**ANTIGRAVITY_PRE, "transcriptPath": t}), {})
+        before_log = len(self.log())
+        last_prompt = self.root / "state" / "skinsuit" / "antigravity" / "last-prompt.payload"
+        saved_prompt = last_prompt.read_bytes()
+
+        # Mid-turn PreInvocation must return {}, skip hook.log, and keep last-prompt.payload unchanged.
+        self.assertEqual(self.hook("antigravity", "prompt", {**ANTIGRAVITY_PRE, "transcriptPath": t, "invocationNum": 2}), {})
+        self.assertEqual(len(self.log()), before_log)
+        self.assertEqual(last_prompt.read_bytes(), saved_prompt)
+
+        # Turn 1 Stop with reply hit
+        self.write_agy_transcript(
+            [
+                {"step_index": 0, "source": "USER_EXPLICIT", "type": "USER_INPUT", "created_at": "t0"},
+                {"step_index": 1, "source": "MODEL", "type": "PLANNER_RESPONSE", "content": HIT},
+            ]
+        )
+        self.assertEqual(self.hook("antigravity", "reply", {**ANTIGRAVITY_STOP, "transcriptPath": t}), {})
+
+        # Replay reads last-reply.payload bytes and reproduces the hit.
+        last_reply = self.root / "state" / "skinsuit" / "antigravity" / "last-reply.payload"
+        rep = subprocess.run(
+            [sys.executable, str(HOOK), "replay", "antigravity", "reply"],
+            input=last_reply.read_bytes(),
+            capture_output=True,
+            env=self.env,
+        )
+        self.assertEqual(rep.returncode, 0, rep.stderr)
+        self.assertIn(b'"hits": 1', rep.stderr)
+
+        # Turn 2 PreInvocation delivers reminder via injectSteps.
+        self.write_agy_transcript(
+            [
+                {"step_index": 0, "source": "USER_EXPLICIT", "type": "USER_INPUT", "created_at": "t0"},
+                {"step_index": 1, "source": "MODEL", "type": "PLANNER_RESPONSE", "content": HIT},
+                {"step_index": 2, "source": "USER_EXPLICIT", "type": "USER_INPUT", "created_at": "t1"},
+            ]
+        )
+        out = self.hook("antigravity", "prompt", {**ANTIGRAVITY_PRE, "transcriptPath": t, "lastUserInput": "next", "initialNumSteps": 3})
+        self.assertIn("copula-substitute", out["injectSteps"][0]["systemMessage"]["systemMessage"])
+
+    def test_antigravity_blocking_continuation_off_switch_and_cancel(self):
+        (self.root / "config" / "skinsuit").mkdir(parents=True)
+        (self.root / "config" / "skinsuit" / "config.json").write_text('{"gate": "block"}', encoding="utf-8")
+        t = self.write_agy_transcript(
+            [
+                {"step_index": 0, "source": "USER_EXPLICIT", "type": "USER_INPUT", "created_at": "t0"},
+                {"step_index": 1, "source": "MODEL", "type": "PLANNER_RESPONSE", "content": HIT},
+            ]
+        )
+        self.assertEqual(self.hook("antigravity", "prompt", {**ANTIGRAVITY_PRE, "transcriptPath": t}), {})
+        blocked = self.hook("antigravity", "reply", {**ANTIGRAVITY_STOP, "transcriptPath": t})
+        self.assertEqual(blocked["decision"], "continue")
+        self.assertIn("copula-substitute", blocked["reason"])
+
+        # Continuation PreInvocation skips without draining or logging.
+        before_log = len(self.log())
+        self.assertEqual(self.hook("antigravity", "prompt", {**ANTIGRAVITY_PRE, "transcriptPath": t, "initialNumSteps": 3}), {})
+        self.assertEqual(len(self.log()), before_log)
+
+        # Continuation Stop with continuationActive=True allows stop cleanly.
+        self.write_agy_transcript(
+            [
+                {"step_index": 0, "source": "USER_EXPLICIT", "type": "USER_INPUT", "created_at": "t0"},
+                {"step_index": 1, "source": "MODEL", "type": "PLANNER_RESPONSE", "content": HIT},
+                {"step_index": 3, "source": "MODEL", "type": "PLANNER_RESPONSE", "content": "Fixed cleanly."},
+            ]
+        )
+        self.assertEqual(
+            self.hook("antigravity", "reply", {**ANTIGRAVITY_STOP, "transcriptPath": t, "continuationActive": True}),
+            {},
+        )
+
+        # Off / on switch cycle; mid-turn call after "skinsuit" must not re-inject Digest.
+        self.write_agy_transcript([{"step_index": 4, "source": "USER_EXPLICIT", "type": "USER_INPUT", "created_at": "t2"}])
+        self.assertEqual(self.hook("antigravity", "prompt", {**ANTIGRAVITY_PRE, "transcriptPath": t, "lastUserInput": "stop skinsuit"}), {})
+        self.write_agy_transcript(
+            [
+                {"step_index": 4, "source": "USER_EXPLICIT", "type": "USER_INPUT", "created_at": "t2"},
+                {"step_index": 5, "source": "MODEL", "type": "PLANNER_RESPONSE", "content": HIT},
+            ]
+        )
+        self.assertEqual(self.hook("antigravity", "reply", {**ANTIGRAVITY_STOP, "transcriptPath": t}), {})
+        self.write_agy_transcript([{"step_index": 6, "source": "USER_EXPLICIT", "type": "USER_INPUT", "created_at": "t3"}])
+        re_on = self.hook("antigravity", "prompt", {**ANTIGRAVITY_PRE, "transcriptPath": t, "lastUserInput": "skinsuit"})
+        self.assertIn("# skinsuit", re_on["injectSteps"][0]["systemMessage"]["systemMessage"])
+        self.assertEqual(
+            self.hook("antigravity", "prompt", {**ANTIGRAVITY_PRE, "transcriptPath": t, "lastUserInput": "skinsuit", "invocationNum": 2}),
+            {},
+        )
+
+        # Non-normal Stop (USER_CANCELED / ERROR) never blocks and clears edit journal.
+        (self.root / "notes.md").write_text(f"{HIT}\n", encoding="utf-8")
+        self.assertEqual(
+            self.hook(
+                "antigravity",
+                "edit",
+                {
+                    "conversationId": "ag1",
+                    "hookEventName": "PostToolUse",
+                    "toolCall": {"id": "t_cancel", "name": "write_file", "args": {"Path": "notes.md", "Content": f"{HIT}\n"}},
+                },
+            ),
+            {},
+        )
+        journal = self.root / "state" / "skinsuit" / "antigravity" / "ag1.edits"
+        self.assertTrue(list(journal.glob("*.json")))
+        self.assertEqual(
+            self.hook("antigravity", "reply", {**ANTIGRAVITY_STOP, "transcriptPath": t, "terminationReason": "USER_CANCELED"}),
+            {},
+        )
+        self.assertEqual(list(journal.glob("*.json")), [])
+        self.assertEqual(self.log()[-1].get("termination"), "USER_CANCELED")
+
+    def test_antigravity_edit_gate_ask_fix_and_remind(self):
+        notes = self.root / "notes.md"
+        t = self.write_agy_transcript(
+            [
+                {"step_index": 0, "source": "USER_EXPLICIT", "type": "USER_INPUT", "created_at": "t0"},
+                {"step_index": 1, "source": "MODEL", "type": "PLANNER_RESPONSE", "content": "Done."},
+            ]
+        )
+        # Partial-line edit under default files="ask" -> Stop blocks with continue and shell-specific command.
+        notes.write_text(f"# Notes\n\n{HIT}\n", encoding="utf-8")
+        edit_call = {
+            "conversationId": "ag2",
+            "hookEventName": "PostToolUse",
+            "toolCall": {
+                "id": "t1",
+                "name": "edit_file",
+                "args": {"Path": str(notes), "Target": "is a base", "Replacement": "serves as a base"},
+            },
+        }
+        self.assertEqual(self.hook("antigravity", "edit", edit_call), {})
+        ask_stop = self.hook("antigravity", "reply", {**ANTIGRAVITY_STOP, "conversationId": "ag2", "transcriptPath": t})
+        self.assertEqual(ask_stop["decision"], "continue")
+        self.assertIn('notes.md:3: "serves as"', ask_stop["reason"])
+        expected_cmd = "'settings' 'files' 'fix'" if os.name == "nt" else "settings files fix"
+        self.assertIn(expected_cmd, ask_stop["reason"])
+
+        # files="fix" -> Stop blocks with fix instruction and no question.
+        (self.root / "config" / "skinsuit").mkdir(parents=True, exist_ok=True)
+        (self.root / "config" / "skinsuit" / "config.json").write_text('{"files": "fix"}', encoding="utf-8")
+        self.assertEqual(self.hook("antigravity", "edit", {**edit_call, "conversationId": "ag3"}), {})
+        fix_stop = self.hook("antigravity", "reply", {**ANTIGRAVITY_STOP, "conversationId": "ag3", "transcriptPath": t})
+        self.assertEqual(fix_stop["decision"], "continue")
+        self.assertIn("Fix these lines in the files", fix_stop["reason"])
+        self.assertIn('notes.md:3: "serves as"', fix_stop["reason"])
+
+        # files="remind" -> Stop returns {} and next PreInvocation delivers file:line hit via injectSteps.
+        (self.root / "config" / "skinsuit" / "config.json").write_text('{"files": "remind"}', encoding="utf-8")
+        write_call = {
+            "conversationId": "ag4",
+            "hookEventName": "PostToolUse",
+            "toolCall": {"id": "t2", "name": "write_file", "args": {"Path": "notes.md", "Content": f"# Notes\n\n{HIT}\n"}},
+        }
+        self.assertEqual(self.hook("antigravity", "edit", write_call), {})
+        self.assertEqual(self.hook("antigravity", "reply", {**ANTIGRAVITY_STOP, "conversationId": "ag4", "transcriptPath": t}), {})
+        t2 = self.write_agy_transcript(
+            [
+                {"step_index": 0, "source": "USER_EXPLICIT", "type": "USER_INPUT", "created_at": "t0"},
+                {"step_index": 1, "source": "MODEL", "type": "PLANNER_RESPONSE", "content": "Done."},
+                {"step_index": 2, "source": "USER_EXPLICIT", "type": "USER_INPUT", "created_at": "t1"},
+            ]
+        )
+        rem = self.hook("antigravity", "prompt", {**ANTIGRAVITY_PRE, "conversationId": "ag4", "transcriptPath": t2})
+        self.assertIn('notes.md:3: "serves as"', rem["injectSteps"][0]["systemMessage"]["systemMessage"])
 
     def test_gemini_extension_imports_the_digest(self):
         ext = json.loads((ROOT / "gemini-extension.json").read_text())

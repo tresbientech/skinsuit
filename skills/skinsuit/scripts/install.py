@@ -38,7 +38,7 @@ def sha(data):
 def strip_gemini(data):
     """The settings without the hooks of an old install: the entries of BeforeAgent and AfterAgent that run hook.py."""
     hooks = data.get("hooks", {})
-    for event in hook.HOSTS["gemini"]["events"].values():
+    for event in hook.HOSTS["gemini"].EVENTS.values():
         groups = [{**g, "hooks": [h for h in g["hooks"] if hook.MARK not in h.get("command", "")]} for g in hooks.get(event, [])]
         groups = [g for g in groups if g["hooks"]]
         if groups:
@@ -59,7 +59,7 @@ def remove_gemini():
         data = json.loads(path.read_text(encoding="utf-8"))
     except ValueError:
         # The settings of Gemini CLI may have comments, which this script cannot keep.
-        print(f"{path} is not plain JSON, so it stays as it is. Remove by hand the entries of {', '.join(hook.HOSTS['gemini']['events'].values())} "
+        print(f"{path} is not plain JSON, so it stays as it is. Remove by hand the entries of {', '.join(hook.HOSTS['gemini'].EVENTS.values())} "
               f"whose command has {hook.MARK}.")
         return 1
     stripped = strip_gemini(json.loads(json.dumps(data)))

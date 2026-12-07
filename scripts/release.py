@@ -27,7 +27,6 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "skills" / "skinsuit" / "scripts"))
-import edits  # noqa: E402
 import hook  # noqa: E402
 # Each target with the name of its executable and the asset of Gemini CLI for its platform.
 TARGETS = {
@@ -77,14 +76,14 @@ def gemini_hooks(target, out):
     # Gemini CLI replaces ${extensionPath} in the text of the command without quoting it, so the path goes through the variable.
     exe = executable(target)
     events = {}
-    for key, event in hook.HOSTS["gemini"]["events"].items():
+    for key, event in hook.HOSTS["gemini"].EVENTS.items():
         if exe.endswith(".exe"):
             command = f'& "$env:SKINSUIT_EXTENSION_ROOT\\executables\\{target}\\{exe}" hook gemini {key}'
         else:
             command = f'"$SKINSUIT_EXTENSION_ROOT/executables/{target}/{exe}" hook gemini {key}'
         entry = {"type": "command", "command": command, "timeout": GEMINI_TIMEOUT,
                  "env": {"SKINSUIT_EXTENSION_ROOT": "${extensionPath}"}}
-        group = {"matcher": "|".join(edits.TOOLS["gemini"])} if key == "edit" else {}
+        group = {"matcher": "|".join(hook.HOSTS["gemini"].TOOLS)} if key == "edit" else {}
         events[event] = [{**group, "hooks": [entry]}]
     pathlib.Path(out).write_text(json.dumps({"hooks": events}, indent=2) + "\n")
 
@@ -152,7 +151,7 @@ def check_gemini(assets):
             hooks = json.loads((tree / "hooks" / "hooks.json").read_text())["hooks"]
             commands = [h["command"] for groups in hooks.values() for g in groups for h in g["hooks"]]
             marked = [c for c in commands if f"executables/{target}/" in c or f"executables\\{target}\\" in c]
-            events = len(hook.HOSTS["gemini"]["events"])
+            events = len(hook.HOSTS["gemini"].EVENTS)
             if len(commands) != events or len(marked) != events:
                 failures.append(f"{name}: hooks/hooks.json does not point at {target}")
     return failures

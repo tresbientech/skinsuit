@@ -93,7 +93,7 @@ skinsuit has four parts:
 - the skill: the rules, the catalog of tells, and a rule to rewrite a text that
   exists
 - the Digest: a short form of the rules, in the context of every chat, and of
-  each subagent in Claude Code and Codex CLI
+  each subagent in Claude Code, Codex CLI and Antigravity
 - the Gate: a check of each chat reply and of the Markdown lines that the turn
   added, which lists the hits with the next prompt, so that the model fixes
   them in the next reply, or stops the turn once for a hit in a file
@@ -105,7 +105,7 @@ skinsuit needs no Python. The plugin ships its programs as frozen executables
 in `executables/<target>/`, where `<target>` is `Linux-x86_64`,
 `Linux-aarch64`, `Darwin-arm64`, `Darwin-x86_64` or `Windows_NT-x86_64`.
 
-In Claude Code and Codex CLI, the plugin downloads its parser in the background
+In Claude Code, Codex CLI and Antigravity, the plugin downloads its parser in the background
 on its first session. The parser is two frozen parts, a runtime and a model, in
 `${XDG_DATA_HOME:-~/.local/share}/skinsuit/parser`. Until the download ends,
 the Gate runs only the marker lists.
@@ -131,6 +131,19 @@ codex plugin add skinsuit@skinsuit
 
 Codex runs the hooks of a plugin only after you review and trust them, so
 accept the hooks of skinsuit when Codex asks.
+
+### Antigravity
+
+One plugin works in Antigravity CLI (`agy`), Antigravity IDE and Antigravity
+2.0 App. Clone the `dist` branch and install the folder:
+
+```sh
+git clone --depth 1 -b dist https://github.com/tresbientech/skinsuit
+agy plugin install ./skinsuit
+```
+
+The branch `dist` has no history, so clone it again and run `agy plugin install`
+at each update.
 
 On Windows, Claude Code runs the hooks of skinsuit with Git Bash, or with
 PowerShell when Git for Windows is missing.
@@ -167,12 +180,13 @@ long gaps join the reminder of the next prompt, and they never block.
 The Gate also checks the Markdown files that the model edits in a turn. Each
 edit call records the lines that it added, and the Gate checks only those
 lines. The edit calls are Edit and Write in Claude Code, `apply_patch` in Codex
-CLI, and `write_file` and `replace` in Gemini CLI. The Gate reads the whole
+CLI, `write_file` and `edit_file` in Antigravity, and `write_file` and `replace` in Gemini CLI. The Gate reads the whole
 file, so that it parses a fence or front matter in context. When a later edit
 of the turn changes or removes a line, that line drops out. The Gate checks the
 files under the folder of the session only. It leaves out the edits of a shell
 command and of another session. It also leaves out the edits of a subagent in
-Claude Code and Codex CLI. Gemini CLI does not mark the edits of a subagent, so
+Claude Code and Codex CLI. Each subagent in Antigravity runs in its own
+conversation and checks its own edits. Gemini CLI does not mark the edits of a subagent, so
 the Gate checks them. Each file gets its own detected language, and the Gate
 lists each of its hits as `file:line`. In an English file, the parser also
 checks the added lines in the background. Each of its hits has the file and no
@@ -196,7 +210,7 @@ executables/<target>/skinsuit settings files fix
 A turn that the Gate stops for a file gets the hits of its reply in the same
 message, to avoid in the next reply. In a run of Claude Code that has no
 person to answer, such as `claude -p`, `ask` acts as `fix`. For such a run in
-Codex or Gemini CLI, set `files` to `fix` or `remind`, so that the run ends on
+Codex, Antigravity (`agy -p`) or Gemini CLI, set `files` to `fix` or `remind`, so that the run ends on
 its result and not on the question.
 
 A family can block only when its marker list has the line `! Block: true`. The
@@ -216,6 +230,13 @@ executables/<target>/skinsuit replay claude reply < payload.json
 
 The hooks write their state, their log and the last payload of each event in
 `${XDG_STATE_HOME:-~/.local/state}/skinsuit`.
+
+A replay reads the current state, the added lines of the turn and the transcript.
+The state, the last payloads and the log stay as they were, and the parser stays
+idle.
+A replay prints the log entry to stderr, with the record that the hook read from
+the payload. The record leaves out the text of the reply. A replay of a Stop
+shows the block that the first Stop of its turn would get.
 
 ## Settings
 
@@ -261,7 +282,7 @@ skinsuit reads `~/.config/skinsuit/config.json`, then the first
   of those families. A list of your own
   without a group follows the group of the shipped lists of its name.
 - `digest`: a Markdown file to add before the Digest, in Claude Code, Codex CLI,
-  and the installs for Cursor and Copilot CLI. Gemini CLI reads the Digest from
+  Antigravity and the installs for Cursor and Copilot CLI. Gemini CLI reads the Digest from
   the extension, without this file.
 - `gate`: `remind` or `block`.
 - `files`: `ask`, `fix` or `remind`, for the hits in the lines that a turn adds
