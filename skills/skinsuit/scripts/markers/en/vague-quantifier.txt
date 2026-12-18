@@ -1,0 +1,44 @@
+! Family: vague-quantifier
+! Description: How much something is worth, such as "does little", in place of what it changes.
+! Phrasing: State the consequence, not how much it is worth.
+! Group: vague-claims
+! Group phrasing: Name the source, the relation or the number.
+! Block: true
+! Match: The cache does little.
+! Clean: The cache costs 3 ms.
+! Homepage: https://github.com/tresbientech/SlopMarkers
+! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
+! Issues: https://github.com/tresbientech/SlopMarkers/issues
+! Version: 2026.12.05
+! Last modified: 04 Dec 2026 23:30 UTC
+does little
+does less
+do little
+do less
+did little
+did less
+buys little
+buys less
+buy little
+buy less
+bought little
+bought less
+gains little
+gains less
+gain little
+gain less
+adds little
+adds less
+add little
+add less
+costs little
+costs less
+cost little
+cost less
+proves little
+proves less
+prove little
+prove less
+worth little than
+worth less than
+worth more than

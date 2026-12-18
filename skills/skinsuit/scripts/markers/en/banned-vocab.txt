@@ -1,0 +1,92 @@
+! Family: banned-vocab
+! Description: Words that models write far more often than people do, such as delve, robust and seamless.
+! Phrasing: Name the concrete thing instead.
+! Group: stock-words
+! Group phrasing: Name the concrete thing.
+! Block: false
+! Match: A robust cache.
+! Clean: A stable cache.
+! Homepage: https://github.com/tresbientech/SlopMarkers
+! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
+! Issues: https://github.com/tresbientech/SlopMarkers/issues
+! Version: 2026.12.05
+! Last modified: 04 Dec 2026 23:30 UTC
+robust
+seamless
+seamlessly
+comprehensive
+comprehensively
+leverage
+leverages
+leveraged
+leveraging
+streamline
+streamlines
+streamlined
+streamlining
+delve
+delves
+delved
+delving
+tapestry
+testament
+vibrant
+meticulous
+meticulously
+pivotal
+crucial
+crucially
+intricate
+intricacies
+underscore
+underscores
+underscored
+underscoring
+showcase
+showcases
+showcased
+showcasing
+foster
+fosters
+fostered
+fostering
+garner
+garners
+garnered
+garnering
+nestled
+groundbreaking
+renowned
+exemplify
+exemplifies
+exemplified
+profound
+profoundly
+boasts
+cutting-edge
+additionally
+enhance
+enhances
+enhanced
+enhancing
+enhancement
+interplay
+bolster
+bolsters
+bolstered
+bolstering
+enduring
+valuable
+quietly
+multifaceted
+dependable
+deep dive
+deep dives
+/(?m)(?:^|(?<=[.!?] ))Actually,/
+align with
+aligns with
+aligning with
+emphasizing
+in the heart of
+rich cultural heritage
+diverse array

@@ -1,0 +1,37 @@
+{
+  "skinsuit": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "set _='& executables\\Windows_NT-x86_64\\skinsuit.exe hook antigravity session-start & exit /b & '; exec \"./executables/${OS:-$(uname -s)}-$(uname -m)/skinsuit\" hook antigravity session-start",
+        "timeout": 10
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "set _='& executables\\Windows_NT-x86_64\\skinsuit.exe hook antigravity edit & exit /b & '; exec \"./executables/${OS:-$(uname -s)}-$(uname -m)/skinsuit\" hook antigravity edit",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "set _='& executables\\Windows_NT-x86_64\\skinsuit.exe hook antigravity reply & exit /b & '; exec \"./executables/${OS:-$(uname -s)}-$(uname -m)/skinsuit\" hook antigravity reply",
+        "timeout": 10
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "set _='& executables\\Windows_NT-x86_64\\skinsuit.exe hook antigravity prompt & exit /b & '; exec \"./executables/${OS:-$(uname -s)}-$(uname -m)/skinsuit\" hook antigravity prompt",
+        "timeout": 10
+      }
+    ]
+  }
+}

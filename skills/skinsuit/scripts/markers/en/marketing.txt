@@ -1,0 +1,74 @@
+! Family: marketing
+! Description: Promotional words such as world-class, frictionless and empower.
+! Phrasing: Say what the product does, with a number.
+! Group: inflated-claims
+! Group phrasing: State the fact and its size.
+! Block: false
+! Match: A frictionless, world-class setup that empowers teams.
+! Clean: A setup that installs in one command.
+! Homepage: https://github.com/tresbientech/SlopMarkers
+! License: https://github.com/tresbientech/SlopMarkers/blob/main/LICENSE
+! Issues: https://github.com/tresbientech/SlopMarkers/issues
+! Version: 2026.12.05
+! Last modified: 04 Dec 2026 23:30 UTC
+game-changing
+game-changer
+game-changers
+game changing
+game changer
+game changers
+world-class
+best-in-class
+frictionless
+frictionlessly
+transformative
+empower
+empowers
+empowered
+empowering
+empowerment
+synergy
+synergies
+synergistic
+reimagine
+reimagines
+reimagined
+reimagining
+thought-leader
+thought-leaders
+thought-leadership
+thought leader
+thought leaders
+thought leadership
+! Source: vale-proselint, BSD-3-Clause, https://github.com/vale-cli/proselint/blob/master/proselint/CorporateSpeak.yml
+circle back around
+hit the ground running
+get the ball rolling
+low-hanging fruit
+think outside the box
+no brainer
+bang for your buck
+win-win
+all hands on deck
+drill-down
+! Source: vale-proselint, BSD-3-Clause, https://github.com/vale-cli/proselint/blob/master/proselint/Jargon.yml
+agendize
+disincentivize
+! Source: vale-joblint, MIT, https://github.com/vale-cli/Joblint/blob/master/Joblint/Visionary.yml
+blue sky
+blue skies
+blue-sky
+blue-skies
+synergize
+synergise
+visionary
+visionaries
+incentivize
+incentivise
+productize
+productise
+reach out
+reached out
+reaching out
+! Source: vale-google, MIT, https://github.com/vale-cli/Google/blob/master/Google/ExcessiveClaims.yml
+fastest
