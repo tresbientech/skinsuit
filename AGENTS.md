@@ -24,6 +24,8 @@ Follow George Orwell's six rules for writers. Apply them in the language of the 
   them all.
 - In a chat reply, give the answer first. Write whole sentences, with `the`,
   `a` and `that`. Do not restate the question.
+- In a correction, state the new fact first, then the old one and the cause of
+  the error.
 - Write a code comment only for a fact that the code cannot show.
 - When you rewrite a text, keep every name, number, date, link and claim.
 

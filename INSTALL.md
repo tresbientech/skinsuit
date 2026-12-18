@@ -1,12 +1,13 @@
 # Install skinsuit
 
-The [README](README.md#install) has the steps for Claude Code and Codex CLI.
-This file has the steps for the other hosts.
+The [README](README.md#install) has the steps for Claude Code, Codex CLI and
+Antigravity. This file has the steps for the other hosts.
 
 | Host | Skill | Digest | Gate |
 |---|---|---|---|
 | Claude Code | yes | yes | yes |
 | Codex CLI | yes | yes | yes |
+| Antigravity | yes | yes | yes |
 | Gemini CLI | yes | yes | yes |
 | Cursor | no | yes | no |
 | Copilot CLI | no | yes | no |

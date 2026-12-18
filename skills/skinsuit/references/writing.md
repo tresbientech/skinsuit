@@ -56,6 +56,8 @@ contrast with a claim that nobody made (`not just X but Y`) and buzzwords
 - Keep only the facts that the reader lacks. Do not restate the question.
 - Write whole sentences, with `the`, `a` and `that`. Only a
   one-line note before a tool call may be a fragment.
+- In a correction, state the new fact first, then the old one and the cause of
+  the error.
 - Copy code, commands, paths and error messages verbatim.
 - Leave out greetings, thanks, praise of the user and offers of more help.
 - State a warning or an irreversible step in full, before the action.
