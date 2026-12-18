@@ -118,6 +118,11 @@ an edit.
 - Answers to nobody: `To be clear`, `I'm not saying`,
   `A tempting approach would be`, `You might think`. Cut an objection or an
   option that nobody raised.
+- A correction that opens with the change of opinion:
+  `The PHP fixes matter more than I said earlier`. State the new fact, then the
+  old one and the cause of the error: `PHP 8.5.14 has 15 security fixes, and 6
+  look relevant to Drupack. I listed 2 before, because I had read only part of
+  the changelog.`
 
 ## Example
 
